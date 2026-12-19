@@ -1,4 +1,4 @@
-//! Public nickname checks without registration or access to private data.
+//! Local account enrollment, nickname checks and authenticated record inspection.
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
@@ -43,5 +43,43 @@ pub fn verified_nicknames(records: Vec<Vec<u8>>, sink: StreamSink<String>) {
         if sink.add(metadata.nickname.to_owned()).is_err() {
             break;
         }
+    }
+}
+
+/// Own a single device and its pending backup entirely in native memory.
+/// Dart receives a handle and can request the recovery text only until confirmation.
+#[flutter_rust_bridge::frb(opaque)]
+pub struct Enrollment {
+    device: lotsofus_core::Device,
+    backup: Option<lotsofus_core::RecoveryPhrase>,
+}
+
+/// Register the untrusted nickname `name` on a worker and return a new local session.
+/// Return no handle on validation, randomness or key creation failure.
+pub fn enroll(name: String) -> Option<Enrollment> {
+    let (device, backup) = lotsofus_core::Device::register(&name).ok()?;
+    Some(Enrollment {
+        device,
+        backup: Some(backup),
+    })
+}
+
+/// Restrict access to the pending backup to the lifetime of the review step.
+impl Enrollment {
+    /// Return the words for explicit display, or nothing after confirmation.
+    /// The caller must discard its display copy when the screen loses focus.
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn reveal(&self) -> Option<String> {
+        self.backup
+            .as_ref()
+            .map(|phrase| phrase.expose().to_owned())
+    }
+
+    /// Drop the native backup, keep the device and return its public account ID.
+    /// Repeating the operation returns nothing.
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn confirm(&mut self) -> Option<Vec<u8>> {
+        self.backup.take()?;
+        Some(self.device.contact().id().to_vec())
     }
 }

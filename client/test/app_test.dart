@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// Register tests without arguments. Failures are reported by Flutter's test runner.
 void main() {
-  late NicknameValidator validator;
+  late AccountCore validator;
 
   // Load the actual host library once. The returned future fails on a missing ABI.
   setUpAll(() async {
@@ -43,6 +43,21 @@ void main() {
       expect(validator.check('😀' * 64), (name: '', tooLong: true));
     },
   );
+
+  // Complete after exercising the native handle without logging any word or key.
+  test('A native session exposes a backup only until confirmation', () async {
+    expect(await validator.register('  '), isNull);
+    final session = await validator.register('夏');
+    if (session == null) fail('No session');
+    try {
+      expect(session.reveal()?.split(' ').length, 24);
+      expect(session.confirm()?.length, 64);
+      expect(session.reveal() == null, isTrue);
+      expect(session.confirm() == null, isTrue);
+    } finally {
+      session.dispose();
+    }
+  });
 
   // Use tester to verify that startup failure returns an English, read-only screen.
   testWidgets('A missing core cannot silently allow a preview', (tester) async {
@@ -80,6 +95,9 @@ void main() {
     await tester.tap(button);
     await tester.pumpAndSettle();
     expect(find.text('Анна'), findsOneWidget);
+    expect(find.text('Create account'), findsOneWidget);
+    expect(find.textContaining('Anyone with these words'), findsOneWidget);
+    expect(find.text('Show words'), findsNothing);
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsOneWidget);

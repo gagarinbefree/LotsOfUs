@@ -1,20 +1,22 @@
-# LotsOfUs 0.7.0
+# LotsOfUs 0.7.1
 
 ## Users
 
 LotsOfUs is a prototype messenger for communities that want to keep a shared encrypted history available through outages. Each participating device can retain all journals for a chosen period or keep a complete archive. No mining or transaction fees are involved.
 
-### Try the nickname preview
+### Create a test account
 
-On Windows, keep the full application folder together and launch `lotsofus.exe`. On Android, install the development APK on a test device. These are developer builds. See the [client instructions](client/README.md) to build them.
+Use a disposable account. The Windows and Android apps can now create an account offline and show a 24-word recovery phrase. **The app keeps the device keys only for this session.** Leaving the account or closing the app ends the session. The graphical recovery screen is still in development. Do not use this prototype for real correspondence.
 
-1. Enter a nickname in any language your device can type. The interface stays in English regardless of the device language.
-2. Select **Preview** to see how the name will appear. Use **Back** to edit it.
-3. If the name is too long, shorten it. The limit is 255 UTF-8 bytes after trimming surrounding whitespace. Some characters use several bytes. Different users can share a name.
+On Windows, keep the full application directory together and open `lotsofus.exe`. The app needs its matching `lotsofus_bridge.dll`. On Android, install the development APK on a test device. See the [client instructions](client/README.md) to build either version.
 
-In 0.7.0, the app uses the same Rust validation rule as account registration. The preview stays in memory. It creates no account, saves no keys and sends nothing. If the local library cannot load, reinstall the complete build. The Windows executable needs its matching `lotsofus_bridge.dll`.
+1. Enter a nickname in any writing system and select **Preview**. Rust trims surrounding whitespace and accepts up to 255 UTF-8 bytes. Names can repeat. The interface stays in English.
+2. Review the public metadata and the recovery warning. Go back to edit the name or choose **Create account**. Preview alone creates no keys.
+3. In a private place, choose **Show words**. Write down all 24 words in numbered order and keep the paper safe. Avoid photos and shared notes. The words are hidden when the app loses focus. Showing them again requires another tap.
+4. Check **I saved all 24 words in order** and choose **Finish setup**. The app displays your public account ID. The recovery words are no longer available from this session.
+5. Choose **End session** and confirm **Leave** when finished testing.
 
-The graphical app does not yet support registration, recovery, contacts or sending messages. Use the command-line node with synthetic data to try replication. Never enter a real recovery phrase into the preview.
+Anyone with those words can use your account and read surviving messages. A PIN or biometrics protect only the local device. If you lose the words and every device, support cannot restore access. The app does not yet support contacts or messaging. Use the command-line node with synthetic data to try replication.
 
 ### Control local history
 
@@ -31,7 +33,7 @@ Start the compiled node with `lotsofus-node --serve DIRECTORY` in a new director
 
 The default is unlimited history. A positive 32-bit day count uses the signed sending date. Check the device clock first. **Shortening the window removes old verified files from this local archive.** Other devices keep their copies. Extending the window can recover only records a reachable peer still has. Keep a separate archive with `history all` if you want to support others.
 
-Archives from 0.3.0 through 0.6.0 need no migration. Existing retention settings still apply. The block, LOT file and P2P formats are unchanged.
+Archives from 0.3.0 through 0.7.0 need no migration. Existing retention settings still apply. The block, LOT file and P2P formats are unchanged.
 
 ### Privacy and limits
 
@@ -72,10 +74,11 @@ Use `-IdentityFile PATH` for a specific key. The server address stays in local G
 
 ### Build Flutter with Rust
 
-The [native adapter](client/rust/src/api.rs) uses flutter_rust_bridge 2.13.0. Generated bindings are checked in. The UI receives validation through a small [Dart interface](client/lib/nickname.dart). Only Rust decides whether a draft fits the protocol. A second bridge operation verifies signed binary records and streams public names for integration testing.
+The [native adapter](client/rust/src/api.rs) uses flutter_rust_bridge 2.13.0. Generated bindings are checked in. The [Dart interface](client/lib/nickname.dart) validates names and requests registration on a Rust worker. An opaque handle keeps the device in Rust. Flutter requests a temporary display copy of the words, then receives the public account ID on confirmation. The bridge can also verify signed binary records and stream public names in tests. See [registration and session lifetime](docs/adr/0010-registration.md).
 
 ```sh
 cd client
+cargo test --manifest-path rust/Cargo.toml --locked
 cargo build --manifest-path rust/Cargo.toml --locked
 flutter pub get --enforce-lockfile
 flutter gen-l10n
@@ -166,6 +169,6 @@ Use cargo-llvm-cov 0.9.4 and matching LLVM tools. Run `./tools/check-release.ps1
 
 External contributors should fork the repository, create a focused branch and open a Pull Request against `main`. While the owner is the only contributor, the owner publishes directly to `main` after checks. Once another contributor joins, use the shared branch and review workflow.
 
-Start with a failing test. Document every handwritten function in English, including each parameter, the result, failure conditions and important side effects. Keep the interface and all README files in English. Nicknames must retain their original Unicode spelling.
+Start with a failing test. For onboarding changes, exercise focus loss and disposal. Use synthetic placeholders in screenshots and never capture the recovery screen. Document every handwritten function in English, including each parameter, the result, failure conditions and important side effects. Keep the interface and all README files in English. Nicknames must retain their original Unicode spelling.
 
 Include specifications, vectors and bidirectional tests for protocol changes. For replication changes, attach the simulator version, parameters and results for all three network sizes. Use synthetic data only. Keep keys, phrases, private hosts and local settings out of commits. Follow the [contribution guide](CONTRIBUTING.md) and [Pull Request template](.github/pull_request_template.md).

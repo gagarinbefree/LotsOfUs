@@ -3,6 +3,8 @@
 
 // coverage:ignore-file
 // ignore_for_file: public_member_api_docs
+// FRB 2.13 omits the RustArcStaticData type argument for opaque handles.
+// ignore_for_file: inference_failure_on_instance_creation
 
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
@@ -23,6 +25,24 @@ NicknamePreview previewNickname({required String input}) =>
 /// malformed input so no unverified name or record details reach the caller.
 Stream<String> verifiedNicknames({required List<Uint8List> records}) =>
     RustLib.instance.api.crateApiVerifiedNicknames(records: records);
+
+/// Register the untrusted nickname `name` on a worker and return a new local session.
+/// Return no handle on validation, randomness or key creation failure.
+Future<Enrollment?> enroll({required String name}) =>
+    RustLib.instance.api.crateApiEnroll(name: name);
+
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Enrollment>>
+abstract class Enrollment implements RustOpaqueInterface {
+  /// Drop the native backup, keep the device and return its public account ID.
+  /// Repeating the operation returns nothing.
+  /// Restrict access to the pending backup to the lifetime of the review step.
+  Uint8List? confirm();
+
+  /// Return the words for explicit display, or nothing after confirmation.
+  /// The caller must discard its display copy when the screen loses focus.
+  /// Restrict access to the pending backup to the lifetime of the review step.
+  String? reveal();
+}
 
 /// A draft that is safe to preview, or the reason why the preview stays disabled.
 class NicknamePreview {

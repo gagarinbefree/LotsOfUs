@@ -5,6 +5,8 @@ dart_output: lib/src/rust
 dart_preamble: |
   // coverage:ignore-file
   // ignore_for_file: public_member_api_docs
+  // FRB 2.13 omits the RustArcStaticData type argument for opaque handles.
+  // ignore_for_file: inference_failure_on_instance_creation
 web: false
 add_mod_to_lib: false
 auto_upgrade_dependency: false

@@ -5,6 +5,7 @@ import 'design_system/theme.dart';
 import 'l10n/generated/strings.dart';
 import 'native_core.dart';
 import 'nickname.dart';
+import 'registration.dart';
 
 /// Start without arguments and complete once the native status has reached Flutter.
 Future<void> main() async {
@@ -20,7 +21,7 @@ class MainApp extends StatelessWidget {
   const MainApp({required this.validator, super.key});
 
   /// The shared native validator, absent when the bridge could not load.
-  final NicknameValidator? validator;
+  final AccountCore? validator;
 
   /// Use [context] to return the English application with the requested brightness.
   @override
@@ -36,7 +37,7 @@ class MainApp extends StatelessWidget {
       theme: appTheme(Brightness.light),
       darkTheme: appTheme(Brightness.dark),
       home: switch (validator) {
-        final NicknameValidator core => _NicknamePage(validator: core),
+        final AccountCore core => _NicknamePage(validator: core),
         null => const _StartupError(),
       },
     ),
@@ -84,7 +85,7 @@ class _Nickname extends Notifier<NicknameResult> {
   NicknameResult build() => (name: '', tooLong: false);
 
   /// Check [input] through [validator] and publish its result without returning a value.
-  void update(String input, NicknameValidator validator) =>
+  void update(String input, AccountCore validator) =>
       state = validator.check(input);
 }
 
@@ -94,7 +95,7 @@ class _NicknamePage extends ConsumerWidget {
   const _NicknamePage({required this.validator});
 
   /// The validation port used on every input change.
-  final NicknameValidator validator;
+  final AccountCore validator;
 
   /// Use [context] for presentation and [ref] for state. Return the editor page.
   @override
@@ -107,7 +108,9 @@ class _NicknamePage extends ConsumerWidget {
     void preview() {
       if (!canPreview) return;
       Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(builder: (_) => _Preview(name: name)),
+        MaterialPageRoute<void>(
+          builder: (_) => RegistrationPage(name: name, core: validator),
+        ),
       );
     }
 
@@ -173,53 +176,6 @@ class _NicknamePage extends ConsumerWidget {
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodySmall,
                   ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Display the proposed name and its visibility warning.
-class _Preview extends StatelessWidget {
-  /// Create a read-only preview of the validated [name].
-  const _Preview({required this.name});
-
-  /// The trimmed name shown to the user.
-  final String name;
-
-  /// Resolve theme and copy from [context] and return a scrollable name preview.
-  @override
-  Widget build(BuildContext context) {
-    final text = Strings.of(context);
-    final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: SizedBox(
-              width: 400,
-              child: Column(
-                children: [
-                  const CircleAvatar(
-                    radius: 36,
-                    child: Icon(Icons.person_outline, size: 38),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    name,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.headlineMedium,
-                  ),
-                  const SizedBox(height: 32),
-                  Text(text.visibility, style: theme.textTheme.titleMedium),
-                  const SizedBox(height: 8),
-                  Text(text.visible, textAlign: TextAlign.center),
                 ],
               ),
             ),
