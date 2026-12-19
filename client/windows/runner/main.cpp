@@ -6,6 +6,9 @@
 #include "utils.h"
 
 // Start the Flutter window and process native events until shutdown.
+// Windows supplies the process instance, legacy prev handle, raw command_line
+// and show_command hint. The runner reads UTF-8 arguments from the OS instead.
+// Return EXIT_FAILURE if window creation fails and EXIT_SUCCESS after shutdown.
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
   // Attach to console when present (e.g., 'flutter run') or create a

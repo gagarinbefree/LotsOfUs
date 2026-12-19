@@ -35,6 +35,7 @@ struct Options {
 }
 
 /// Parse a complete remote address and pin the expected transport identity.
+/// Return the parsed peer address from `value` or reject an absent or invalid peer identifier.
 fn remote(value: &str) -> Result<Multiaddr, Failure> {
     let addr: Multiaddr = value.parse()?;
     if !matches!(addr.iter().last(), Some(Protocol::P2p(_))) {
@@ -44,6 +45,7 @@ fn remote(value: &str) -> Result<Multiaddr, Failure> {
 }
 
 /// Default to an ephemeral loopback port with no local advertisements.
+/// Return listener, history and peer options parsed from `args` or a usage error.
 fn options(args: &[OsString]) -> Result<Options, Failure> {
     let mut config = Options {
         listen: "/ip4/127.0.0.1/tcp/0".parse()?,
@@ -80,6 +82,7 @@ struct Behaviour {
 }
 
 /// Generate a new transport identity per start, independent of message signing keys.
+/// Use `discover` to enable local discovery. Return the configured swarm or a setup error.
 fn build(discover: bool) -> Result<Swarm<Behaviour>, Failure> {
     let mut swarm = SwarmBuilder::with_new_identity()
         .with_tokio()
@@ -134,6 +137,7 @@ fn build(discover: bool) -> Result<Swarm<Behaviour>, Failure> {
 }
 
 /// Use the local clock for every inbound record, independent of peer timestamps.
+/// Return local Unix time in seconds, falling back to zero before the epoch.
 pub(crate) fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -151,11 +155,13 @@ struct Server {
 /// Keep packet validation in the core and route only verified records through the swarm.
 impl Server {
     /// Output public counters without printing addresses of remote peers or message contents.
+    /// Print a local status summary without returning data.
     fn report(&self) {
         println!("indexed={}", self.replica.count());
     }
 
     /// Discard pre-change requests and start a fresh comparison with every connected peer.
+    /// Publish the cleanup counters in `stats` and reset comparison state in place.
     fn history_changed(&mut self, stats: Cleanup) {
         self.active.clear();
         println!(
@@ -169,6 +175,7 @@ impl Server {
     }
 
     /// Keep a slower peer's outstanding request until it finishes or times out.
+    /// Start a comparison with `peer` when no request is pending. Results arrive as events.
     fn refresh(&mut self, peer: PeerId) {
         if !self.active.contains_key(&peer) {
             let pull = Pull::default();
@@ -177,12 +184,14 @@ impl Server {
     }
 
     /// Correlate responses with both the transport identity and local request number.
+    /// Queue request `bytes` for `peer` and save `pull` until its response arrives.
     fn send(&mut self, peer: PeerId, bytes: Vec<u8>, pull: Pull) {
         let id = self.swarm.behaviour_mut().sync.send_request(&peer, bytes);
         self.active.insert(peer, (id, pull));
     }
 
     /// Never apply a stale response after a reconnect or a failed exchange.
+    /// Remove and return the session for `peer` and request `id`, or none for an unrelated reply.
     fn take(&mut self, peer: PeerId, id: rr::OutboundRequestId) -> Option<Pull> {
         if self.active.get(&peer)?.0 != id {
             return None;
@@ -191,6 +200,7 @@ impl Server {
     }
 
     /// Serve requests and progress each inbound page independently.
+    /// Handle the request or reply in `event` and update pending sessions in place.
     fn exchange(&mut self, event: rr::Event<Vec<u8>, Vec<u8>>) {
         match event {
             rr::Event::Message { peer, message, .. } => match message {
@@ -232,6 +242,7 @@ impl Server {
     }
 
     /// Validate signatures, time and chain links before allowing gossip forwarding.
+    /// Process a gossip `event`, updating the replica only for valid announcements.
     fn live(&mut self, event: gossip::Event) {
         if let gossip::Event::Subscribed { ref topic, .. } = event
             && *topic == gossip::IdentTopic::new(TOPIC).hash()
@@ -262,6 +273,7 @@ impl Server {
     }
 
     /// React to peer discovery, authenticated connections, and transport-specific events.
+    /// Dispatch the swarm `event` and return success or a fatal network error.
     fn event(&mut self, event: SwarmEvent<BehaviourEvent>) -> Result<(), Failure> {
         match event {
             SwarmEvent::NewListenAddr { address, .. } => {
@@ -297,6 +309,7 @@ impl Server {
     }
 
     /// Handle operator actions locally. No remote protocol accepts filenames or shell commands.
+    /// Run one console `line` and return success or a local command error.
     fn command(&mut self, line: &str) -> Result<(), Failure> {
         if let Some(path) = line.strip_prefix("import ") {
             let block = super::read_block(Path::new(path))?;
@@ -325,6 +338,7 @@ impl Server {
     }
 
     /// Periodic comparison repairs lost announcements and redials configured bootstrap addresses.
+    /// Retry the bootstrap addresses in `peers` and schedule inventory comparisons.
     fn tick(&mut self, peers: &[Multiaddr]) {
         for addr in peers {
             if let Some(Protocol::P2p(peer)) = addr.iter().last()
@@ -340,6 +354,7 @@ impl Server {
 }
 
 /// Read local commands on a dedicated thread so EOF never stops a background listener.
+/// Return the receiver of console lines from a dedicated input thread.
 fn commands() -> mpsc::Receiver<String> {
     let (tx, rx) = mpsc::channel(16);
     std::thread::spawn(move || {
@@ -353,6 +368,7 @@ fn commands() -> mpsc::Receiver<String> {
 }
 
 /// Run until Ctrl+C, a local quit command or a fatal listener error.
+/// Open archive `root` with CLI options `args`. Resolve on shutdown or propagate startup and transport errors.
 #[tokio::main(worker_threads = 2)]
 pub(crate) async fn serve(root: &Path, args: &[OsString]) -> Result<(), Failure> {
     let opts = options(args)?;
@@ -415,6 +431,7 @@ mod tests {
     use super::*;
 
     /// Only explicit opt-in enables mDNS, and discovered peers use their expected identity.
+    /// Return success after the assertions or propagate the fixture or operation error.
     #[tokio::test]
     async fn discovery_is_opt_in() -> Result<(), Failure> {
         assert!(!options(&[])?.discover);

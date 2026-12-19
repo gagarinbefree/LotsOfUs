@@ -1,24 +1,80 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lotsofus/main.dart';
+import 'package:lotsofus/native_core.dart';
+import 'package:lotsofus/nickname.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Exercise the localized nickname flow across screen sizes.
+/// Register tests without arguments. Failures are reported by Flutter's test runner.
 void main() {
-  // Reject blank input and preserve navigation back to the editor.
-  testWidgets('Only a nonblank nickname can open the local preview', (
+  late NicknameValidator validator;
+
+  // Load the actual host library once. The returned future fails on a missing ABI.
+  setUpAll(() async {
+    final file = Platform.isWindows
+        ? 'lotsofus_bridge.dll'
+        : 'liblotsofus_bridge.so';
+    final path =
+        Platform.environment['LOTSOFUS_TEST_LIBRARY'] ??
+        File('rust/target/debug/$file').absolute.path;
+    final core = await openNativeCore(libraryPath: path);
+    if (core == null) throw StateError('Cannot load the Rust bridge');
+    validator = core;
+  });
+
+  // Exercise the real synchronous call. The test returns after all expectations pass.
+  test(
+    'Rust checks the UTF-8 limit without translating or normalizing names',
+    () {
+      for (final name in [
+        'Анна',
+        'ليلى',
+        '小明',
+        'みゆき',
+        'नमस्ते',
+        'e\u0301',
+        '👩‍💻',
+      ]) {
+        expect(validator.check('  $name  '), (name: name, tooLong: false));
+      }
+      final full = '${'😀' * 63}abc';
+      expect(validator.check(full).name, full);
+      expect(validator.check('😀' * 64), (name: '', tooLong: true));
+    },
+  );
+
+  // Use tester to verify that startup failure returns an English, read-only screen.
+  testWidgets('A missing core cannot silently allow a preview', (tester) async {
+    await tester.pumpWidget(const MainApp(validator: null));
+    await tester.pumpAndSettle();
+    expect(find.text('Nickname preview unavailable'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.byType(FilledButton), findsNothing);
+  });
+
+  // Drive tester through a round trip. The future completes after returning to the editor.
+  testWidgets('English preview accepts Unicode on a Russian device', (
     tester,
   ) async {
     tester.platformDispatcher.localesTestValue = const [Locale('ru')];
     addTearDown(tester.platformDispatcher.clearLocalesTestValue);
-    await tester.pumpWidget(const MainApp());
+    await tester.pumpWidget(MainApp(validator: validator));
     await tester.pumpAndSettle();
-    expect(find.text('Ваш никнейм'), findsOneWidget);
+    expect(find.text('Your nickname'), findsOneWidget);
     expect(find.text('LotsOfUs'), findsOneWidget);
+    expect(
+      Localizations.localeOf(tester.element(find.byType(Scaffold))),
+      const Locale('en'),
+    );
     final field = find.byType(TextField);
     final button = find.byType(FilledButton);
     await tester.enterText(field, '   ');
     await tester.pump();
     expect(tester.widget<FilledButton>(button).onPressed, isNull);
+    await tester.enterText(field, '😀' * 64);
+    await tester.pump();
+    expect(find.textContaining('255 bytes'), findsOneWidget);
     await tester.enterText(field, '  Анна  ');
     await tester.pump();
     await tester.tap(button);
@@ -29,7 +85,7 @@ void main() {
     expect(find.byType(TextField), findsOneWidget);
   });
 
-  // Check layout and the UTF-8 limit at a large text scale.
+  // Use tester to increase the text scale. Resolve after checking layout and byte limits.
   testWidgets('Compact dark screen stays usable at large text scale', (
     tester,
   ) async {
@@ -43,7 +99,7 @@ void main() {
     addTearDown(tester.view.reset);
     addTearDown(platform.clearPlatformBrightnessTestValue);
     addTearDown(platform.clearTextScaleFactorTestValue);
-    await tester.pumpWidget(const MainApp());
+    await tester.pumpWidget(MainApp(validator: validator));
     await tester.pumpAndSettle();
     expect(
       Theme.of(tester.element(find.byType(Scaffold))).brightness,

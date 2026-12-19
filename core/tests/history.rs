@@ -10,6 +10,7 @@ use tempfile::tempdir;
 const DAY: u32 = 86400;
 
 /// Count actual downloads independently of inventory requests and check their order.
+/// Pull from `source` into `local` at time `now`. Return requested timestamps and page count or a sync error.
 fn recover(
     source: &Replica,
     local: &mut Replica,
@@ -33,6 +34,7 @@ fn recover(
 }
 
 /// Restore both directions from the newest day, expand in place and trim only the reader.
+/// Return success after the assertions or propagate the fixture or operation error.
 #[test]
 fn recover_ninety_days_without_repeating_known_records() -> Result<(), Box<dyn Error>> {
     let origin = tempdir()?;
@@ -88,6 +90,7 @@ fn recover_ninety_days_without_repeating_known_records() -> Result<(), Box<dyn E
 }
 
 /// Apply the cutoff at midnight, including late arrivals and pending requests.
+/// Return success after the assertions or propagate the fixture or operation error.
 #[test]
 fn midnight_and_in_flight_records() -> Result<(), Box<dyn Error>> {
     let source = tempdir()?;
@@ -131,6 +134,7 @@ fn midnight_and_in_flight_records() -> Result<(), Box<dyn Error>> {
 }
 
 /// Preserve untrusted files and unrelated data even when old verified records expire.
+/// Return success after the assertions or propagate the fixture or operation error.
 #[test]
 fn preserve_damaged_and_unrelated_files() -> Result<(), Box<dyn Error>> {
     let dir = tempdir()?;
@@ -159,6 +163,7 @@ fn preserve_damaged_and_unrelated_files() -> Result<(), Box<dyn Error>> {
 }
 
 /// Invalid or truncated settings must never initiate deletion.
+/// Return success after the assertions or propagate the fixture or operation error.
 #[test]
 fn invalid_policy_fails_closed() -> Result<(), Box<dyn Error>> {
     let dir = tempdir()?;
@@ -181,6 +186,7 @@ fn invalid_policy_fails_closed() -> Result<(), Box<dyn Error>> {
 }
 
 /// Reuse the first free part after shrinking and expanding, even with a torn earlier file.
+/// Return success after the assertions or propagate the fixture or operation error.
 #[test]
 fn reexpand_keeps_only_surviving_part_numbers() -> Result<(), Box<dyn Error>> {
     for torn in [false, true] {
@@ -219,6 +225,7 @@ fn reexpand_keeps_only_surviving_part_numbers() -> Result<(), Box<dyn Error>> {
 }
 
 /// Reject complete but corrupted records and excessively long settings during cleanup.
+/// Return success after the assertions or propagate the fixture or operation error.
 #[test]
 fn preserve_bad_signature_and_reject_long_preference() -> Result<(), Box<dyn Error>> {
     let dir = tempdir()?;

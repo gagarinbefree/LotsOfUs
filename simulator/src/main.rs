@@ -23,6 +23,7 @@ struct Config {
 /// Parse a bounded workload before creating any archives.
 impl Config {
     /// Keep a small deterministic scenario as the default developer smoke test.
+    /// Return bounded settings parsed from CLI `args`, or none if any argument is invalid.
     fn parse(mut args: impl Iterator<Item = String>) -> Option<Self> {
         let mut cfg = Self {
             nodes: 10,
@@ -49,6 +50,7 @@ impl Config {
 }
 
 /// Run on paused Tokio time so machine speed never decides packet ordering.
+/// Parse process arguments and resolve to the status for convergence, divergence, usage or scenario failure.
 #[tokio::main(flavor = "current_thread", start_paused = true)]
 async fn main() -> ExitCode {
     let Some(cfg) = Config::parse(std::env::args().skip(1)) else {

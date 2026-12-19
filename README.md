@@ -1,69 +1,66 @@
-# LotsOfUs 0.6.0
+# LotsOfUs 0.7.0
 
-## Пользователям
+## Users
 
-LotsOfUs разрабатывается как мессенджер, в котором устройства помогают друг другу хранить зашифрованную переписку и восстанавливать связь после блокировок и перебоев.
+LotsOfUs is a prototype messenger for communities that want to keep a shared encrypted history available through outages. Each participating device can retain all journals for a chosen period or keep a complete archive. No mining or transaction fees are involved.
 
-**В версии 0.6.0 появился симулятор перебоев связи.** Он помогает проверить, какие сообщения догрузятся после соединения двух групп устройств. Для теста используются вымышленные диалоги. Реальные условия блокировки могут отличаться.
+### Try the nickname preview
 
-Обмен и выбор срока хранения доступны в консольной программе. По умолчанию узел хранит всю доступную историю. Ограничение действует на все журналы.
+On Windows, keep the full application folder together and launch `lotsofus.exe`. On Android, install the development APK on a test device. These are developer builds. See the [client instructions](client/README.md) to build them.
 
-Приложение Windows и Android пока позволяет только ввести никнейм, посмотреть, как он будет выглядеть, и вернуться к редактированию. Имя остаётся в памяти. Восстановление переписки и выбор срока в интерфейсе Flutter пока не подключены.
+1. Enter a nickname in any language your device can type. The interface stays in English regardless of the device language.
+2. Select **Preview** to see how the name will appear. Use **Back** to edit it.
+3. If the name is too long, shorten it. The limit is 255 UTF-8 bytes after trimming surrounding whitespace. Some characters use several bytes. Different users can share a name.
 
-Для запуска отладочной сборки Windows распакуйте весь каталог с библиотеками и данными, затем откройте `lotsofus.exe`. Для Android файл называется `app-debug.apk`. Публичной сборки пока нет.
+In 0.7.0, the app uses the same Rust validation rule as account registration. The preview stays in memory. It creates no account, saves no keys and sends nothing. If the local library cannot load, reinstall the complete build. The Windows executable needs its matching `lotsofus_bridge.dll`.
 
-### Как попробовать обмен
+The graphical app does not yet support registration, recovery, contacts or sending messages. Use the command-line node with synthetic data to try replication. Never enter a real recovery phrase into the preview.
 
-На компьютере с собранным проектом запустите `lotsofus-node --serve ПАПКА` с отдельной пустой папкой. Программа напечатает свой адрес. Во второй консоли запустите `lotsofus-node --serve ДРУГАЯ_ПАПКА --peer АДРЕС`. Для передачи нужен подписанный тестовый блок. Готовый пример и пошаговые команды приведены ниже. Для остановки введите `quit` в каждом окне.
+### Control local history
 
-### Как выбрать срок хранения
+Start the compiled node with `lotsofus-node --serve DIRECTORY` in a new directory. It listens on this computer by default. Enter the following commands in its console.
 
-В работающем узле вводите команды в его консоли.
-
-| Команда | Что произойдёт |
+| Command | Effect |
 |---|---|
-| `history` | Покажет выбранный срок для текущей папки |
-| `history 7` | Оставит сегодняшний день UTC и шесть предыдущих |
-| `history 30` или `history 90` | Установит срок в 30 или 90 календарных дней |
-| `history all` | Снимет ограничение и начнёт догружать доступную историю |
-| `status` | Покажет число доступных блоков |
+| `history` | Show the saved policy for this directory |
+| `history 7` | Keep today and the previous six calendar days in UTC |
+| `history 30` | Keep the last 30 UTC days across all journals |
+| `history all` | Keep all available history and request missing records |
+| `status` | Show how many blocks are available |
+| `quit` | Stop the node |
 
-Подойдёт любое положительное целое число дней в пределах 32 бит. Выбор сохраняется после перезапуска. Учитывается дата отправки, даже если сообщение получено сегодня.
+The default is unlimited history. A positive 32-bit day count uses the signed sending date. Check the device clock first. **Shortening the window removes old verified files from this local archive.** Other devices keep their copies. Extending the window can recover only records a reachable peer still has. Keep a separate archive with `history all` if you want to support others.
 
-**Сокращение срока удаляет старые проверенные файлы из выбранной папки.** Перед изменением проверьте дату устройства. Если нужна полная копия, оставьте её на отдельном архивном узле с `history all`. Настройка не меняет чужие копии. Вернуть старые записи можно только при наличии источника, у которого они сохранились.
+Archives from 0.3.0 through 0.6.0 need no migration. Existing retention settings still apply. The block, LOT file and P2P formats are unchanged.
 
-### Что видно в сети и архиве
+### Privacy and limits
 
-- Узел отдаёт подключённым соседям весь доступный архив. По умолчанию он принимает соединения только на этом компьютере. Внешний адрес открывает доступ через выбранный интерфейс. Опция `--mdns` объявляет присутствие в локальной сети.
-- В блоке зашифрован текст. Никнейм, ключ устройства, идентификатор получателя, время и размер видны тому, кто получил файл.
-- Для восстановления аккаунта и чтения доступных сообщений достаточно фразы из 24 слов. Кто получит фразу, сможет прочитать сохранившиеся входящие и исходящие сообщения. Без копии блока одна фраза не восстановит текст.
-- Используйте только тестовые данные. Прототип не проходил независимый аудит. Правила обращения с секретами описаны в [SECURITY.md](SECURITY.md).
+- An archive node shares all retained signed blocks with connected peers. Message text is encrypted for the participants. Nicknames, device keys, recipient identifiers, sending times and sizes remain visible.
+- Anyone with the 24 recovery words can access surviving incoming and outgoing messages. The phrase cannot reconstruct a lost block.
+- An external listening address exposes the node on that interface. Enable `--mdns` only if you intend to announce your presence on the local network.
+- The prototype has no independent security audit. It cannot guarantee delivery, anonymity or resistance to any particular network filter. Read the [security notes](SECURITY.md), [change history](CHANGELOG.md) and [roadmap](ROADMAP.md).
 
-Архивы версий с 0.3.0 по 0.5.0 открываются без миграции. Узел сохраняет ранее выбранный срок. Форматы сообщений и файлов сохранены. Сетевой режим не гарантирует доставку, анонимность или работу при блокировках. Подробнее в [истории изменений](CHANGELOG.md) и [плане](ROADMAP.md).
+## Developers
 
-## Разработчикам
+Clone the project and run commands from its root unless a section says otherwise. The reference toolchain uses Rust 1.99.0, Node.js 24, Flutter 3.50.1 with Dart 3.14 and JDK 17 for Android.
 
-### Как запустить симуляцию на своём компьютере или сервере
-
-На Linux нужны Git, Bash и Docker Engine с Buildx. Компилятор Rust входит в сборочный образ. Доступ к инфраструктуре проекта и аккаунт LotsOfUs не требуются. Клонируйте репозиторий и запустите первый сценарий из его корня.
-
-```bash
+```sh
 git clone https://github.com/gagarinbefree/LotsOfUs.git
 cd LotsOfUs
-bash simulator/run.sh --nodes 10 --seed 42 --loss 20
 ```
 
-Первая сборка загружает образы и зависимости, запускает проверки и создаёт образ Ubuntu с исполняемым файлом. При следующих запусках Docker может использовать кеш. Сам сценарий выполняется в отдельном контейнере без сети. В нём работают виртуальные узлы с отдельными временными файлами `.lot`. Они используют настоящую логику синхронизации. Передачу пакетов моделирует очередь событий.
+### Run a simulation on your own Linux machine
 
-Для проверки 10, 100 и 1000 узлов с вероятностью потери пакета 20% выполните
+Use Bash and Docker Engine with Buildx. You do not need access to the project owner's server, a LotsOfUs account or a host installation of Rust. The first run downloads build dependencies. The scenario itself runs in a container with networking disabled.
 
 ```bash
+bash simulator/run.sh --nodes 10 --seed 42 --loss 20
 bash simulator/run.sh --suite --seed 42 --loss 20 --rounds 48
 ```
 
-В контрольной серии 0.6.0 сети из 10, 100 и 1000 узлов восстановились за 20, 21 и 25 раундов соответственно. В конце каждого успешного сценария будут `missing=0 unexpected=0` и `result=converged`. Набор хешей на каждом узле совпал с ожидаемым за его срок хранения. Для воспроизведения событий добавьте `--trace`. Чтобы проверить, что программа заметит постоянный разрыв, запустите `bash simulator/run.sh --keep-partition --loss 0 --rounds 2`. Ожидаются `result=diverged` и код 1.
+The suite runs 10, 100 and 1000 virtual nodes. The reference run converged in 20, 21 and 25 rounds respectively. Look for `missing=0 unexpected=0` and `result=converged` for each size. Add `--trace` to replay packet decisions. For a negative control, run `bash simulator/run.sh --keep-partition --loss 0 --rounds 2`. Expect `result=diverged` and exit code 1.
 
-**Из Windows через SSH** используйте PowerShell 7, Git, OpenSSH и tar. На своём Linux-сервере подготовьте Docker с Buildx и доступ по ключу. Сначала проверьте отпечаток SSH-сервера. В клоне проекта замените `HOST` и `LOGIN` на свои значения.
+On Windows, use PowerShell 7, Git, OpenSSH and tar to run the same suite over SSH. Configure key-based login to your own Docker host and verify its SSH host key first. Replace HOST and LOGIN with your own values.
 
 ```powershell
 git config --local lotsofus.simulatorHost HOST
@@ -71,24 +68,33 @@ git config --local lotsofus.simulatorHost HOST
 ./tools/simulator.ps1 -Login LOGIN -Suite
 ```
 
-Адрес сохраняется только в локальном Git. Для отдельного ключа добавьте `-IdentityFile ПУТЬ`. Скрипт отправляет по SSH исходники из рабочего каталога по явному списку и вызывает тот же Linux-сценарий. [Все параметры, ограничения и диагностика](simulator/README.md).
+Use `-IdentityFile PATH` for a specific key. The server address stays in local Git configuration. The launcher sends an allowlist of build inputs from the working tree. See the [simulator guide](simulator/README.md) for all parameters, isolation, exit codes and trace verification. These tests run real archive and sync code over a virtual transport in one process. Real libp2p tests are separate.
 
-### Запуск и проверка локального архива
+### Build Flutter with Rust
 
-В CI закреплены Rust 1.99.0, Node.js 24, Flutter 3.50.1 с Dart 3.14 и JDK 17 для Android. Ядро и консольная программа работают без Flutter. Все команды ниже запускаются из корня проекта.
+The [native adapter](client/rust/src/api.rs) uses flutter_rust_bridge 2.13.0. Generated bindings are checked in. The UI receives validation through a small [Dart interface](client/lib/nickname.dart). Only Rust decides whether a draft fits the protocol. A second bridge operation verifies signed binary records and streams public names for integration testing.
 
 ```sh
-cargo build --workspace --exclude lotsofus-simulator --locked
+cd client
+cargo build --manifest-path rust/Cargo.toml --locked
+flutter pub get --enforce-lockfile
+flutter gen-l10n
+flutter analyze --no-pub --fatal-infos --fatal-warnings
+flutter test --no-pub --coverage
+cd ..
+```
+
+For Windows, use Visual Studio 2022 with MSVC, CMake and the Windows SDK, then run `./tools/build-windows.ps1`. For Android, install the Rust targets and cargo-ndk listed in the [client guide](client/README.md) before running `flutter build apk --debug` in `client`. CMake and Gradle compile the matching native libraries during packaging. The guide covers device tests, binding regeneration and troubleshooting.
+
+### Try a local archive
+
+The Rust workspace defaults to the core and node. Build and test them independently of Flutter. Keep simulator builds inside Docker on Linux.
+
+```sh
+cargo build --locked
 cargo run --locked -p lotsofus-node -- --version
 cargo run --locked -p lotsofus-node -- --self-test
 cargo run --locked -p lotsofus-node -- --recovery-check
-```
-
-Команда `--recovery-check` создаёт тестовый диалог и проверяет чтение обоих направлений после восстановления. При успехе она выводит `offline recovery: ok`.
-
-Публичный образец датирован 14 ноября 2023 года. Для этого примера используйте отдельные новые папки без ограничения срока. Для проверки на публичном образце установите зависимости примера JavaScript. Следующие команды записывают тестовый блок в `interop/sample.bin` и импортируют его в отдельный архив.
-
-```sh
 npm --prefix interop ci --ignore-scripts
 node -e "const v=require('./interop/vectors.json'); require('node:fs').writeFileSync('interop/sample.bin',Buffer.from(v.bobToAliceHex,'hex'))"
 node interop/check-block.mjs interop/sample.bin
@@ -96,108 +102,70 @@ cargo run --locked -p lotsofus-node -- --import-block target/example-archive int
 cargo run --locked -p lotsofus-node -- --archive-check target/example-archive
 ```
 
-При первом импорте в пустой каталог ожидается `stored`, при повторе того же блока будет `duplicate`. Файл `target/example-archive/history/2023-11-14.0001.lot` займёт 524 байта. Ожидаемый результат проверки после обоих запусков одинаков.
+The recovery check opens both directions of a synthetic conversation. For the import, use a fresh directory with unlimited history because the public sample is dated November 14, 2023. Expect `stored` on first import and `duplicate` on repeat. The resulting `history/2023-11-14.0001.lot` is 524 bytes. The scan should report
 
 ```text
 indexed=1 duplicates=0 conflicts=0 rejected=0 incomplete=0
 ```
 
-- `--import-block DIR FILE` принимает один подписанный блок без файловой обёртки. Дубликат не дописывается. Конфликт возвращает `conflict` и ненулевой код.
-- `--archive-check DIR` заново проверяет файлы. Счётчик `duplicates` учитывает повторы, уже присутствующие на диске. Повреждение, обрыв или конфликт дают ненулевой код. Если путь отсутствует, создаётся пустой архив. Перед проверкой существующих данных сверьте путь.
-- Открытие создаёт служебный файл `.lot-archive.lock` для блокировки. Одновременно архив доступен одному экземпляру. Чтобы перенести историю, закройте его и скопируйте папку `history`. Ключей в ней нет.
+The diagnostic scan reads files without applying retention. It creates a missing directory. Conflicts, rejected blocks or incomplete tails return a failure status. Only one process can hold the archive lock. Stop the node before copying its history.
 
-### Запуск двух узлов на одном компьютере
+### Connect two nodes
 
-Выполните предыдущий пример для получения `interop/sample.bin`. В первом терминале из корня проекта запустите узел A.
+In terminal A run
 
 ```sh
 cargo run --locked -p lotsofus-node -- --serve target/peer-a
 ```
 
-Скопируйте строку после `listening ` целиком, включая `/p2p/` и PeerId. Во втором терминале подставьте этот адрес вместо ADDRESS без пробелов.
+Copy the complete address after `listening`, including the PeerId. In terminal B replace ADDRESS with that value.
 
 ```sh
 cargo run --locked -p lotsofus-node -- --serve target/peer-b --peer ADDRESS
 ```
 
-После `connected` и `subscribed` введите в консоли A команду `import interop/sample.bin`. При первом импорте в пустые архивы оба узла покажут `indexed=1`. При повторном запуске используйте `status`, чтобы проверить количество записей. Для подключения ещё одного узла введите `dial ADDRESS` в уже запущенном процессе. После перезапуска PeerId меняется. Скопируйте новый адрес.
+After `connected` and `subscribed`, enter `import interop/sample.bin` in A. With empty archives and unlimited history both should reach `indexed=1`. Use `status` to check. Use `dial ADDRESS` to connect another peer. PeerId changes after restart.
 
-Для проверки с отключением отправителя запустите первый тест. Он сам создаст временные архивы, запустит три процесса TCP, заполнит пропуск через третьего участника и сверит обе копии. Для второго теста нужны локальные UDP-сокеты.
-
-```sh
-cargo test --locked -p lotsofus-node --test network three_processes_recover_without_the_sender
-cargo test --locked -p lotsofus-node --test network live_gossip_over_quic
-```
-
-Для QUIC используйте `--listen /ip4/127.0.0.1/udp/0/quic-v1`. Для сети между машинами укажите локальный IP нужного интерфейса вместо 127.0.0.1. Обнаружение соседей по mDNS включается отдельно параметром `--mdns`. Для работы по известному адресу оно не требуется. Доступ через NAT, публичная DHT, ретрансляция и работа в условиях фильтрации требуют следующих этапов.
-
-### Проверка ограничения по дням
-
-Для создания отдельного узла с семидневной историей в новой папке выполните
+For QUIC use `--listen /ip4/127.0.0.1/udp/0/quic-v1`. To try retention use a separate directory and `--history 7`, then restart without that flag. Test shortening only on disposable archives. These tests cover offline senders, live QUIC, restart and history changes.
 
 ```sh
-cargo run --locked -p lotsofus-node -- --serve target/reader-7 --history 7
-```
-
-Команда `history` покажет `history=7`. После `quit` повторите запуск без `--history 7`. Настройка сохранится. Для полного архива укажите `--history all` или выполните `history all` при работающем узле. При смене срока `removed` показывает число удалённых сегментов, `preserved` показывает число старых файлов, сохранённых для диагностики. Низкоуровневая проверка `--archive-check` читает файлы без очистки. Отдельный импорт `--import-block` учитывает выбранную границу.
-
-Воспроизводимые тесты используют временные папки и синтетические данные.
-
-```sh
+cargo test --locked -p lotsofus-node --test network
 cargo test --locked -p lotsofus-core --test history
-cargo test --locked -p lotsofus-node --test network history_changes_live_and_survives_restart
 ```
 
-В первом сценарии два журнала содержат по одному сообщению по очереди в течение 90 дней. Новый экземпляр получает 7 последних записей и читает входящие и исходящие по фразе. Расширение до 30 дней добавляет 23 записи, затем режим `all` добавляет ещё 60. При возврате к семи дням исходный архив сохраняет все 90 сообщений. Второй сценарий проверяет изменение срока, перезапуск и повторное подключение по TCP.
+### Storage and network design
 
-### Устройство хранилища
+Each device maintains its own signed journal. A block holds one message. Daily LOT segments grow up to 8 MiB each. The core verifies segments at startup and rebuilds offsets in memory without SQLite or a disk index. A broken final frame leaves earlier complete records readable. The root contains the archive lock and optional `history-days` setting.
 
-[Ядро Rust](core/src/lib.rs) предоставляет `Device`, `Contact`, проверку подписей и интерфейс `Archive`. Адаптеры `MemoryArchive` и `DiskArchive` принимают по одному блоку и возвращают диапазон записей устройства от новых к старым. Для каждого дня UTC создаются сегменты размером до 8 МиБ. Сохранение подтверждается после синхронизации файла и обновления таблицы в памяти.
+GossipSub carries new records. On connection and every ten seconds the node compares inventory pages across journals from newest to oldest, fetching one missing block per request. Large archives increase startup costs and inventory traffic. See the [architecture](ARCHITECTURE.md), [storage decision](docs/adr/0005-archive.md), [retention rules](docs/adr/0007-history.md) and [bridge decision](docs/adr/0009-bridge.md).
 
-[Сетевой протокол v1](docs/P2P.md) использует GossipSub для новых сообщений. При подключении и затем каждые 10 секунд узлы сверяют страницы описаний доступных записей по всем журналам. Каждый запрос блока возвращает одну запись. На больших архивах полные обходы могут создавать значительный служебный трафик.
+### Write an independent client
 
-В корне архива хранится только [настройка срока](docs/adr/0007-history.md) в файле `history-days` и служебная блокировка. Дискового индекса нет. При каждом открытии ядро проверяет все сегменты. С ростом архива увеличиваются время запуска и расход оперативной памяти. При обрыве записи целые блоки остаются доступны. Следующая запись за тот же день начинает новую часть, если оборвана последняя. Подробности в [ADR 0005](docs/adr/0005-archive.md).
+Use any language and stack. The Flutter bridge is private to the reference app. The interoperability contract is the [client profile](docs/CLIENTS.md), [block specification](PROTOCOL.md), [LOT framing](docs/LOT.md), [P2P profile](docs/P2P.md) and [published vectors](interop/vectors.json). Supporting specifications are currently in Russian.
 
-[Flutter-клиент](client/README.md) пока работает отдельно от ядра. Для сборки Windows используйте PowerShell 7 и `./tools/build-windows.ps1`. При проблеме обнаружения Visual Studio 2022 скрипт обращается к CMake напрямую. Нужны MSVC x64 и Windows SDK. Границы компонентов описаны в [архитектуре](ARCHITECTURE.md) и [стеке](TECH_STACK.md).
+1. Derive Alice's account ID from the published BIP39 entropy. Verify Bob's contact card and account ID.
+2. Verify and open `bobToAliceHex` as each participant. Match the published plaintext bytes. Sign your own test packet and check it with `node interop/check-block.mjs my-block.bin`.
+3. Extract the block from `lotSegmentHex`, encode the segment again and compare every byte. Reject invalid lengths, truncated data, unknown versions and incorrect signatures.
+4. Implement `/lotsofus/sync/1.0.0` using the [sync vectors](interop/sync.test.mjs). Exchange new records over `/lotsofus/blocks/1.0.0` using the [network example](interop/network.test.mjs).
+5. Confirm that limited peers stop at their local cutoff. Increase the window and recover available older records. Test bidirectional exchange with an independent implementation.
 
-### Как написать сторонний клиент
+The [JavaScript reference](interop/reference.mjs) uses public synthetic identities. After installing dependencies run `npm --prefix interop run test:js` for standalone checks or `npm --prefix interop test` for all ten tests including Rust interoperability.
 
-Совместимый клиент можно написать на любом языке без Rust, Flutter и FFI. Используйте [пошаговое руководство](docs/CLIENTS.md), [протокол блока](PROTOCOL.md), [спецификацию LOT](docs/LOT.md), [профиль P2P](docs/P2P.md) и [эталонные данные](interop/vectors.json).
-
-1. Воспроизведите ID Алисы по тестовой энтропии BIP39. Проверьте карточку `bobCardHex` и ID Боба.
-2. Проверьте подписи `bobToAliceHex`. Откройте блок от лица каждого участника. Ожидается текст `Привет!`.
-3. Сформируйте аналогичный блок своими средствами. Проверьте бинарный файл командой `node interop/check-block.mjs my-block.bin`.
-4. Разберите `lotSegmentHex`, извлеките `bobToAliceHex` и упакуйте его обратно. Сравните все байты. Проверьте обработку обрыва, неверных размеров, подписей и неизвестной версии.
-5. Реализуйте `/lotsofus/sync/1.0.0` по [эталонным пакетам](interop/sync.test.mjs). Затем подключите тему `/lotsofus/blocks/1.0.0`. Сверьте обмен с [сетевым примером](interop/network.test.mjs). Проверьте, что при коротком сроке старые блоки не запрашиваются и не выдаются, а расширение срока восстанавливает доступные копии.
-
-[Пример JavaScript](interop/reference.mjs) использует только общедоступные тестовые аккаунты. После установки зависимостей команда `npm --prefix interop run test:js` запускает семь автономных тестов. Команда `npm --prefix interop test` запускает все десять проверок, включая обмен блоками, файлами, запросами и публикациями GossipSub с Rust по TCP.
-
-### Проверки
+### Quality checks
 
 ```sh
 cargo fmt --all -- --check
 cargo clippy --workspace --exclude lotsofus-simulator --all-targets --locked -- -D warnings
 cargo test --workspace --exclude lotsofus-simulator --locked
-npm --prefix interop test
-```
-
-Для покрытия Rust используйте cargo-llvm-cov 0.9.4 и соответствующие инструменты LLVM. В PowerShell при необходимости задайте переменные `LLVM_COV` и `LLVM_PROFDATA` с путями к установленным инструментам.
-
-```powershell
 cargo llvm-cov --workspace --exclude lotsofus-simulator --locked --lcov --output-path target/rust.lcov
-./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'core/src/storage' -Minimum 95
-./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'core/src/storage/segment.rs' -Minimum 100
-./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'core/src/storage/disk/retention.rs' -Minimum 95
-./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'core/src/sync.rs' -Minimum 95
-./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'node/src/network.rs' -Minimum 85
-./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'node/src/codec.rs' -Minimum 85
-./tools/check-release.ps1
 ```
 
-Полный набор проверок описан в [QUALITY.md](QUALITY.md) и [конфигурации GitHub Actions](.github/workflows/ci.yml).
+Use cargo-llvm-cov 0.9.4 and matching LLVM tools. Run `./tools/check-release.ps1` with PowerShell 7. The [CI workflow](.github/workflows/ci.yml) and [quality guide](QUALITY.md) specify component thresholds and platform builds.
 
-## Контрибьютерам
+## Contributors
 
-Выберите одну задачу и создайте отдельную ветку от актуальной main. Внешним участникам подойдёт форк. Воспроизведите проблему тестом, внесите изменение и запустите проверки. Документируйте функции, типы и интерфейсы на английском. Изменения форматов сопровождайте спецификацией, тестовым вектором и проверкой с независимым клиентом. Для сетевых изменений приложите воспроизводимый сценарий с локальными адресами и временными архивами. Для симулятора укажите версию, параметры запуска и результаты всех трёх размеров сети. Используйте синтетические данные.
+External contributors should fork the repository, create a focused branch and open a Pull Request against `main`. While the owner is the only contributor, the owner publishes directly to `main` after checks. Once another contributor joins, use the shared branch and review workflow.
 
-Откройте Pull Request в main по [схеме внесения изменений](CONTRIBUTING.md) и заполните [шаблон](.github/pull_request_template.md). Укажите, как проверить результат и повлияет ли он на старые данные и независимые реализации. Изменения срока и очистку проверяйте только на временных архивах. Не прикладывайте реальные фразы, ключи и переписку.
+Start with a failing test. Document every handwritten function in English, including each parameter, the result, failure conditions and important side effects. Keep the interface and all README files in English. Nicknames must retain their original Unicode spelling.
+
+Include specifications, vectors and bidirectional tests for protocol changes. For replication changes, attach the simulator version, parameters and results for all three network sizes. Use synthetic data only. Keep keys, phrases, private hosts and local settings out of commits. Follow the [contribution guide](CONTRIBUTING.md) and [Pull Request template](.github/pull_request_template.md).

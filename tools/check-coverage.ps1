@@ -1,4 +1,6 @@
 # Read the line summaries produced by flutter test and cargo-llvm-cov.
+# Report is the LCOV path, Source selects files and Minimum is the required percentage.
+# Write the coverage ratio or throw when data is missing or falls below the threshold.
 param(
     [Parameter(Mandatory)][string]$Report,
     [Parameter(Mandatory)][string]$Source,

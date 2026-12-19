@@ -7,6 +7,7 @@ use lotsofus_core::{DiskArchive, Insert, Retention, inspect, sync::Replica};
 use std::collections::BTreeSet;
 
 /// Stable signed inputs make byte comparisons reproducible without deterministic production keys.
+/// Return the eight verified fixture records or an encoding, authentication or ordering error.
 fn corpus() -> Result<Vec<Vec<u8>>, Failure> {
     let mut records = Vec::new();
     for line in include_str!("../fixtures/messages.hex").lines() {
@@ -31,6 +32,7 @@ fn corpus() -> Result<Vec<Vec<u8>>, Failure> {
 }
 
 /// Both bridge endpoints retain all history. Other nodes exercise four different policies.
+/// Return the policy for node `index` given the second hub `middle`, or a policy parse error.
 fn policy(index: usize, middle: usize) -> Result<Retention, Failure> {
     if index == 0 || index == middle {
         return Ok(Retention::All);
@@ -48,6 +50,7 @@ struct Difference {
 }
 
 /// Compare every digest, not only cardinality. The oracle uses known ages at fixture midnight.
+/// Compare `peers` against eligible fixture `blocks`. Return discrepancies or an inventory error.
 fn compare(peers: &[Replica], blocks: &[Vec<u8>]) -> Result<Difference, Failure> {
     let mut result = Difference::default();
     let digests: Vec<_> = blocks.iter().map(|b| *blake3::hash(b).as_bytes()).collect();
@@ -90,6 +93,8 @@ fn compare(peers: &[Replica], blocks: &[Vec<u8>]) -> Result<Difference, Failure>
 }
 
 /// Publish one record per partition at the same virtual instant before delivering either.
+/// Queue the entries at journal `position` from `blocks` through `net` for both groups of `peers`.
+/// Return success after publication or a replica error.
 fn burst(
     net: &mut Network,
     peers: &mut [Replica],
@@ -108,6 +113,7 @@ fn burst(
 }
 
 /// Exercise UTC expiry, partial connectivity, cross-partition recovery and bounded failure.
+/// Run scenario `cfg` and resolve to whether all replicas converged, or return an invariant or I/O error.
 pub(super) async fn run(cfg: Config) -> Result<bool, Failure> {
     let blocks = corpus()?;
     let root = tempfile::tempdir()?;

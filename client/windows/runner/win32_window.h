@@ -16,7 +16,7 @@ class Win32Window {
   struct Point {
     unsigned int x;
     unsigned int y;
-    // Capture the horizontal and vertical offsets.
+    // Store x as the horizontal offset and y as the vertical offset.
     Point(unsigned int x, unsigned int y) : x(x), y(y) {}
   };
 
@@ -24,7 +24,7 @@ class Win32Window {
   struct Size {
     unsigned int width;
     unsigned int height;
-    // Capture the requested window dimensions.
+    // Store width and height in logical units before DPI scaling.
     Size(unsigned int width, unsigned int height)
         : width(width), height(height) {}
   };
@@ -42,7 +42,7 @@ class Win32Window {
   // |Show| is called. Returns true if the window was created successfully.
   bool Create(const std::wstring& title, const Point& origin, const Size& size);
 
-  // Show the current window. Returns true if the window was successfully shown.
+  // Show the window and return whether it was previously visible.
   bool Show();
 
   // Release OS resources associated with window.
@@ -55,16 +55,15 @@ class Win32Window {
   // window properties. Returns nullptr if the window has been destroyed.
   HWND GetHandle();
 
-  // If true, closing this window will quit the application.
+  // Set quit_on_close to true to exit the application when this window closes.
   void SetQuitOnClose(bool quit_on_close);
 
   // Return a RECT representing the bounds of the current client area.
   RECT GetClientArea();
 
  protected:
-  // Processes and route salient window messages for mouse handling,
-  // size change and DPI. Delegates handling of these to member overloads that
-  // inheriting classes can handle.
+  // Dispatch message to window using wparam and lparam as its Win32 payload.
+  // Return the handled result or the default window procedure result.
   virtual LRESULT MessageHandler(HWND window,
                                  UINT const message,
                                  WPARAM const wparam,
@@ -84,7 +83,8 @@ class Win32Window {
   // is passed when the non-client area is being created and enables automatic
   // non-client DPI scaling so that the non-client area automatically
   // responds to changes in DPI. All other messages are handled by
-  // MessageHandler.
+  // MessageHandler. Return the Win32 result for window, message and the
+  // message-specific wparam and lparam values.
   static LRESULT CALLBACK WndProc(HWND const window,
                                   UINT const message,
                                   WPARAM const wparam,
@@ -93,7 +93,7 @@ class Win32Window {
   // Retrieves a class instance pointer for |window|
   static Win32Window* GetThisFromHandle(HWND const window) noexcept;
 
-  // Update the window frame's theme to match the system theme.
+  // Apply the system theme to the native frame of window.
   static void UpdateTheme(HWND const window);
 
   bool quit_on_close_ = false;

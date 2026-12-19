@@ -28,6 +28,7 @@ enum Packet {
 /// Provide deterministic metadata for traces without printing message contents.
 impl Packet {
     /// Report a local identifier and a transport direction.
+    /// Return a packet category and its trace identifier without disclosing payloads.
     fn label(&self) -> (&'static str, u64) {
         match self {
             Self::Live(n) => ("live", *n as u64),
@@ -77,6 +78,7 @@ pub(super) struct Network {
 /// Delay, lose and duplicate packets while leaving the production protocol unchanged.
 impl Network {
     /// Begin with two mutually unreachable groups.
+    /// Return an isolated event queue seeded by scenario options `cfg`.
     pub(super) fn new(cfg: Config) -> Self {
         Self {
             cfg,
@@ -94,16 +96,19 @@ impl Network {
     }
 
     /// Convert paused runtime ticks into the integer millisecond schedule.
+    /// Return the elapsed virtual milliseconds since startup.
     fn millis(&self) -> u64 {
         self.start.elapsed().as_millis() as u64
     }
 
     /// Supply the local UTC clock used for validation and retention.
+    /// Return the fixture epoch plus elapsed whole seconds.
     pub(super) fn utc(&self) -> u64 {
         START + self.millis() / 1000
     }
 
     /// Move to an absolute deadline and reject accidental backwards time travel.
+    /// Advance to absolute deadline `ms` and resolve successfully or fail if it precedes the current tick.
     pub(super) async fn until(&self, ms: u64) -> Result<(), Failure> {
         let delta = ms
             .checked_sub(self.millis())
@@ -115,6 +120,7 @@ impl Network {
     }
 
     /// Emit only timing and transport metadata, including a tie breaker for equal deadlines.
+    /// Print the `action` for packet `frame` with sequence `serial` and deadline `at` when tracing is enabled.
     fn trace(&self, action: &str, frame: &Frame, serial: u64, at: u64) {
         if self.cfg.trace {
             let (kind, id) = frame.packet.label();
@@ -128,6 +134,7 @@ impl Network {
     }
 
     /// Simultaneously disconnect a third of the leaves while retaining both archive hubs.
+    /// Mark selected leaves offline in place and print the number affected.
     pub(super) fn outage(&mut self) {
         let middle = self.cfg.nodes / 2;
         for (i, online) in self.online.iter_mut().enumerate() {
@@ -143,6 +150,7 @@ impl Network {
     }
 
     /// Restore the disconnected leaves and optionally leave the bridge cut for a negative control.
+    /// Update reachability in place and emit the new connection state.
     pub(super) fn reconnect(&mut self) {
         self.online.fill(true);
         self.split = self.cfg.partition;
@@ -154,12 +162,14 @@ impl Network {
     }
 
     /// Check reachability at delivery time, including in-flight packets.
+    /// Return whether a packet can travel from node `from` to node `to` at this instant.
     fn connected(&self, from: usize, to: usize) -> bool {
         let side = |node| node >= self.cfg.nodes / 2;
         self.online[from] && self.online[to] && (!self.split || side(from) == side(to))
     }
 
     /// Give every queued delivery a stable ordering even when two deadlines coincide.
+    /// Enqueue `frame` for delivery after `delay` milliseconds and trace the scheduling `action`.
     fn schedule(&mut self, frame: Frame, delay: u64, action: &str) {
         self.serial += 1;
         let at = self.millis() + delay;
@@ -168,6 +178,7 @@ impl Network {
     }
 
     /// Apply seeded loss and jitter, with a slow first burst packet to force reordering.
+    /// Subject `packet` from `from` to `to` to the configured faults and update the queue in place.
     fn send(&mut self, from: usize, to: usize, packet: Packet) {
         self.stats.sent += 1;
         let frame = Frame { from, to, packet };
@@ -186,6 +197,7 @@ impl Network {
     }
 
     /// Fan out a live record inside its group and attempt to reach the cut bridge.
+    /// Send the record at corpus index `fixture` from `hub` and update the queue in place.
     pub(super) fn broadcast(&mut self, hub: usize, fixture: usize) {
         let middle = self.cfg.nodes / 2;
         for node in 0..self.cfg.nodes {
@@ -196,6 +208,7 @@ impl Network {
     }
 
     /// Retain the state machine only until its exact response arrives or the round times out.
+    /// Queue `query` from `client` to `source` and retain `pull` for reply processing.
     fn request(&mut self, client: usize, source: usize, pull: Pull, query: Vec<u8>) {
         self.token += 1;
         self.requests.insert(self.token, pull);
@@ -203,6 +216,7 @@ impl Network {
     }
 
     /// Run one repair attempt per leaf and two independent directions across the bridge.
+    /// Start repair attempts on `peers` using fixture `blocks`. Resolve after delivery or return a transport error.
     pub(super) async fn round(
         &mut self,
         peers: &mut [Replica],
@@ -227,6 +241,7 @@ impl Network {
     }
 
     /// Process all scheduled packets, including new replies, strictly in simulated time.
+    /// Deliver pending frames to `peers`, reading publications from `blocks`. Resolve on an empty queue or return a processing error.
     pub(super) async fn drain(
         &mut self,
         peers: &mut [Replica],
@@ -276,6 +291,7 @@ impl Network {
     }
 
     /// Report delivered application bytes without counting transport framing.
+    /// Write diagnostic counters to stdout without returning packet data.
     pub(super) fn report(&self) {
         let s = &self.stats;
         println!(

@@ -33,6 +33,7 @@ pub enum SyncError {
 }
 
 /// Encode fixed-width fields so byte comparisons give the same order on every client.
+/// Return the ordered key for UTC `time`, sequence `number`, signer `journal` and record `hash`.
 fn key(time: u32, number: u64, journal: JournalId, hash: [u8; 32]) -> Key {
     let mut value = [0; 76];
     value[..4].copy_from_slice(&time.to_be_bytes());
@@ -43,11 +44,13 @@ fn key(time: u32, number: u64, journal: JournalId, hash: [u8; 32]) -> Key {
 }
 
 /// Allow small clock differences without advancing the retention window to a peer's clock.
+/// Return whether `timestamp` is at most five minutes ahead of local UTC seconds `now`.
 fn in_window(timestamp: u32, now: u64) -> bool {
     u64::from(timestamp) <= now.saturating_add(300)
 }
 
 /// Compute the advertised identity only from the actual authenticated bytes.
+/// Return an authenticated key for `block` at local time `now`, or a record or clock error.
 fn identify(block: &[u8], now: u64) -> Result<Key, SyncError> {
     let meta = inspect(block).map_err(ArchiveError::from)?;
     if !in_window(meta.timestamp, now) {
@@ -61,7 +64,7 @@ fn identify(block: &[u8], now: u64) -> Result<Key, SyncError> {
     ))
 }
 
-/// Read the fixed-width UTC sort prefix from an inventory entry.
+/// Return the Unix seconds stored in the leading bytes of `id`.
 fn timestamp(id: &Key) -> u64 {
     u64::from(u32::from_be_bytes([id[0], id[1], id[2], id[3]]))
 }
@@ -76,7 +79,7 @@ pub struct Replica {
 
 /// Serve bounded pages and keep announcements subordinate to signature verification.
 impl Replica {
-    /// Build an unrestricted view for an explicit full-history source.
+    /// Take ownership of `archive` and return a replica serving its full verified inventory.
     pub fn new(archive: DiskArchive) -> Self {
         let mut replica = Self {
             archive,
@@ -89,6 +92,8 @@ impl Replica {
     }
 
     /// Restore the local setting under the archive lock before serving any requests.
+    /// Open `archive` for service at UTC seconds `now`, applying optional policy override `selection`.
+    /// Return the replica and cleanup report or a storage error.
     pub fn resume(
         archive: DiskArchive,
         selection: Option<Retention>,
@@ -106,11 +111,13 @@ impl Replica {
     }
 
     /// Expose the local selection without sending it to other nodes.
+    /// Return the local policy currently applied to every journal.
     pub fn history(&self) -> Retention {
         self.history
     }
 
     /// Exclude preserved damaged segments from the visible inventory when they age out.
+    /// Refresh the serving set in place from the archive and current cutoff.
     fn reindex(&mut self) {
         self.keys = self
             .archive
@@ -121,6 +128,7 @@ impl Replica {
     }
 
     /// Persist explicit policy changes, then expire old data and refresh the serving view.
+    /// Apply `policy` at UTC seconds `now` and return cleanup statistics or a persistence error.
     pub fn set_history(&mut self, policy: Retention, now: u64) -> Result<Cleanup, ArchiveError> {
         let cutoff = policy.cutoff(now);
         if self.history != policy {
@@ -134,6 +142,7 @@ impl Replica {
     }
 
     /// Apply a UTC day change once, without rewriting the saved preference.
+    /// Reevaluate the day at `now`. Return optional cleanup statistics, propagating archive errors.
     pub fn rollover(&mut self, now: u64) -> Result<Option<Cleanup>, ArchiveError> {
         if self.cutoff == self.history.cutoff(now) {
             return Ok(None);
@@ -142,16 +151,18 @@ impl Replica {
     }
 
     /// Check the local time at receipt even if the request preceded midnight.
+    /// Return whether `id` predates the local history window at UTC seconds `now`.
     fn expired(&self, id: &Key, now: u64) -> bool {
         timestamp(id) < self.history.cutoff(now)
     }
 
-    /// Return the number of unique signed records without exposing user metadata.
+    /// Return the number of blocks currently available to peers.
     pub fn count(&self) -> usize {
         self.keys.len()
     }
 
     /// Apply the same network time policy for local live imports and remote announcements.
+    /// Check `block` at UTC seconds `now` and return its insertion outcome or a synchronization error.
     pub fn accept(&mut self, block: &[u8], now: u64) -> Result<Insert, SyncError> {
         let id = identify(block, now)?;
         if self.expired(&id, now) {
@@ -161,6 +172,7 @@ impl Replica {
     }
 
     /// Publish an inventory entry only after a successful durable append.
+    /// Store `block` under verified key `id` and return its insertion status or an archive error.
     fn commit(&mut self, id: Key, block: &[u8]) -> Result<Insert, SyncError> {
         let result = self.archive.store(block)?;
         if result == Insert::Stored {
@@ -170,6 +182,7 @@ impl Replica {
     }
 
     /// Answer one strict request without allocating in proportion to peer-supplied values.
+    /// Decode `query` and return a bounded response packet or a protocol or storage error.
     pub fn answer(&self, query: &[u8]) -> Result<Vec<u8>, SyncError> {
         let mut reply = vec![2];
         match query {
@@ -212,6 +225,7 @@ pub struct Pull {
 /// Page from the newest known records towards older entries across every journal.
 impl Pull {
     /// Encode the request for the current cursor or the next missing record.
+    /// Return the encoded next request for this pull session.
     pub fn request(&self) -> Vec<u8> {
         let mut query = vec![u8::from(!self.pending.is_empty())];
         if let Some(id) = self.pending.front().or(self.before.as_ref()) {
@@ -221,6 +235,8 @@ impl Pull {
     }
 
     /// Consume a response once. Drop this session on error or completion.
+    /// Apply `response` to `local` at UTC seconds `now`. Return the next request, no request on completion,
+    /// or an error if the packet is unrelated, invalid or cannot be saved.
     pub fn advance(
         &mut self,
         response: &[u8],

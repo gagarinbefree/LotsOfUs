@@ -1,19 +1,91 @@
-# LotsOfUs для Windows и Android
+# LotsOfUs client 0.7.0
 
-В версии 0.6.0 Flutter-клиент показывает локальный предпросмотр никнейма. Аккаунты, криптография и [архив LOT](../docs/LOT.md) реализованы в отдельном ядре Rust. [Сеть libp2p](../docs/P2P.md) доступна только в консольной программе. Настройка [срока хранения](../docs/adr/0007-history.md) тоже доступна через консоль. [Симулятор](../simulator/README.md) запускается отдельно в Docker на Linux. Мост ещё не подключён. Не вводите реальную фразу. Интерфейс использует Material 3, Riverpod и русскую и английскую локализацию из ARB.
+## What works
 
-Из каталога `client` выполните
+The Windows and Android apps show an English nickname editor and preview. Enter a name in any script your keyboard supports. Rust trims surrounding whitespace and accepts 1 to 255 UTF-8 bytes. The app preserves case, combining characters, right-to-left text and emoji. Font support depends on the device.
 
-```powershell
+No registration, account recovery, network connection or persistent storage is triggered by the preview. Never enter private keys or real recovery words. The [command-line node](../README.md) provides the current network and history features.
+
+## Build and test
+
+Use Flutter 3.50.1, Dart 3.14 and Rust 1.99.0. Commands below start in `client/`. The standalone Cargo manifest in `rust/` depends on the shared Rust core. The generated bridge is checked in, so ordinary builds do not need the generator.
+
+```sh
 flutter pub get --enforce-lockfile
 flutter gen-l10n
-dart format --output=none --set-exit-if-changed lib test
+cargo fmt --manifest-path rust/Cargo.toml -- --check
+cargo clippy --manifest-path rust/Cargo.toml --locked --all-targets -- -D warnings
+cargo test --manifest-path rust/Cargo.toml --locked
+cargo build --manifest-path rust/Cargo.toml --locked
+dart format --output=none --set-exit-if-changed lib test integration_test test_driver
 flutter analyze --no-pub --fatal-infos --fatal-warnings
 flutter test --no-pub --coverage
-../tools/check-coverage.ps1 -Report coverage/lcov.info -Source 'lib/' -Minimum 80
+```
+
+The Flutter tests load the Windows or Linux host library from `rust/target/debug`. Rebuild it after changing Rust. The tests cover the UTF-8 boundary, multiple writing systems, startup failure, a public signed record from [the interoperability corpus](../interop/vectors.json), a modified record and stream cancellation. The test corpus is synthetic.
+
+### Windows x64
+
+Install Visual Studio 2022 with the C++ desktop workload, CMake and the Windows SDK. Make Cargo available on PATH. With PowerShell 7 run
+
+```powershell
+../tools/build-windows.ps1
+$env:LOTSOFUS_TEST_LIBRARY = (Resolve-Path 'build/windows/x64/runner/Debug/lotsofus_bridge.dll').Path
+flutter test --no-pub
+Remove-Item Env:LOTSOFUS_TEST_LIBRARY
+```
+
+CMake builds the native library and installs it beside `lotsofus.exe` in `build/windows/x64/runner/Debug`. Keep that entire directory together. The helper uses Visual Studio CMake directly when Flutter cannot detect an otherwise usable toolchain. A missing DLL or an incompatible bridge prevents preview instead of silently bypassing validation.
+
+### Android
+
+Use JDK 17, the Android SDK and NDK 28.2.13676358. Install cargo-ndk and the three Rust targets used by the universal APK. Add the Cargo binary directory to PATH.
+
+```sh
+rustup target add armv7-linux-androideabi aarch64-linux-android x86_64-linux-android
+cargo install cargo-ndk --version 4.1.2 --locked
 flutter build apk --debug --no-pub
 ```
 
-Отладочный APK появится в `build/app/outputs/flutter-apk/app-debug.apk`. Сборка Windows описана в [корневом README](../README.md). Идентификатор Android `org.lotsofus.lotsofus` временный. Сборка предназначена для локальной разработки.
+On Windows, `../tools/build-android.ps1` runs the universal debug build and packaging checks. The optional Git setting `lotsofus.windowsTools` points to a local tools directory with Cargo utilities under `bin` and an isolated Rust 1.99.0 toolchain under `rustup`. Omit this setting to use your normal PATH and Rust installation.
 
-Исходники строк находятся в `lib/l10n/*.arb`. При изменении переводов обновите генерацию. В Flutter 3.50.1 генератор ссылается на два устаревших делегата. Для сгенерированных файлов в `l10n.yaml` задан локальный комментарий об исключении этой диагностики. Приложение регистрирует актуальные делегаты пакета material_ui. При обновлении SDK повторно проверьте необходимость исключения.
+Gradle generates JNI libraries for the requested Flutter targets and uses the Android variant API to package them. Run `../tools/check-apk.ps1` in PowerShell 7 to verify the universal APK at `build/app/outputs/flutter-apk/app-debug.apk`. This checks for matching Flutter engines, ELF architectures and bridge symbols. The application ID is `org.lotsofus.lotsofus`. Debug signing is for development only.
+
+### Device smoke test
+
+Run `flutter devices`, then use a Windows desktop or a connected Android test device. Replace DEVICE_ID with its identifier.
+
+```sh
+flutter test integration_test/bridge_test.dart -d DEVICE_ID
+```
+
+If Flutter cannot detect an installed Visual Studio toolchain on Windows, run the prebuilt test app through Flutter Driver from PowerShell. Restore the ordinary application after the test.
+
+```powershell
+../tools/build-windows.ps1 -IntegrationTest
+$binary = (Resolve-Path 'build/windows/x64/runner/Debug/lotsofus.exe').Path
+flutter drive --no-pub -d windows --driver=test_driver/integration_test.dart --target=integration_test/bridge_test.dart --use-application-binary=$binary
+../tools/build-windows.ps1
+```
+
+This test uses the application's own library loader. It submits a long draft and opens a valid multilingual name. An APK inspection alone cannot establish that the Android runtime loaded the library.
+
+## Change the native API
+
+Keep protocol rules in [the Rust core](../core/src/lib.rs). Add typed client operations in [rust/src/api.rs](rust/src/api.rs). Keep generated types inside the adapter. The editor depends on [NicknameValidator](lib/nickname.dart) and uses Riverpod for the accepted draft. A synchronous check is appropriate for the small nickname field. Block verification runs through an asynchronous stream.
+
+Install flutter_rust_bridge_codegen 2.13.0, cargo-expand and libclang. Keep the Rust dependency, Dart dependency and generator versions aligned. Set LIBCLANG_PATH to the libclang directory if automatic discovery fails.
+
+```sh
+cargo install cargo-expand --version 1.0.130 --locked
+cargo install flutter_rust_bridge_codegen --version 2.13.0 --locked
+flutter_rust_bridge_codegen generate
+cargo fmt --manifest-path rust/Cargo.toml
+dart format lib/src/rust
+```
+
+Use [the configuration](flutter_rust_bridge.yaml) to regenerate both sides in one operation. Include the generated changes in the same commit and rerun the build and test commands above. Keep handwritten Rust free of unsafe code. The generator owns the FFI glue in `rust/src/frb_generated.rs` and `lib/src/rust/`.
+
+Write all UI copy in English in [app_en.arb](lib/l10n/app_en.arb), then run `flutter gen-l10n`. The app registers the Material UI delegates directly. The generated localization header accounts for two deprecated delegates in this Flutter SDK. Recheck that exception when upgrading.
+
+See the [bridge decision](../docs/adr/0009-bridge.md) and [external client profile](../docs/CLIENTS.md). Other implementations can use the protocol without this Flutter adapter.

@@ -1,0 +1,27 @@
+[package]
+name = "lotsofus_bridge"
+version = "0.7.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+
+# Keep native client tooling out of the headless workspace and simulator build.
+[workspace]
+resolver = "3"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+flutter_rust_bridge = "=2.13.0"
+lotsofus-core = { path = "../../core" }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Build a shared color scheme and touch target size for the requested brightness.
+/// Return the shared color scheme and touch targets for [brightness].
 ThemeData appTheme(Brightness brightness) {
   final colors = ColorScheme.fromSeed(
     seedColor: const Color(0xff5146be),

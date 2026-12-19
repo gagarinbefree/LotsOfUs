@@ -1,7 +1,7 @@
 # Verify the release metadata and the audience order in the project README.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-# Read a release file relative to the repository root using UTF-8.
+# Return the UTF-8 text of repository-relative Name or throw if the file cannot be read.
 function Get-ProjectText([string]$Name) {
     Get-Content -Raw -LiteralPath (Join-Path $root $Name) -Encoding UTF8
 }
@@ -9,8 +9,15 @@ $version = [regex]::Match((Get-ProjectText 'Cargo.toml'), '(?m)^version = "([0-9
 if (!$version) { throw 'Missing workspace version' }
 $readme = Get-ProjectText 'README.md'
 $sections = [regex]::Matches($readme, '(?m)^## ([^\r\n]+)') | ForEach-Object { $_.Groups[1].Value.Trim() }
-if (($sections -join '|') -cne 'Пользователям|Разработчикам|Контрибьютерам') {
+if (($sections -join '|') -cne 'Users|Developers|Contributors') {
     throw 'README.md must address users, developers, then contributors'
+}
+$readmes = @(git -C $root ls-files --cached --others --exclude-standard -- 'README.md' '*/README.md')
+if ($LASTEXITCODE -or !$readmes.Count) { throw 'Cannot enumerate project READMEs' }
+foreach ($file in $readmes) {
+    if ((Get-ProjectText $file) -match '[\p{IsCyrillic}]') {
+        throw "$file must be in English"
+    }
 }
 if (!$readme.StartsWith("# LotsOfUs $version`n") -and !$readme.StartsWith("# LotsOfUs $version`r`n")) {
     throw "Update README.md for $version"
@@ -30,5 +37,12 @@ $lock = Get-ProjectText 'Cargo.lock'
 foreach ($crate in 'lotsofus-core','lotsofus-node','lotsofus-simulator') {
     $record = 'name = "' + $crate + '"\r?\nversion = "' + [regex]::Escape($version) + '"'
     if ($lock -notmatch $record) { throw "Cargo.lock does not match $crate $version" }
+}
+if ((Get-ProjectText 'client/rust/Cargo.toml') -notmatch ('(?m)^version = "' + [regex]::Escape($version) + '"')) {
+    throw 'The Rust bridge must match the workspace version'
+}
+foreach ($crate in 'lotsofus_bridge','lotsofus-core') {
+    $record = 'name = "' + $crate + '"\r?\nversion = "' + [regex]::Escape($version) + '"'
+    if ((Get-ProjectText 'client/rust/Cargo.lock') -notmatch $record) { throw "Bridge lock mismatch for $crate" }
 }
 Write-Output "Release documents match $version"

@@ -4,6 +4,7 @@ use std::fs;
 use tempfile::tempdir;
 
 /// Exercise out-of-order arrival, a retry, range boundaries and independent journals.
+/// Exercise the supplied `archive` and return success if the storage contract holds or propagate its error.
 fn contract(archive: &mut dyn Archive) -> Result<(), ArchiveError> {
     let (mut a, _) = Device::register("Анна")?;
     let (mut b, _) = Device::register("Bob")?;
@@ -26,6 +27,7 @@ fn contract(archive: &mut dyn Archive) -> Result<(), ArchiveError> {
 }
 
 /// Require identical results in memory and on disk.
+/// Return success after the assertions or propagate the fixture or operation error.
 #[test]
 fn shared_storage_contract() -> Result<(), ArchiveError> {
     contract(&mut MemoryArchive::default())?;
@@ -34,6 +36,7 @@ fn shared_storage_contract() -> Result<(), ArchiveError> {
 }
 
 /// Simulate power loss after a complete frame reaches LOT, before the index is updated.
+/// Return success after the assertions or propagate the fixture or operation error.
 #[test]
 fn recovers_unindexed_frame_and_preserves_a_torn_tail() -> Result<(), ArchiveError> {
     let dir = tempdir()?;
@@ -73,6 +76,7 @@ fn recovers_unindexed_frame_and_preserves_a_torn_tail() -> Result<(), ArchiveErr
 }
 
 /// Rebuild from different UTC dates while leaving unrelated application data intact.
+/// Return success after the assertions or propagate the fixture or operation error.
 #[test]
 fn only_segments_persist_and_the_day_is_taken_from_the_record() -> Result<(), ArchiveError> {
     let dir = tempdir()?;
@@ -105,6 +109,7 @@ fn only_segments_persist_and_the_day_is_taken_from_the_record() -> Result<(), Ar
 }
 
 /// Detect changed bytes during reads and skip the damaged entry on the next scan.
+/// Return success after the assertions or propagate the fixture or operation error.
 #[test]
 fn corrupt_record_does_not_hide_the_next_complete_record() -> Result<(), ArchiveError> {
     let dir = tempdir()?;
@@ -132,6 +137,7 @@ fn corrupt_record_does_not_hide_the_next_complete_record() -> Result<(), Archive
 }
 
 /// A failed write must never leave a stale in-memory index available to another insert.
+/// Return success after the assertions or propagate the fixture or operation error.
 #[test]
 fn append_failure_requires_reopening() -> Result<(), ArchiveError> {
     let dir = tempdir()?;
@@ -160,6 +166,7 @@ fn append_failure_requires_reopening() -> Result<(), ArchiveError> {
 }
 
 /// Refuse noncanonical filenames and directories before consuming any frames.
+/// Return success after the assertions or propagate the fixture or operation error.
 #[test]
 fn rejects_ambiguous_names_and_oversized_segments() -> Result<(), ArchiveError> {
     let dir = tempdir()?;
@@ -196,6 +203,7 @@ fn rejects_ambiguous_names_and_oversized_segments() -> Result<(), ArchiveError> 
 }
 
 /// Report incomplete headers, damaged framing, misplaced blocks and duplicates separately.
+/// Return success after the assertions or propagate the fixture or operation error.
 #[test]
 fn replay_counts_only_one_copy_and_seals_damaged_segments() -> Result<(), ArchiveError> {
     let dir = tempdir()?;
@@ -240,6 +248,7 @@ fn replay_counts_only_one_copy_and_seals_damaged_segments() -> Result<(), Archiv
 }
 
 /// Fill a clean segment with framed copies and ensure the next append starts a new part.
+/// Return success after the assertions or propagate the fixture or operation error.
 #[test]
 fn rolls_over_before_crossing_eight_mib() -> Result<(), ArchiveError> {
     let dir = tempdir()?;

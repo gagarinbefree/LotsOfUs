@@ -1,10 +1,14 @@
 # Flutter may reject a usable VS installation that lacks the workload marker.
+# IntegrationTest selects the device test entry point instead of the ordinary application.
+# Emit build diagnostics and throw if both the SDK and CMake routes fail.
+param([switch]$IntegrationTest)
 $ErrorActionPreference = 'Stop'
 Push-Location (Join-Path $PSScriptRoot '../client')
 try {
     flutter pub get --enforce-lockfile
     if ($LASTEXITCODE) { throw 'Flutter dependencies failed' }
-    $messages = flutter build windows --debug --no-pub 2>&1
+    $entry = if ($IntegrationTest) { 'integration_test/bridge_test.dart' } else { 'lib/main.dart' }
+    $messages = flutter build windows --debug --no-pub --target $entry 2>&1
     if (!$LASTEXITCODE) {
         $messages
         return

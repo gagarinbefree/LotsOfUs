@@ -52,6 +52,21 @@ add_subdirectory(${FLUTTER_MANAGED_DIR})
 # Application build; see runner/CMakeLists.txt.
 add_subdirectory("runner")
 
+# Build the bridge with the matching Cargo profile and install the DLL beside the runner.
+set(BRIDGE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../rust")
+set(BRIDGE_PROFILE "$<IF:$<CONFIG:Debug>,dev,release>")
+set(BRIDGE_OUTPUT "$<IF:$<CONFIG:Debug>,debug,release>")
+find_program(CARGO_EXECUTABLE cargo)
+if(NOT CARGO_EXECUTABLE)
+  message(FATAL_ERROR "Install Rust and add Cargo to PATH before building LotsOfUs.")
+endif()
+add_custom_target(lotsofus_rust
+  COMMAND "${CARGO_EXECUTABLE}" build --locked --profile "${BRIDGE_PROFILE}"
+          --target-dir "${BRIDGE_DIR}/target"
+  WORKING_DIRECTORY "${BRIDGE_DIR}"
+  VERBATIM)
+add_dependencies(${BINARY_NAME} lotsofus_rust)
+
 
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
@@ -77,6 +92,9 @@ install(TARGETS ${BINARY_NAME} RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}"
 
 install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
   COMPONENT Runtime)
+
+install(FILES "${BRIDGE_DIR}/target/${BRIDGE_OUTPUT}/lotsofus_bridge.dll"
+  DESTINATION "${INSTALL_BUNDLE_LIB_DIR}" COMPONENT Runtime)
 
 install(FILES "${FLUTTER_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
   COMPONENT Runtime)

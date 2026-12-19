@@ -1,10 +1,10 @@
-# Симулятор LotsOfUs
+# LotsOfUs replication simulator
 
-Один запуск моделирует два изолированных сообщества, временное отключение части участников и восстановление связи. Для каждого виртуального узла программа сравнивает ожидаемые и полученные блоки по хешам. Сценарий использует [ядро](../core/src/sync.rs), подписанные синтетические записи и по отдельному временному архиву LOT на узел. Практическая цель проверки состоит в том, чтобы заметить как потерянную запись, так и выдачу лишней истории.
+The simulator checks whether peers can recover their expected messages after two communities reconnect. Each virtual node runs the [Rust replication engine](../core/src/sync.rs) against its own temporary LOT archive. Signed test records come from a fixed public corpus. No user account or private keys are required.
 
-## Запуск на своём Linux
+## Run on your own Linux host
 
-Работайте в корне [проекта](../README.md). Нужны Bash, awk, Docker Engine с плагином Buildx и доступ к локальному контексту Docker `default`. Системные Rust, Flutter и Node.js для сценариев не требуются. Первый запуск загружает образы, компоненты Rust и зависимости из реестра Cargo.
+From the repository root, use Bash, awk and Docker Engine with Buildx and the local `default` Docker context. No host Rust, Node.js or Flutter installation is required.
 
 ```bash
 docker --context default version
@@ -13,11 +13,13 @@ bash simulator/run.sh --nodes 10 --seed 42 --loss 20 --trace > trace.txt
 bash simulator/run.sh --suite
 ```
 
-Сценарий использует два этапа проверки. При сборке в официальном образе Rust 1.99.0 выполняются форматирование в режиме проверки, Clippy, тесты CLI и отдельная проверка покрытия LLVM. Docker может переиспользовать эти слои, пока входные файлы прежние. В финальный образ на базе Ubuntu 26.04 копируется единственный файл проекта `/usr/local/bin/lotsofus-simulator`. Каждый запуск создаёт новый контейнер без сетевых интерфейсов для внешней связи, публикации портов и подключения папок хоста. У процесса UID 65532, корень доступен только для чтения, для временных архивов выделен tmpfs размером до 256 МиБ. Ограничение памяти контейнера составляет 1 ГиБ. После выхода контейнер удаляется, образ остаётся.
+The initial build downloads the official Rust 1.99.0 and Ubuntu 26.04 images, compiler components and locked dependencies. The builder checks formatting, Clippy, executable tests and LLVM coverage. Docker can reuse checked layers for unchanged inputs. Only the simulator executable is copied into the Ubuntu runtime image.
 
-## Запуск через SSH с Windows
+Each scenario runs as UID 65532 with a read-only root, no external network, no published ports and no host directories attached. The container has a 1 GiB memory limit and a 256 MiB temporary filesystem for the archives. It is removed on exit. Docker keeps the image.
 
-Используйте PowerShell 7, Git, OpenSSH и tar. Предварительно настройте вход по ключу на собственный Linux-сервер с домашним каталогом вида `/home/LOGIN` и Docker. Проверьте отпечаток ключа хоста по доверенному каналу и сохраните его в known_hosts. В корне клона выполните следующие команды, указав свой адрес и логин.
+## Launch from Windows over SSH
+
+Use PowerShell 7, Git, OpenSSH and tar. Set up key-based SSH login to your own Linux host with Docker and a home directory of the form `/home/LOGIN`. Verify its host key before the first run. Replace HOST and LOGIN with your own values.
 
 ```powershell
 git config --local lotsofus.simulatorHost HOST
@@ -25,50 +27,48 @@ git config --local lotsofus.simulatorHost HOST
 ./tools/simulator.ps1 -Login LOGIN -Suite -Rounds 48
 ```
 
-Скрипт читает адрес из конфигурации данного клона. Укажите `-IdentityFile ПУТЬ`, если используете отдельный ключ. При ошибке подключения проверьте доступ командой `ssh LOGIN@HOST` и доступность системного Docker. Проверка ключа хоста обязательна. Пароль интерактивно не запрашивается.
+Use `-IdentityFile PATH` for a specific private key. The key stays on your machine. Check SSH connectivity with `ssh LOGIN@HOST` if setup fails. The script requires a known host key and noninteractive authentication.
 
-На сервер передаются манифесты, Cargo.lock, исходники Rust, тестовые записи и файлы сборки из рабочего дерева, включая изменения до коммита. Каталог `~/LotsOfUs/build.XXXXXXXX` создаётся с уникальным именем для каждого снимка. Снимки остаются на сервере для разбора ошибок. Не добавляйте в исходники реальные учётные данные. Для повторного запуска в том же снимке на сервере выполните `bash simulator/run.sh --suite` из его корня.
+The launcher sends an allowlist of Rust sources, manifests, Cargo.lock, fixtures and build scripts from the working tree, including uncommitted changes. Each snapshot uses a private directory under `~/LotsOfUs/build.XXXXXXXX` on your host and remains available for diagnosis. To repeat a snapshot run `bash simulator/run.sh --suite` from its root.
 
-## Параметры
+## Parameters
 
-| Linux | PowerShell | Значение |
+| Linux | PowerShell | Meaning |
 |---|---|---|
-| `--nodes N` | `-Nodes N` | От 10 до 1000, по умолчанию 10 |
-| `--suite` | `-Suite` | Вместо одного размера по очереди запустить 10, 100 и 1000. В Bash передавать первым аргументом |
-| `--seed N` | `-Seed N` | Начальное значение генератора событий от 0 до 2^64 минус 1, по умолчанию 42 |
-| `--loss N` | `-Loss N` | Вероятность потери каждого пакета в процентах от 0 до 100, по умолчанию 20 |
-| `--rounds N` | `-Rounds N` | Лимит раундов восстановления от 1 до 64, по умолчанию 48 |
-| `--trace` | `-Trace` | Печатать виртуальное время, решения о доставке, номера пакетов и узлов. Журнал для 1000 узлов может быть большим |
-| `--keep-partition` | `-KeepPartition` | Восстановить связь внутри групп и оставить межгрупповую связь отключённой |
+| `--nodes N` | `-Nodes N` | 10 through 1000, default 10 |
+| `--suite` | `-Suite` | Run 10, 100 and 1000 in order. Pass first in Bash and omit the single size |
+| `--seed N` | `-Seed N` | Unsigned 64-bit delivery seed, default 42 |
+| `--loss N` | `-Loss N` | Per-packet loss probability as a percentage from 0 to 100, default 20 |
+| `--rounds N` | `-Rounds N` | Recovery attempts from 1 to 64, default 48 |
+| `--trace` | `-Trace` | Print virtual deadlines, delivery decisions and node IDs |
+| `--keep-partition` | `-KeepPartition` | Restore local connectivity but leave the bridge disconnected |
 
-## Результаты контрольной серии 0.6.0
+## Reference results for 0.7.0
 
-В Docker на Linux x86-64 выполнена команда `bash simulator/run.sh --suite --seed 42 --loss 20 --rounds 48`. Для каждой сети после восстановления получены нулевые значения `missing` и `unexpected`. До восстановления связи ни один чужой блок не пересёк границу между группами.
+On Linux x86-64, `bash simulator/run.sh --suite --seed 42 --loss 20 --rounds 48` produced these results. No block crossed the bridge during isolation and every node matched its own expected set after recovery.
 
-| Узлы | Не хватало копий при разделении | Раунды до совпадения | Копии после восстановления | Потерянные пакеты |
+| Nodes | Missing copies during partition | Recovery rounds | Final copies | Lost packets |
 |---:|---:|---:|---:|---:|
 | 10 | 45 | 20 | 66 | 124 |
-| 100 | 439 | 21 | 627 | 1 214 |
-| 1000 | 4 364 | 25 | 6 250 | 13 319 |
+| 100 | 439 | 21 | 627 | 1214 |
+| 1000 | 4364 | 25 | 6250 | 13319 |
 
-Контрольная сумма SHA-256 файла `trace.txt` из первого примера на Linux равна `5c87058d823f96b58dc8c664eab9ce3d33ac31c64a490e20db911a055b6c71f4`. Используйте `sha256sum trace.txt` для сравнения. Указанные значения относятся к сценарию 1 и поставляемым с этой версией тестовым данным.
+Compare the first example with `sha256sum trace.txt`. Scenario 1 with the supplied records and seed 42 produces `5c87058d823f96b58dc8c664eab9ce3d33ac31c64a490e20db911a055b6c71f4`. Docker build messages go to stderr. Keep the commit, scenario version and full command for reproducibility. The seed affects simulated delivery only.
 
-## Как читать результат
+## Read the report
 
-- `phase=partition` показывает состояние до соединения. Ожидается ненулевой дефицит и `leaks=0`. Так проверяется изоляция групп.
-- `round` обозначает номер попытки восстановления. `copies` суммирует доступные копии по узлам. `missing` показывает число недостающих копий, `unexpected` считает лишние копии. Учитываются полная история и окна в 1, 7 и 30 дней UTC.
-- `virtual_ms` измеряет время внутри сценария. `bytes` учитывает доставленные байты прикладного уровня с повторами. Эти значения не измеряют скорость реального канала.
-- `result=converged` и код 0 означают точное совпадение наборов на каждом узле. При `result=diverged` возвращается код 1. Код 2 означает ошибку параметров программы, код 3 означает внутреннюю ошибку или нарушение проверяемого условия. Сбои SSH и Docker могут иметь собственные коды.
+- During `phase=partition`, expect some missing records and `leaks=0`.
+- Each `round` reports summed copies, missing copies and unexpected copies. The simulator compares actual digests with the expected set for each retention policy.
+- `virtual_ms` is elapsed scenario time. `bytes` counts delivered application payloads including duplicates. Neither measures real network speed.
+- `result=converged` returns 0. Divergence returns 1, invalid arguments return 2 and internal failures return 3. SSH and Docker may return their own errors.
 
-Проверьте, что при разрыве или полной потере пакетов программа возвращает код 1. Запускайте команды по отдельности.
+Both negative controls below should report `result=diverged` and exit with code 1. Run each separately.
 
 ```bash
 bash simulator/run.sh --keep-partition --loss 0 --rounds 2
 bash simulator/run.sh --loss 100 --rounds 2
 ```
 
-Для воспроизведения укажите коммит, версию сценария и всю строку параметров. На одинаковой версии с теми же данными команда с `--trace` должна дать побайтно одинаковый стандартный вывод. Docker пишет журнал сборки в отдельный поток. Параметр seed управляет только доставкой. Подписанные блоки зафиксированы заранее и не требуют ключей пользователей.
+Two archive hubs publish eight blocks across two journals. Some peers disconnect before UTC midnight. Retention ranges from one day to full history. Delays, duplicates, loss and reordering affect live records, queries and responses. After reconnection, peers request missing blocks every ten virtual seconds.
 
-Два архивных узла публикуют восемь блоков из двух журналов. До виртуальной полуночи UTC часть соседей отключается. После очистки по сроку публикации приходят с задержками и дубликатами, в том числе в обратном порядке. После восстановления связи ядро запрашивает пропущенные блоки каждые 10 виртуальных секунд. Ошибка в проверках изоляции прерывает тест раньше лимита.
-
-Сценарий проверяет логику репликации в одном процессе. Для настоящих сокетов TCP, QUIC и GossipSub используйте [отдельные сетевые тесты](../README.md). Сценарий не оценивает устойчивость к конкретному способу фильтрации, пропускную способность сети или нагрузку 1000 реальных процессов. Подробности в [ADR 0008](../docs/adr/0008-simulator.md).
+This is a deterministic one-process model. Use the [separate network tests](../README.md) for TCP, QUIC and GossipSub. Simulation results cannot predict throughput, resource use across 1000 physical devices or resistance to a specific filter. See [ADR 0008](../docs/adr/0008-simulator.md).

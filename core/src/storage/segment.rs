@@ -14,6 +14,7 @@ const MAX: usize = 176 + 255 + 65535;
 pub(super) const CAP: u64 = 8 * 1024 * 1024;
 
 /// UTC date derived only from a verified unsigned Unix timestamp.
+/// Return the UTC date of Unix seconds `timestamp` or a calendar conversion error.
 pub(super) fn day(timestamp: u32) -> Result<String, ArchiveError> {
     let dt = time::OffsetDateTime::from_unix_timestamp(i64::from(timestamp))
         .map_err(|_| ArchiveError::Corrupt)?;
@@ -31,7 +32,7 @@ pub(super) enum End {
     Damaged,
 }
 
-/// Read a segment without trusting its metadata or following an unbounded allocation.
+/// Return bounded file contents from `path` or a size or I/O error.
 pub(super) fn read(path: &Path) -> Result<Vec<u8>, ArchiveError> {
     let mut bytes = Vec::new();
     File::open(path)?.take(CAP + 1).read_to_end(&mut bytes)?;
@@ -42,6 +43,8 @@ pub(super) fn read(path: &Path) -> Result<Vec<u8>, ArchiveError> {
 }
 
 /// Pass every complete record to the indexer, preserving the original file on any error.
+/// Scan segment `bytes` and call `visit` with each payload offset and slice.
+/// Return the end condition or propagate an unsupported format or visitor error.
 pub(super) fn scan(
     bytes: &[u8],
     mut visit: impl FnMut(usize, &[u8]) -> Result<(), ArchiveError>,
@@ -70,6 +73,8 @@ pub(super) fn scan(
 }
 
 /// Persist a frame at exactly the expected offset before exposing it in memory.
+/// Append `record` at `path` only when the file size matches `expected`.
+/// Return the payload offset after flush or an error on mismatch or I/O failure.
 pub(super) fn append(path: &Path, expected: u64, record: &[u8]) -> Result<u64, ArchiveError> {
     let fresh = expected == 0;
     let mut file = OpenOptions::new()

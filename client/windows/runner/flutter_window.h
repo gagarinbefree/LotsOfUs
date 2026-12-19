@@ -17,11 +17,12 @@ class FlutterWindow : public Win32Window {
   virtual ~FlutterWindow();
 
  protected:
-  // Attach the Flutter view and register plugins.
+  // Attach the Flutter view and register plugins. Return false on setup failure.
   bool OnCreate() override;
   // Drop the view controller when the native window closes.
   void OnDestroy() override;
-  // Let the Flutter engine handle platform events before the base window.
+  // Pass message and its wparam and lparam payload for window to Flutter.
+  // Return the engine result when handled or delegate to the base window.
   LRESULT MessageHandler(HWND window, UINT const message, WPARAM const wparam,
                          LPARAM const lparam) noexcept override;
 

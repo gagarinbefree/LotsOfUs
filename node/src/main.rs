@@ -10,6 +10,7 @@ use std::{io::Read, path::Path, process::ExitCode};
 const USAGE: &str = "Usage: lotsofus-node [--version | --self-test | --recovery-check | --archive-check DIR | --import-block DIR FILE | --serve DIR [--listen ADDRESS] [--peer ADDRESS]... [--mdns] [--history DAYS|all] | --help]";
 
 /// Dispatch commands without logging file contents or account secrets.
+/// Read process arguments and return an exit code indicating success, invalid usage or command failure.
 fn main() -> ExitCode {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     match args.as_slice() {
@@ -53,6 +54,7 @@ fn main() -> ExitCode {
 }
 
 /// Verify access to both directions of a synthetic conversation after device loss.
+/// Return success if both synthetic messages can be opened, otherwise propagate the recovery error.
 fn recovery_check() -> Result<(), Error> {
     let (mut a, phrase) = Device::register("Alice")?;
     let (mut b, _) = Device::register("Bob")?;
@@ -73,6 +75,7 @@ fn recovery_check() -> Result<(), Error> {
 }
 
 /// Report an explicit nonzero status on damaged archives, conflicts or I/O failures.
+/// Return the process status for checking `root` or importing the optional record from `file`.
 fn archive_command(root: &Path, file: Option<&Path>) -> ExitCode {
     match archive_operation(root, file) {
         Ok(true) => ExitCode::SUCCESS,
@@ -85,6 +88,7 @@ fn archive_command(root: &Path, file: Option<&Path>) -> ExitCode {
 }
 
 /// Read at most one byte beyond the maximum signed message size.
+/// Return signed bytes read from `input` or reject oversize or unreadable files.
 fn read_block(input: &Path) -> Result<Vec<u8>, ArchiveError> {
     let mut bytes = Vec::new();
     std::fs::File::open(input)?
@@ -94,6 +98,8 @@ fn read_block(input: &Path) -> Result<Vec<u8>, ArchiveError> {
 }
 
 /// Process a bounded single-block import or rebuild the index with a summary.
+/// Check the archive at `root` or import a supplied `file`. Return whether the operation passed,
+/// or a validation or storage error.
 fn archive_operation(root: &Path, file: Option<&Path>) -> Result<bool, ArchiveError> {
     if let Some(input) = file {
         let bytes = read_block(input)?;

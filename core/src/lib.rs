@@ -14,7 +14,7 @@ mod wire;
 pub use storage::{Archive, ArchiveError, Cleanup, DiskArchive, Report, Retention};
 
 pub use envelope::{Metadata, inspect};
-pub use identity::{Contact, Device, RecoveryPhrase};
+pub use identity::{Contact, Device, RecoveryPhrase, nickname};
 
 /// Protocol failures intentionally omit message contents and key material.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -69,6 +69,7 @@ pub struct MemoryArchive {
 /// Raw in-memory helpers for synthetic fixtures and low-level readers.
 impl MemoryArchive {
     /// A conflicting record never replaces the first copy.
+    /// Return the insertion outcome for signed `block` at sequence `number` in `journal`.
     pub fn insert(&mut self, journal: JournalId, number: u64, block: &[u8]) -> Insert {
         match self.journals.entry(journal).or_default().entry(number) {
             Entry::Vacant(slot) => {
@@ -81,6 +82,7 @@ impl MemoryArchive {
     }
 
     /// Descending journal sequence, independent of delivery order.
+    /// Return at most `limit` borrowed blocks from `journal`, starting at its highest sequence.
     pub fn newest(&self, journal: JournalId, limit: usize) -> Vec<&[u8]> {
         self.journals
             .get(&journal)

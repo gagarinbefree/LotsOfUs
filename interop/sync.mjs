@@ -4,12 +4,12 @@ import {blake3} from '@noble/hashes/blake3.js';
 /** Negotiate this exact version on each libp2p stream. */
 export const protocol='/lotsofus/sync/1.0.0';
 
-/** Construct the bytewise ordering key from an already verified signed block. */
+/** Return a sortable inventory key for an authenticated `block`. */
 export function id(block){
   return Buffer.concat([block.subarray(41,45),block.subarray(33,41),block.subarray(1,33),blake3(block)]);
 }
 
-/** Serve a bounded page or one matching record from the small test archive. */
+/** Answer `request` from the verified `blocks` and return response bytes or throw on invalid framing. */
 export function serve(request,blocks){
   const entries=blocks.map(block=>({key:id(block),block})).sort((a,b)=>Buffer.compare(b.key,a.key));
   const cursor=request.subarray(1);
@@ -24,7 +24,7 @@ export function serve(request,blocks){
   throw Error('Invalid request');
 }
 
-/** Bound memory before copying each chunk and require an explicit end of stream. */
+/** Read `stream` up to the byte `limit` and resolve to a nonempty packet or reject malformed input. */
 export async function read(stream,limit){
   const chunks=[];
   let size=0;
@@ -37,7 +37,7 @@ export async function read(stream,limit){
   return Buffer.concat(chunks);
 }
 
-/** Send one query and close the write half before reading the peer's reply. */
+/** Send `request` over `connection` and resolve to the bounded peer response or reject on transport failure. */
 export async function query(connection,request){
   const stream=await connection.newStream(protocol,{signal:AbortSignal.timeout(10000)});
   stream.send(request);

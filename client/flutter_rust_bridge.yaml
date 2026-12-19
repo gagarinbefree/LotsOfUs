@@ -1,0 +1,11 @@
+rust_input: crate::api
+rust_root: rust
+dart_output: lib/src/rust
+# Generated DTO constructors and FFI plumbing have no editable documentation.
+dart_preamble: |
+  // coverage:ignore-file
+  // ignore_for_file: public_member_api_docs
+web: false
+add_mod_to_lib: false
+auto_upgrade_dependency: false
+stop_on_error: true

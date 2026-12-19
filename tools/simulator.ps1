@@ -1,4 +1,8 @@
 # Transfer a fixed source allowlist to a new private build directory and run Docker on Linux.
+# Login and optional IdentityFile select the SSH account and local key.
+# Nodes selects the population unless Suite selects all sizes. Seed drives scheduling.
+# Loss is a percentage and Rounds bounds recovery. KeepPartition leaves the bridge down.
+# Trace emits event metadata. Return the remote exit status or throw on setup failure.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidatePattern('^[a-z_][a-z0-9_-]*$')][string]$Login,

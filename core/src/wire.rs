@@ -5,6 +5,8 @@ use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 const DOMAIN: &[u8] = b"LotsOfUs/block/v2";
 
 /// Serialize the public header in canonical byte order.
+/// Encode the journal of `key`, sequence `number`, UTC `time`, `previous` digest, sender `name` and
+/// `recipient` account. Return header bytes or an error if body `length` exceeds the wire field.
 pub(super) fn header(
     key: &SigningKey,
     number: u64,
@@ -28,7 +30,7 @@ pub(super) fn header(
     Ok(bytes)
 }
 
-/// Append the body and sign the complete block with its domain prefix.
+/// Return `head` followed by `body` and the domain-separated signature made with `key`.
 pub(super) fn sign(key: &SigningKey, mut head: Vec<u8>, body: &[u8]) -> Vec<u8> {
     head.extend_from_slice(body);
     let signature = key.sign(&[DOMAIN, &head].concat());
@@ -56,7 +58,7 @@ pub(super) struct Parsed<'a> {
     pub body: &'a [u8],
 }
 
-/// Consume an exact field or return a framing error on short input.
+/// Advance `input` by `N` bytes and return that borrowed prefix, or reject truncated input.
 fn take<'a, const N: usize>(input: &mut &'a [u8]) -> Result<&'a [u8; N], Error> {
     let (field, rest) = input.split_first_chunk().ok_or(Error::InvalidBlock)?;
     *input = rest;
@@ -64,6 +66,7 @@ fn take<'a, const N: usize>(input: &mut &'a [u8]) -> Result<&'a [u8; N], Error> 
 }
 
 /// Validate the wire format, sequence constraints and device signature.
+/// Return validated fields borrowed from `bytes` or an error on malformed or unauthenticated input.
 pub(super) fn parse(bytes: &[u8]) -> Result<Parsed<'_>, Error> {
     let mut cursor = bytes;
     if take::<1>(&mut cursor)? != &[2] {
@@ -112,6 +115,7 @@ mod tests {
     use hex_literal::hex;
 
     /// Accept the independent Node.js signature and verify its decoded fields.
+    /// Return success after the assertions or propagate the fixture or operation error.
     #[test]
     fn independent_node_crypto_fixture() -> Result<(), Error> {
         // Independent Node.js Ed25519 signature, fixed synthetic seed and opaque body.
@@ -140,6 +144,7 @@ c3106cb1d6bae058db3a971c999652d0a01b913b1d3f191e161becd092749ac2
         Ok(())
     }
     /// Fail closed on invalid declared lengths before returning borrowed data.
+    /// Return success after the assertions or propagate the fixture or operation error.
     #[test]
     fn invalid_lengths_are_rejected_before_delivery() -> Result<(), Error> {
         let key = SigningKey::from_bytes(&[7; 32]);

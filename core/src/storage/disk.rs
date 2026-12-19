@@ -29,6 +29,7 @@ struct Position {
 /// Read only the requested frame, checking the cached length and hash.
 impl Position {
     /// Return the original signed bytes without holding an open file between calls.
+    /// Return the bytes at this offset or an error if the segment changed or cannot be read.
     fn read(&self) -> Result<Vec<u8>, ArchiveError> {
         let mut file = File::open(&self.file)?;
         file.seek(SeekFrom::Start(u64::from(self.offset) - 4))?;
@@ -74,6 +75,7 @@ pub struct DiskArchive {
 }
 
 /// Reject noncanonical segment names before indexing files.
+/// Parse segment file `name` and return its UTC day and part number, rejecting malformed names.
 fn parts(name: &str) -> Result<(&str, u32), ArchiveError> {
     let fail = || ArchiveError::Corrupt;
     let (date, part) = name
@@ -103,6 +105,7 @@ fn parts(name: &str) -> Result<(&str, u32), ArchiveError> {
 /// Keep all index lifecycle operations under one directory lock.
 impl DiskArchive {
     /// Open an archive without creating or consulting a persistent index.
+    /// Lock the archive at `root` and return its rebuilt view, or a lock, format or I/O error.
     pub fn open(root: &Path) -> Result<Self, ArchiveError> {
         let history = root.join("history");
         fs::create_dir_all(&history)?;
@@ -132,11 +135,13 @@ impl DiskArchive {
     }
 
     /// The count of indexed records includes subsequent successful writes.
+    /// Return the current scan counters by reference.
     pub fn report(&self) -> &Report {
         &self.report
     }
 
     /// Stream verified inventory metadata without exposing storage paths.
+    /// Return an iterator over timestamp, sequence, journal and digest for each indexed block.
     pub(crate) fn inventory(&self) -> impl Iterator<Item = (u32, u64, JournalId, [u8; 32])> + '_ {
         self.index.iter().flat_map(|(&journal, rows)| {
             rows.iter()
@@ -145,6 +150,7 @@ impl DiskArchive {
     }
 
     /// Index the first valid copy of each position in deterministic segment order.
+    /// Refresh the in-memory table and return success or the first fatal scan error.
     fn rebuild(&mut self) -> Result<(), ArchiveError> {
         let mut paths = Vec::new();
         for entry in fs::read_dir(&self.history)? {
@@ -207,6 +213,7 @@ impl DiskArchive {
     }
 
     /// Store offsets, never plaintext. Call only for a complete and authenticated block.
+    /// Record `meta` and a digest of `bytes` at the payload `offset` in `file`. Return an error on size overflow.
     fn index(
         &mut self,
         meta: &crate::Metadata<'_>,
@@ -230,6 +237,7 @@ impl DiskArchive {
     }
 
     /// Select a segment, flush it and only then advance the index.
+    /// Write `bytes` to the day identified by `meta`. Return success after indexing or propagate a storage error.
     fn persist(&mut self, meta: &crate::Metadata<'_>, bytes: &[u8]) -> Result<(), ArchiveError> {
         let day = segment::day(meta.timestamp)?;
         let tail = self.tails.entry(day.clone()).or_default();
@@ -252,6 +260,7 @@ impl DiskArchive {
 /// Signed record access through the in-memory index.
 impl Archive for DiskArchive {
     /// Never acknowledge a block until the append and index update succeed.
+    /// Validate signed `bytes` and return their insertion outcome or a validation or storage error.
     fn store(&mut self, bytes: &[u8]) -> Result<Insert, ArchiveError> {
         if self.dirty {
             return Err(ArchiveError::Reopen);
@@ -267,6 +276,7 @@ impl Archive for DiskArchive {
     }
 
     /// Recheck the stored digest and frame size before returning a record.
+    /// Read `journal` over inclusive sequence `span` and return at most `limit` records in descending order or an I/O error.
     fn range(
         &self,
         journal: JournalId,

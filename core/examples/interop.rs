@@ -3,12 +3,14 @@ use lotsofus_core::{Device, Error, inspect};
 use std::io::{self, Read, Write};
 
 /// Recreate a public synthetic account for the language compatibility test.
+/// Repeat `byte` to form synthetic entropy. Return a test device or a recovery error.
 fn participant(byte: u8) -> Result<Device, Error> {
     let words = bip39::Mnemonic::from_entropy(&[byte; 32]).map_err(|_| Error::InvalidPhrase)?;
     Device::recover(&words.to_string())
 }
 
 /// Validate the incoming example and emit a newly signed response.
+/// Read a record from stdin and return success after writing the response, or a validation or I/O error.
 fn main() -> Result<(), Error> {
     let mut alice = participant(0)?;
     alice.set_nickname("Анна")?;

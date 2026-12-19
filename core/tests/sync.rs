@@ -7,6 +7,7 @@ use proptest::prelude::*;
 use std::error::Error;
 
 /// Pull an entire archive with a single outstanding query at a time.
+/// Transfer missing records from `from` to `to` and return the number of queries or the exchange error.
 fn exchange(from: &Replica, to: &mut Replica) -> Result<usize, Box<dyn Error>> {
     let mut pull = Pull::default();
     let mut query = Some(pull.request());
@@ -20,6 +21,7 @@ fn exchange(from: &Replica, to: &mut Replica) -> Result<usize, Box<dyn Error>> {
 }
 
 /// Move backward across page boundaries, skip a known block and refuse invalid wire data.
+/// Return success after the assertions or propagate the fixture or operation error.
 #[test]
 fn pages_are_bounded_and_newest_first() -> Result<(), Box<dyn Error>> {
     let left = tempfile::tempdir()?;
@@ -62,6 +64,7 @@ proptest! {
         .. ProptestConfig::default()
     })]
     /// Unknown opcodes and invalid lengths must not advance a session or change the archive.
+    /// Reject malformed candidate `bytes`. A failed assertion reports the minimized case to the test runner.
     #[test]
     fn malformed_packets_are_rejected(bytes in prop::collection::vec(any::<u8>(),0..120)) {
         let dir = tempfile::tempdir()?;
@@ -75,6 +78,7 @@ proptest! {
 }
 
 /// Never let an implausible future entry prevent fetching valid older blocks in the same page.
+/// Return success after the assertions or propagate the fixture or operation error.
 #[test]
 fn skip_future_inventory_and_validate_cursor() -> Result<(), Box<dyn Error>> {
     let dir = tempfile::tempdir()?;
@@ -110,6 +114,7 @@ fn skip_future_inventory_and_validate_cursor() -> Result<(), Box<dyn Error>> {
 }
 
 /// A different, correctly signed block must not satisfy a request for another digest.
+/// Return success after the assertions or propagate the fixture or operation error.
 #[test]
 fn rejects_substitution_and_skips_concurrent_imports() -> Result<(), Box<dyn Error>> {
     let dir = tempfile::tempdir()?;

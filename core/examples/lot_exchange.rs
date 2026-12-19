@@ -3,6 +3,7 @@ use lotsofus_core::{Archive, ArchiveError, Device, DiskArchive, Error, inspect};
 use std::io::{self, Read, Write};
 
 /// Read a public fixture, append a signed reply, then return both records as one segment.
+/// Read stdin and return success after writing the LOT segment to stdout, or an archive error.
 fn main() -> Result<(), ArchiveError> {
     let dir = tempfile::tempdir()?;
     let history = dir.path().join("history");

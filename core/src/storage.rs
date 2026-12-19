@@ -49,8 +49,9 @@ pub struct Report {
 /// Common contract for application-level signed record storage.
 pub trait Archive {
     /// Validate and add one signed record, preserving existing identities.
+    /// Return the insertion outcome for signed `bytes`, or propagate validation and archive errors.
     fn store(&mut self, bytes: &[u8]) -> Result<Insert, ArchiveError>;
-    /// Read at most limit records in descending order within the inclusive interval.
+    /// Return up to `limit` blocks of `journal` in inclusive sequence `span`, newest first, or a read error.
     fn range(
         &self,
         journal: JournalId,
@@ -60,6 +61,7 @@ pub trait Archive {
 }
 
 /// Compare a candidate with its position and both immediate neighbors, even on reverse arrival.
+/// Compare the candidate `bytes` described by `meta` with `archive`. Return an insertion outcome or a lookup error.
 fn classify(
     archive: &dyn Archive,
     meta: &Metadata<'_>,
@@ -90,6 +92,7 @@ fn classify(
 /// Apply the same signed-block policy used by the durable adapter.
 impl Archive for MemoryArchive {
     /// Index only authenticated records, with no silent replacement.
+    /// Return the insertion outcome for signed `bytes`, or propagate validation and archive errors.
     fn store(&mut self, bytes: &[u8]) -> Result<Insert, ArchiveError> {
         let meta = inspect(bytes)?;
         let result = classify(self, &meta, bytes)?;
@@ -100,6 +103,7 @@ impl Archive for MemoryArchive {
     }
 
     /// Copy the requested page so that callers need not hold a storage lock.
+    /// Return up to `limit` blocks of `journal` in inclusive sequence `span`, newest first, or a read error.
     fn range(
         &self,
         journal: JournalId,
@@ -127,6 +131,7 @@ mod tests {
     use crate::Device;
 
     /// A signed fork must not replace a block or attach to the wrong neighbor.
+    /// Return success after the assertions or propagate the fixture or operation error.
     #[test]
     fn rejects_forks_in_either_delivery_order() -> Result<(), ArchiveError> {
         let (mut author, _) = Device::register("A")?;
@@ -150,6 +155,7 @@ mod tests {
     }
 
     /// Keep the first verified block after a conflicting segment is copied into history.
+    /// Return success after the assertions or propagate the fixture or operation error.
     #[test]
     fn replay_exposes_conflicts_without_replacing_the_first_copy() -> Result<(), ArchiveError> {
         let dir = tempfile::tempdir()?;

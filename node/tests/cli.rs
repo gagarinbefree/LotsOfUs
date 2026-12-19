@@ -2,6 +2,7 @@
 use std::process::Command;
 
 /// Read the version without opening an archive.
+/// Return success after the assertions or propagate a process I/O error.
 #[test]
 fn reports_version_without_opening_a_network_connection() -> std::io::Result<()> {
     let result = Command::new(env!("CARGO_BIN_EXE_lotsofus-node"))
@@ -16,6 +17,7 @@ fn reports_version_without_opening_a_network_connection() -> std::io::Result<()>
 }
 
 /// Keep the in-memory smoke test independent of persistent state.
+/// Return success after the assertions or propagate a process I/O error.
 #[test]
 fn exercises_the_archive_without_writing_files() -> std::io::Result<()> {
     let output = Command::new(env!("CARGO_BIN_EXE_lotsofus-node"))
@@ -27,6 +29,7 @@ fn exercises_the_archive_without_writing_files() -> std::io::Result<()> {
 }
 
 /// Return a failure status for unsupported arguments.
+/// Return success after the assertions or propagate a process I/O error.
 #[test]
 fn rejects_unknown_options() -> std::io::Result<()> {
     let output = Command::new(env!("CARGO_BIN_EXE_lotsofus-node"))
@@ -37,6 +40,7 @@ fn rejects_unknown_options() -> std::io::Result<()> {
 }
 
 /// Avoid disclosing secret material in diagnostic output.
+/// Return success after the assertions or propagate a process I/O error.
 #[test]
 fn recovery_check_does_not_log_secrets() -> std::io::Result<()> {
     let output = Command::new(env!("CARGO_BIN_EXE_lotsofus-node"))
@@ -49,6 +53,7 @@ fn recovery_check_does_not_log_secrets() -> std::io::Result<()> {
 }
 
 /// List the same offline commands on implicit and explicit help.
+/// Return success after the assertions or propagate a process I/O error.
 #[test]
 fn no_arguments_and_help_describe_offline_commands() -> std::io::Result<()> {
     for args in [vec![], vec!["--help"]] {
@@ -62,6 +67,7 @@ fn no_arguments_and_help_describe_offline_commands() -> std::io::Result<()> {
 }
 
 /// Exercise three separate processes to prove persistent storage and idempotent imports.
+/// Return success after the assertions or propagate a process I/O error.
 #[test]
 fn offline_archive_commands() -> std::io::Result<()> {
     let dir = tempfile::tempdir()?;

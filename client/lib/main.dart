@@ -1,20 +1,28 @@
-import 'dart:convert';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'design_system/theme.dart';
 import 'l10n/generated/strings.dart';
+import 'native_core.dart';
+import 'nickname.dart';
 
-/// Start the offline nickname preview.
-void main() => runApp(const MainApp());
+/// Start without arguments and complete once the native status has reached Flutter.
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final validator = await openNativeCore();
+  runApp(MainApp(validator: validator));
+}
 
 /// Application root for the localized Material interface.
 class MainApp extends StatelessWidget {
-  /// Create the application with its own provider scope.
-  const MainApp({super.key});
+  /// Create an isolated application with [validator] or a startup error if null.
+  /// The optional [key] identifies this root across widget rebuilds.
+  const MainApp({required this.validator, super.key});
 
-  /// Configure both brightness modes and the supported locales.
+  /// The shared native validator, absent when the bridge could not load.
+  final NicknameValidator? validator;
+
+  /// Use [context] to return the English application with the requested brightness.
   @override
   Widget build(BuildContext context) => ProviderScope(
     child: MaterialApp(
@@ -27,38 +35,75 @@ class MainApp extends StatelessWidget {
       supportedLocales: Strings.supportedLocales,
       theme: appTheme(Brightness.light),
       darkTheme: appTheme(Brightness.dark),
-      home: const _NicknamePage(),
+      home: switch (validator) {
+        final NicknameValidator core => _NicknamePage(validator: core),
+        null => const _StartupError(),
+      },
     ),
   );
 }
 
-/// Hold the draft nickname only for the current application session.
-final _nickname = NotifierProvider<_Nickname, String>(_Nickname.new);
+/// Report initialization failure without exposing library paths or device data.
+class _StartupError extends StatelessWidget {
+  /// Create a static, read-only error page with no input.
+  const _StartupError();
 
-/// Normalize input before the preview validates its encoded length.
-class _Nickname extends Notifier<String> {
-  /// Start each new session with an empty draft.
+  /// Resolve text from [context] and return a scrollable failure message.
   @override
-  String build() => '';
-
-  /// Trim surrounding whitespace before publishing the draft.
-  void update(String input) => state = input.trim();
+  Widget build(BuildContext context) {
+    final text = Strings.of(context);
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              children: [
+                Text(
+                  text.unavailableTitle,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 12),
+                Text(text.unavailableBody, textAlign: TextAlign.center),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-/// Edit the public name and enforce its UTF-8 byte limit.
-class _NicknamePage extends ConsumerWidget {
-  /// Create the nickname entry screen.
-  const _NicknamePage();
+/// Share the last validation result for the lifetime of the app.
+final _nickname = NotifierProvider<_Nickname, NicknameResult>(_Nickname.new);
 
-  /// Keep submission and validation in sync with the current draft.
+/// Hold the bridge result without duplicating protocol checks in Dart.
+class _Nickname extends Notifier<NicknameResult> {
+  /// Return an empty, unsubmitted draft for each new provider scope.
+  @override
+  NicknameResult build() => (name: '', tooLong: false);
+
+  /// Check [input] through [validator] and publish its result without returning a value.
+  void update(String input, NicknameValidator validator) =>
+      state = validator.check(input);
+}
+
+/// Edit the public name with the same validation used for registration.
+class _NicknamePage extends ConsumerWidget {
+  /// Bind this editor to [validator] for the current session.
+  const _NicknamePage({required this.validator});
+
+  /// The validation port used on every input change.
+  final NicknameValidator validator;
+
+  /// Use [context] for presentation and [ref] for state. Return the editor page.
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Strings.of(context);
     final theme = Theme.of(context);
-    final name = ref.watch(_nickname);
-    final tooLong = utf8.encode(name).length > 255;
-    final canPreview = name.isNotEmpty && !tooLong;
-    // Open a snapshot of the validated name without creating an account.
+    final (name: name, tooLong: tooLong) = ref.watch(_nickname);
+    final canPreview = name.isNotEmpty;
+    // Take no arguments and open the current valid name without returning route data.
     void preview() {
       if (!canPreview) return;
       Navigator.of(context).push<void>(
@@ -107,7 +152,8 @@ class _NicknamePage extends ConsumerWidget {
                   Text(text.subtitle, style: theme.textTheme.bodyLarge),
                   const SizedBox(height: 28),
                   TextField(
-                    onChanged: ref.read(_nickname.notifier).update,
+                    onChanged: (input) =>
+                        ref.read(_nickname.notifier).update(input, validator),
                     onSubmitted: (_) => preview(),
                     decoration: InputDecoration(
                       labelText: text.name,
@@ -139,13 +185,13 @@ class _NicknamePage extends ConsumerWidget {
 
 /// Display the proposed name and its visibility warning.
 class _Preview extends StatelessWidget {
-  /// Capture the current name for this preview.
+  /// Create a read-only preview of the validated [name].
   const _Preview({required this.name});
 
   /// The trimmed name shown to the user.
   final String name;
 
-  /// Allow large text to scroll on compact screens.
+  /// Resolve theme and copy from [context] and return a scrollable name preview.
   @override
   Widget build(BuildContext context) {
     final text = Strings.of(context);

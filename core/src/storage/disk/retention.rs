@@ -25,6 +25,7 @@ pub enum Retention {
 /// Compute a lower bound from the local clock alone.
 impl Retention {
     /// Return the first included second, saturating at the Unix epoch.
+    /// Return the first accepted UTC second at local time `now`, or zero for unrestricted history.
     pub fn cutoff(self, now: u64) -> u64 {
         match self {
             Self::All => 0,
@@ -39,6 +40,7 @@ impl FromStr for Retention {
     type Err = ArchiveError;
 
     /// Require canonical positive decimal digits or the literal all.
+    /// Parse `s` as unlimited history or positive days. Return a policy or a settings error.
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         if s == "all" {
             return Ok(Self::All);
@@ -53,6 +55,7 @@ impl FromStr for Retention {
 /// Serialize the same local choice for diagnostics and atomic persistence.
 impl fmt::Display for Retention {
     /// Write only the canonical token without any archive data.
+    /// Write the policy to formatter `f` and return its formatting result.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::All => f.write_str("all"),
@@ -73,11 +76,13 @@ pub struct Cleanup {
 /// Access preferences and remove only known, verified, expired segment files under the archive lock.
 impl DiskArchive {
     /// Locate the archive root without traversing any additional directory components.
+    /// Return the archive directory or a corruption error if its parent is missing.
     fn root(&self) -> Result<&Path, ArchiveError> {
         self.history.parent().ok_or(ArchiveError::Corrupt)
     }
 
     /// Missing settings mean unlimited history. A partial write is never a valid preference.
+    /// Return the saved policy or unlimited history when absent. Reject unreadable or malformed settings.
     pub fn history_setting(&self) -> Result<Retention, ArchiveError> {
         let path = self.root()?.join("history-days");
         match fs::symlink_metadata(&path) {
@@ -93,6 +98,7 @@ impl DiskArchive {
     }
 
     /// Finish and replace the preference before any old segment becomes eligible for removal.
+    /// Persist policy `value` and return success or a write error.
     pub(crate) fn save_history(&self, value: Retention) -> Result<(), ArchiveError> {
         let root = self.root()?;
         let mut file = tempfile::NamedTempFile::new_in(root)?;
@@ -106,6 +112,7 @@ impl DiskArchive {
     }
 
     /// Recheck frame boundaries and each digest against the verified scan before unlinking.
+    /// Return whether the entire segment `path` belongs to `day` and predates `cutoff`, or a scan error.
     fn can_expire(&self, path: &Path, day: &str, cutoff: u64) -> Result<bool, ArchiveError> {
         let bytes = segment::read(path)?;
         let mut safe = true;
@@ -127,6 +134,7 @@ impl DiskArchive {
     }
 
     /// Never remove a directory, symlink, partial segment or unrelated application file.
+    /// Drop eligible history before UTC second `cutoff` and return cleanup counts or an archive error.
     pub(crate) fn expire(&mut self, cutoff: u64) -> Result<Cleanup, ArchiveError> {
         if self.dirty {
             return Err(ArchiveError::Reopen);

@@ -46,6 +46,7 @@ struct Verified<'a> {
 }
 
 /// Authenticate the signed envelope and the embedded device binding.
+/// Return borrowed verified fields from signed `bytes` or a record authentication error.
 fn verify(bytes: &[u8]) -> Result<Verified<'_>, Error> {
     let parsed = wire::parse(bytes)?;
     if parsed.body.len() < OVERHEAD {
@@ -70,11 +71,14 @@ fn verify(bytes: &[u8]) -> Result<Verified<'_>, Error> {
 }
 
 /// Verify device and account signatures without any decryption keys.
+/// Return public metadata borrowed from `bytes` or an error if verification fails.
 pub fn inspect(bytes: &[u8]) -> Result<Metadata<'_>, Error> {
     Ok(verify(bytes)?.meta)
 }
 
 /// Seal the content key for one role with the header as associated data.
+/// Append to `body` the `key` sealed for contact `to` under domain `role` and associated data `aad`.
+/// Consume randomness from `rng` and return success or the key wrapping error.
 fn wrap(
     body: &mut Vec<u8>,
     to: &Contact,
@@ -102,6 +106,8 @@ fn wrap(
 /// Send and read individual authenticated messages.
 impl Device {
     /// Emits one signed block. All fallible operations precede advancing the local tip.
+    /// Encrypt `plaintext` for contact `to` at UTC seconds `time` and return the signed record.
+    /// Return an error without advancing the sequence if validation or encryption fails.
     pub fn send(&mut self, to: &Contact, time: u32, plaintext: &[u8]) -> Result<Vec<u8>, Error> {
         let name = self.nickname.as_deref().ok_or(Error::InvalidNickname)?;
         let (last, prior_time, previous) = self.tip.unwrap_or_default();
@@ -141,6 +147,7 @@ impl Device {
     }
 
     /// Open an individual record without replaying earlier messages.
+    /// Return zeroizing plaintext for authenticated `bytes`, or fail when invalid or addressed to another account.
     pub fn open(&self, bytes: &[u8]) -> Result<Zeroizing<Vec<u8>>, Error> {
         let Verified { meta, header, body } = verify(bytes)?;
         let (start, role) = if meta.sender == self.contact() {
@@ -184,6 +191,7 @@ mod tests {
     use super::*;
 
     /// Reject a forged binding or damaged ciphertext even with a valid device signature.
+    /// Return success after the assertions or propagate the fixture or operation error.
     #[test]
     fn valid_outer_signature_cannot_mask_bad_content_or_binding() -> Result<(), Error> {
         let (mut a, _) = Device::register("Alice")?;

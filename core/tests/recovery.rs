@@ -3,6 +3,7 @@ use hex_literal::hex;
 use lotsofus_core::{Device, Error, MemoryArchive, inspect};
 
 /// Restore both message directions without the original device.
+/// Return success after the assertions or propagate the fixture or operation error.
 #[test]
 fn offline_two_party_restore_after_device_loss() -> Result<(), Error> {
     let (mut a, words_a) = Device::register("  Анна ")?;
@@ -60,6 +61,7 @@ fn offline_two_party_restore_after_device_loss() -> Result<(), Error> {
 }
 
 /// Check account stability while rotating device keys.
+/// Return success after the assertions or propagate the fixture or operation error.
 #[test]
 fn known_bip39_entropy_has_stable_account_and_distinct_devices() -> Result<(), Error> {
     let mnemonic = bip39::Mnemonic::from_entropy(&[0; 32]).map_err(|_| Error::InvalidPhrase)?;
@@ -75,6 +77,7 @@ fn known_bip39_entropy_has_stable_account_and_distinct_devices() -> Result<(), E
 }
 
 /// Enforce nickname and recovery input constraints.
+/// Return success after the assertions or propagate the fixture or operation error.
 #[test]
 fn rejects_empty_or_oversized_names_and_invalid_recovery() -> Result<(), Error> {
     for name in [" ", "\t\n", &"ю".repeat(128)] {
@@ -97,6 +100,7 @@ fn rejects_empty_or_oversized_names_and_invalid_recovery() -> Result<(), Error> 
 }
 
 /// Reject edits without skipping a journal sequence after an error.
+/// Return success after the assertions or propagate the fixture or operation error.
 #[test]
 fn modified_records_fail_and_failed_sends_do_not_consume_a_number() -> Result<(), Error> {
     let (mut a, _) = Device::register("Alice")?;
@@ -123,6 +127,7 @@ fn modified_records_fail_and_failed_sends_do_not_consume_a_number() -> Result<()
 }
 
 /// Verify the public card against its authorized journal.
+/// Return success after the assertions or propagate the fixture or operation error.
 #[test]
 fn public_card_survives_transfer_and_is_bound_to_device() -> Result<(), Error> {
     let (a, _) = Device::register("A")?;

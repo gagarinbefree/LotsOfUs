@@ -19,7 +19,7 @@ const BINDING_DOMAIN: &[u8] = b"LotsOfUs/device/v1";
 pub struct RecoveryPhrase(Zeroizing<String>);
 /// Restrict phrase access to an explicit operation.
 impl RecoveryPhrase {
-    /// Borrow the secret words for backup or recovery. Never log the result.
+    /// Return a borrowed view of the recovery words. Never log the returned text.
     pub fn expose(&self) -> &str {
         &self.0
     }
@@ -34,6 +34,7 @@ pub struct Contact {
 /// Read and validate public contact data.
 impl Contact {
     /// Verify the public binding. The caller must still check the expected account ID.
+    /// Return the contact authenticated by card `bytes`, or an error for invalid framing or binding.
     pub fn from_card(bytes: &[u8]) -> Result<Self, Error> {
         let (journal, binding) = bytes
             .split_first_chunk::<32>()
@@ -44,12 +45,12 @@ impl Contact {
         )
     }
 
-    /// Return the stable account ID shared by its devices.
+    /// Return the 32-byte account identifier shared by all devices of this contact.
     pub fn id(&self) -> [u8; 32] {
         self.account
     }
 
-    /// Check the account signature over the public keys and journal ID.
+    /// Return the contact described by `bytes` only if its signature authorizes `journal`.
     pub(crate) fn from_binding(
         bytes: &[u8; BINDING_LEN],
         journal: JournalId,
@@ -86,7 +87,7 @@ pub struct Device {
     pub(crate) tip: Option<(u64, u32, [u8; 32])>,
 }
 
-/// Read secret bytes from system entropy into a buffer cleared on drop.
+/// Return `N` bytes of system entropy in a zeroizing buffer, or an entropy error.
 pub(crate) fn random<const N: usize>() -> Result<Zeroizing<[u8; N]>, Error> {
     let mut bytes = Zeroizing::new([0; N]);
     getrandom::fill(bytes.as_mut()).map_err(|_| Error::Randomness)?;
@@ -94,7 +95,8 @@ pub(crate) fn random<const N: usize>() -> Result<Zeroizing<[u8; N]>, Error> {
 }
 
 /// Enforce a nonempty trimmed name within the one-byte UTF-8 length limit.
-pub(crate) fn nickname(name: &str) -> Result<&str, Error> {
+/// Return a slice of `name` without surrounding whitespace, or `InvalidNickname` for an invalid byte count.
+pub fn nickname(name: &str) -> Result<&str, Error> {
     let value = name.trim();
     if !(1..=255).contains(&value.len()) {
         return Err(Error::InvalidNickname);
@@ -104,7 +106,7 @@ pub(crate) fn nickname(name: &str) -> Result<&str, Error> {
 
 /// Create and recover accounts with an independent signing key per device.
 impl Device {
-    /// Journal public key followed by the account-signed binding, no private keys.
+    /// Return the encoded journal key and signed account binding for this device.
     pub fn contact_card(&self) -> [u8; 161] {
         let mut card = [0; 161];
         card[..32].copy_from_slice(&self.journal());
@@ -112,7 +114,8 @@ impl Device {
         card
     }
 
-    /// Create a fresh account and return its only recovery phrase.
+    /// Validate `name` and return a fresh device and its only recovery phrase.
+    /// Invalid input or entropy failure aborts registration.
     pub fn register(name: &str) -> Result<(Self, RecoveryPhrase), Error> {
         let name = nickname(name)?;
         let entropy = random::<32>()?;
@@ -123,6 +126,7 @@ impl Device {
     }
 
     /// Reading history only requires the phrase. Choose a display name before writing.
+    /// Return a new device for the recovery phrase `words`, or an error for invalid words or unavailable entropy.
     pub fn recover(words: &str) -> Result<Self, Error> {
         if words.split_whitespace().count() != 24 {
             return Err(Error::InvalidPhrase);
@@ -132,7 +136,7 @@ impl Device {
         Self::derive(&phrase)
     }
 
-    /// Derive stable account keys and authorize a fresh journal.
+    /// Use parsed `words` to return a device with fresh journal keys. Propagate derivation and entropy errors.
     fn derive(words: &Mnemonic) -> Result<Self, Error> {
         let seed = Zeroizing::new(words.to_seed_normalized(""));
         let kdf = Hkdf::<Sha256>::new(Some(b"LotsOfUs/v1"), seed.as_ref());
@@ -172,15 +176,16 @@ impl Device {
     }
 
     /// Validate the name for future blocks without changing past messages.
+    /// Replace the draft with trimmed `value` and return success, or leave it unchanged on validation failure.
     pub fn set_nickname(&mut self, value: &str) -> Result<(), Error> {
         self.nickname = Some(nickname(value)?.to_owned());
         Ok(())
     }
-    /// Return this device’s public journal identifier.
+    /// Return the public identifier of this device's signing journal.
     pub fn journal(&self) -> JournalId {
         self.signing.verifying_key().to_bytes()
     }
-    /// Return the public account keys for sending replies.
+    /// Return a copy of the public contact information for this account.
     pub fn contact(&self) -> Contact {
         self.contact
     }

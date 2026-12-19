@@ -10,6 +10,7 @@ use std::io;
 pub(crate) struct Codec;
 
 /// Read one extra byte to detect oversize messages without accepting a prefix.
+/// Consume `stream` up to `limit` bytes and return a nonempty frame or an I/O error.
 async fn read<T: AsyncRead + Unpin>(stream: &mut T, limit: usize) -> io::Result<Vec<u8>> {
     let mut bytes = Vec::new();
     stream
@@ -33,6 +34,7 @@ impl request_response::Codec for Codec {
     type Response = Vec<u8>;
 
     /// Limit queries before decoding their opcode.
+    /// Read request bytes from `io` for the negotiated protocol and return the frame or an I/O error.
     async fn read_request<T: AsyncRead + Unpin + Send>(
         &mut self,
         _: &StreamProtocol,
@@ -41,6 +43,7 @@ impl request_response::Codec for Codec {
         read(io, REQUEST_MAX).await
     }
     /// Bound incoming blocks even when a peer never sends EOF.
+    /// Read response bytes from `io` for the negotiated protocol and return the frame or an I/O error.
     async fn read_response<T: AsyncRead + Unpin + Send>(
         &mut self,
         _: &StreamProtocol,
@@ -49,6 +52,7 @@ impl request_response::Codec for Codec {
         read(io, RESPONSE_MAX).await
     }
     /// Send the canonical query without application-level framing.
+    /// Write request `bytes` to `io` for the negotiated protocol and resolve with the I/O result.
     async fn write_request<T: AsyncWrite + Unpin + Send>(
         &mut self,
         _: &StreamProtocol,
@@ -58,6 +62,7 @@ impl request_response::Codec for Codec {
         io.write_all(&bytes).await
     }
     /// Preserve the exact signed bytes in a block response.
+    /// Write response `bytes` to `io` for the negotiated protocol and resolve with the I/O result.
     async fn write_response<T: AsyncWrite + Unpin + Send>(
         &mut self,
         _: &StreamProtocol,
@@ -73,6 +78,7 @@ impl request_response::Codec for Codec {
 mod tests {
     use super::*;
     /// Empty and oversized inputs fail even when their first bytes look valid.
+    /// Return success after the assertions or propagate a process I/O error.
     #[tokio::test]
     async fn bound_reader() -> io::Result<()> {
         for limit in [REQUEST_MAX, RESPONSE_MAX] {

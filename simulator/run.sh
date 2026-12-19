@@ -12,6 +12,7 @@ engine=(docker --context default)
 image=$(cat "$image_id")
 
 # Give each simulation a new private tmpfs for every replica and no host mounts.
+# Pass all positional arguments to the simulator and propagate its exit status.
 run_simulation() {
     "${engine[@]}" run --rm --pull=never --network none --read-only --cap-drop ALL \
         --security-opt no-new-privileges --pids-limit 64 --memory 1g --ulimit nofile=4096:4096 \

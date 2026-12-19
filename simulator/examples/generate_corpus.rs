@@ -2,6 +2,7 @@
 use lotsofus_core::{Device, Error};
 
 /// Emit two journals spanning a month boundary and a midnight, with two simultaneous bursts.
+/// Write the synthetic records to stdout and return success or a device or encryption error.
 fn main() -> Result<(), Error> {
     let (mut left, _) = Device::register("A")?;
     let (mut right, _) = Device::register("B")?;

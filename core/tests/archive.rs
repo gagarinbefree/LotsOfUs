@@ -5,6 +5,7 @@ const ALICE: [u8; 32] = [1; 32];
 const BOB: [u8; 32] = [2; 32];
 
 /// Read separate journals in reverse order after replay.
+/// Report any failed assertion to the test runner without returning a value.
 #[test]
 fn independent_journals_can_be_replayed_newest_first_without_local_state() {
     let mut archive = MemoryArchive::default();
@@ -22,6 +23,7 @@ fn independent_journals_can_be_replayed_newest_first_without_local_state() {
 }
 
 /// Preserve the accepted bytes when another version arrives.
+/// Report any failed assertion to the test runner without returning a value.
 #[test]
 fn conflicting_bytes_never_overwrite_an_existing_block() {
     let mut archive = MemoryArchive::default();

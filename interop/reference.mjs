@@ -7,34 +7,34 @@ import {Chacha20Poly1305} from '@hpke/chacha20poly1305';
 
 const kem = new DhkemX25519HkdfSha256();
 const suite = new CipherSuite({kem, kdf: new HkdfSha256(), aead: new Chacha20Poly1305()});
-/** Combine byte fields in their protocol order. */
+/** Return a buffer joining all input `fields` in argument order. */
 const concat = (...fields) => Buffer.concat(fields.map(x => Buffer.from(x)));
-/** Decode a hex field from a trusted fixture. */
+/** Return a buffer decoded from trusted hexadecimal `data`. */
 const hex = data => Buffer.from(data, 'hex');
-/** Extract a 32-byte public key from a test key pair. */
+/** Return the public bytes derived from the supplied private `key`. */
 const raw = key => createPublicKey(key).export({format:'der',type:'spki'}).subarray(-32);
-/** Encode the HPKE domain for the requested role. */
+/** Return the encoded protocol label for the requested `role`. */
 const info = role => Buffer.from('LotsOfUs/' + role + '/v1');
 const blockDomain = Buffer.from('LotsOfUs/block/v2');
 
-/** Fail a protocol assertion without printing message contents. */
+/** Return normally when `condition` is true, otherwise throw without exposing the input. */
 function check(condition) {
   if (!condition) throw Error('Invalid protocol record');
 }
 
-/** Check the Ed25519 signature over the caller-provided domain and data. */
+/** Verify `signature` against `bytes` with public key `pub`. Return normally on success or throw on failure. */
 function checkSignature(pub, bytes, signature) {
   const key = createPublicKey({type:'spki',format:'der',
     key:concat(hex('302a300506032b6570032100'),pub)});
   check(verify(null,bytes,key,signature));
 }
 
-/** Two public BIP39 fixtures, not a mnemonic parser for general use. */
+/** Resolve to a synthetic identity for fixture `value` 0 or 255. Reject other values. */
 export async function account(value) {
   check(value === 0 || value === 255);
   const words = value === 0 ? 'abandon '.repeat(23)+'art' : 'zoo '.repeat(23)+'vote';
   const seed = pbkdf2Sync(words, 'mnemonic', 2048, 64, 'sha512');
-  /** Separate the two fixture keys using their protocol labels. */
+  /** Return the fixture key bytes for the supplied purpose `label`. */
   const derive = label => hkdfSync('sha256',seed,'LotsOfUs/v1',label,32);
   const root = createPrivateKey({type:'pkcs8', format:'der',
     key:concat(hex('302e020100300506032b657004220420'),derive('account'))});
@@ -42,7 +42,7 @@ export async function account(value) {
   return {id:raw(root),root,archive,publicKey:Buffer.from(await kem.serializePublicKey(archive.publicKey))};
 }
 
-/** Seal the key for one role with authenticated public fields. */
+/** Resolve to the content `key` sealed for `owner` under `role` and authenticated data `aad`. */
 async function wrap(owner,role,key,aad) {
   const sender = await suite.createSenderContext({
     recipientPublicKey:owner.archive.publicKey, info:info(role)
@@ -50,7 +50,7 @@ async function wrap(owner,role,key,aad) {
   return concat(sender.enc,await sender.seal(key,aad));
 }
 
-/** A new device with one message. A new key pair prevents journal reuse. */
+/** Resolve to a signed record containing `text` bytes sent by `from` to `to`. */
 export async function send(from,to,text) {
   check(text.length <= 65535-317);
   const device = generateKeyPairSync('ed25519').privateKey;
@@ -74,7 +74,7 @@ export async function send(from,to,text) {
   return concat(record,sign(null,concat(blockDomain,record),device));
 }
 
-/** Verify one signed block and decrypt the copy for the test account. */
+/** Verify `packet` for test account `owner` and resolve to its decoded fields and text, or reject invalid input. */
 export async function open(owner,packet) {
   check(packet.length >= 176+1+317 && packet[0] === 2);
   const journal = packet.subarray(1,33);

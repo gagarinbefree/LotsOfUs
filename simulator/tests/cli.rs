@@ -2,6 +2,7 @@
 use std::process::{Command, Output};
 
 /// Capture only the simulator's synthetic counters and event identifiers.
+/// Launch the simulator with options `args` and return its captured output or an I/O error.
 fn run(args: &[&str]) -> std::io::Result<Output> {
     Command::new(env!("CARGO_BIN_EXE_lotsofus-simulator"))
         .args(args)
@@ -9,6 +10,7 @@ fn run(args: &[&str]) -> std::io::Result<Output> {
 }
 
 /// Compare full traces, including virtual times, for two independent executions.
+/// Return success after the assertions or propagate a process I/O error.
 #[test]
 fn same_seed_replays_the_same_events() -> std::io::Result<()> {
     let args = ["--nodes", "10", "--seed", "42", "--loss", "20", "--trace"];
@@ -39,6 +41,7 @@ fn same_seed_replays_the_same_events() -> std::io::Result<()> {
 }
 
 /// A permanent partition must yield an error and diagnostic counts rather than false success.
+/// Return success after the assertions or propagate a process I/O error.
 #[test]
 fn permanent_partition_is_detected() -> std::io::Result<()> {
     let result = run(&[
@@ -58,6 +61,7 @@ fn permanent_partition_is_detected() -> std::io::Result<()> {
 }
 
 /// No remote records can arrive if every single packet is lost.
+/// Return success after the assertions or propagate a process I/O error.
 #[test]
 fn complete_loss_exhausts_the_budget() -> std::io::Result<()> {
     let result = run(&["--rounds", "2", "--loss", "100"])?;
@@ -69,6 +73,7 @@ fn complete_loss_exhausts_the_budget() -> std::io::Result<()> {
 }
 
 /// Reject invalid or unbounded workloads before opening temporary archives.
+/// Return success after the assertions or propagate a process I/O error.
 #[test]
 fn invalid_options_fail_fast() -> std::io::Result<()> {
     for args in [

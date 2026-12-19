@@ -2,12 +2,12 @@
 const magic = Buffer.from([0x4c, 0x4f, 0x54, 1]);
 const capacity = 8 * 1024 * 1024;
 
-// Reject impossible lengths before slicing or allocating the record.
+/** Return normally for a permitted record `length`, otherwise throw before reading the block. */
 function validateLength(length) {
   if (length < 494 || length > 65966) throw Error('Invalid LOT record size');
 }
 
-/** Decode exactly one complete segment without accepting truncated input. */
+/** Return block slices from complete LOT `bytes` or throw on malformed or incomplete input. */
 export function parseSegment(bytes) {
   if (bytes.length > capacity || !bytes.subarray(0, 4).equals(magic)) {
     throw Error('Invalid LOT header or file size');
@@ -26,7 +26,7 @@ export function parseSegment(bytes) {
   return blocks;
 }
 
-/** Encode signed bytes without changing their order or their signatures. */
+/** Return one LOT buffer containing `blocks` in order or throw when a size limit is exceeded. */
 export function segment(blocks) {
   const fields = [magic];
   let total = 4;

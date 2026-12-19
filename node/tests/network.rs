@@ -19,11 +19,13 @@ struct Peer {
 /// Control only the child processes created for this test.
 impl Peer {
     /// Start a temporary listener and wait until the system has assigned its port.
+    /// Use archive `dir` and address `listen` and return a ready process or startup error.
     fn start(dir: &Path, listen: &str) -> Result<Self, Box<dyn Error>> {
         Self::configured(dir, listen, &[])
     }
 
     /// Supply explicit bootstrap parameters to the child process.
+    /// Return a child using archive `dir`, address `listen` and extra CLI `options`, or a startup error.
     fn configured(dir: &Path, listen: &str, options: &[&str]) -> Result<Self, Box<dyn Error>> {
         let mut child = Command::new(env!("CARGO_BIN_EXE_lotsofus-node"))
             .arg("--serve")
@@ -53,6 +55,7 @@ impl Peer {
     }
 
     /// Wait for a public event, ignoring unrelated network transitions.
+    /// Return the next line suffix after `prefix`, or fail if the channel closes or times out.
     fn until(&self, prefix: &str) -> Result<String, Box<dyn Error>> {
         let end = Instant::now() + Duration::from_secs(30);
         loop {
@@ -67,6 +70,7 @@ impl Peer {
     }
 
     /// Pass a single local command to the node without a shell.
+    /// Send `command` to the child and return the stdin write result.
     fn command(&mut self, command: &str) -> Result<(), Box<dyn Error>> {
         writeln!(
             self.child.stdin.as_mut().ok_or("missing input")?,
@@ -76,6 +80,7 @@ impl Peer {
     }
 
     /// Connect isolated groups by the address published by a running peer.
+    /// Connect to `peer` and return success after confirmation, or a command or timeout error.
     fn dial(&mut self, peer: &Self) -> Result<(), Box<dyn Error>> {
         self.command(&format!("dial {}", peer.address))?;
         self.until("connected")?;
@@ -83,6 +88,7 @@ impl Peer {
     }
 
     /// Have the node close the archive before inspecting the files.
+    /// Consume the test peer and return success after clean shutdown or a process error.
     fn stop(mut self) -> Result<(), Box<dyn Error>> {
         self.command("quit")?;
         self.until("stopped")?;
@@ -94,6 +100,7 @@ impl Peer {
 /// Reap the child even if a test assertion fails.
 impl Drop for Peer {
     /// Terminate only this test's child if it has not already exited.
+    /// Terminate and reap a remaining child without returning a result.
     fn drop(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
@@ -101,6 +108,7 @@ impl Drop for Peer {
 }
 
 /// Partition a recipient, fill a middle gap via a relay and merge the independent reply.
+/// Return success after the assertions or propagate the fixture or operation error.
 #[test]
 fn three_processes_recover_without_the_sender() -> Result<(), Box<dyn Error>> {
     let dir = tempfile::tempdir()?;
@@ -162,6 +170,7 @@ fn three_processes_recover_without_the_sender() -> Result<(), Box<dyn Error>> {
 }
 
 /// Receive a real GossipSub message over a QUIC connection without waiting for repair.
+/// Return success after the assertions or propagate the fixture or operation error.
 #[test]
 fn live_gossip_over_quic() -> Result<(), Box<dyn Error>> {
     let dir = tempfile::tempdir()?;
@@ -190,6 +199,7 @@ fn live_gossip_over_quic() -> Result<(), Box<dyn Error>> {
 }
 
 /// Reject unpinned addresses and options instead of silently publishing a service.
+/// Return success after the assertions or propagate the fixture or operation error.
 #[test]
 fn invalid_options_do_not_create_an_archive() -> Result<(), Box<dyn Error>> {
     let dir = tempfile::tempdir()?;
@@ -214,6 +224,7 @@ fn invalid_options_do_not_create_an_archive() -> Result<(), Box<dyn Error>> {
 }
 
 /// Change local history depth on a running receiver and reconnect with the saved choice.
+/// Return success after the assertions or propagate the fixture or operation error.
 #[test]
 fn history_changes_live_and_survives_restart() -> Result<(), Box<dyn Error>> {
     let dir = tempfile::tempdir()?;

@@ -1,11 +1,13 @@
 {
   "@@locale": "en",
   "title": "Your nickname",
-  "subtitle": "This is how others will see you. Nicknames can be shared.",
+  "subtitle": "Use any language or writing system. Other people can choose the same name.",
   "name": "Nickname",
   "preview": "Preview",
   "note": "Local preview only. No account is created.",
-  "limit": "Maximum 255 bytes in UTF-8",
+  "limit": "Use up to 255 bytes in UTF-8. Some characters use more than one byte.",
   "visibility": "Visible on the network",
-  "visible": "All peers can see your nickname and the time you send a message. Message content is for conversation participants."
+  "visible": "All peers can see your nickname and when you send a message. Only the participants can read the message text.",
+  "unavailableTitle": "Nickname preview unavailable",
+  "unavailableBody": "The local validation library could not start. Reinstall the complete app and try again."
 }
