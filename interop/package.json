@@ -1,0 +1,27 @@
+{
+  "name": "@lotsofus/interop",
+  "version": "0.6.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test compatibility.test.mjs rust.test.mjs segment.test.mjs sync.test.mjs network.test.mjs",
+    "test:js": "node --test compatibility.test.mjs segment.test.mjs sync.test.mjs",
+    "check:block": "node check-block.mjs"
+  },
+  "dependencies": {
+    "@hpke/chacha20poly1305": "1.8.1",
+    "@hpke/core": "1.10.1",
+    "@hpke/dhkem-x25519": "1.8.1",
+    "@libp2p/gossipsub": "17.2.7",
+    "@libp2p/identify": "4.1.21",
+    "@libp2p/noise": "17.0.13",
+    "@libp2p/tcp": "11.0.35",
+    "@libp2p/yamux": "8.0.13",
+    "@multiformats/multiaddr": "13.0.3",
+    "@noble/hashes": "2.5.1",
+    "libp2p": "3.5.6"
+  }
+}

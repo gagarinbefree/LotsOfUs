@@ -1,0 +1,437 @@
+//! Opt-in libp2p adapter shared by the console's local and LAN modes.
+use crate::codec::Codec;
+use futures::StreamExt;
+use libp2p::{
+    Multiaddr, PeerId, StreamProtocol, Swarm, SwarmBuilder, connection_limits, gossipsub as gossip,
+    mdns,
+    multiaddr::Protocol,
+    noise, request_response as rr,
+    swarm::{NetworkBehaviour, SwarmEvent, behaviour::toggle::Toggle},
+    tcp, yamux,
+};
+use lotsofus_core::{
+    Cleanup, DiskArchive, Insert, Retention,
+    sync::{PROTOCOL, Pull, Replica, SyncError, TOPIC},
+};
+use std::{
+    collections::HashMap,
+    error::Error,
+    ffi::OsString,
+    io::{self, BufRead},
+    path::Path,
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
+use tokio::sync::mpsc;
+
+/// Keep all untrusted error details inside the adapter.
+type Failure = Box<dyn Error + Send + Sync>;
+
+/// Restrict network activity to listeners and bootstrap peers explicitly selected by the operator.
+struct Options {
+    listen: Multiaddr,
+    peers: Vec<Multiaddr>,
+    discover: bool,
+    history: Option<Retention>,
+}
+
+/// Parse a complete remote address and pin the expected transport identity.
+fn remote(value: &str) -> Result<Multiaddr, Failure> {
+    let addr: Multiaddr = value.parse()?;
+    if !matches!(addr.iter().last(), Some(Protocol::P2p(_))) {
+        return Err("missing peer id".into());
+    }
+    Ok(addr)
+}
+
+/// Default to an ephemeral loopback port with no local advertisements.
+fn options(args: &[OsString]) -> Result<Options, Failure> {
+    let mut config = Options {
+        listen: "/ip4/127.0.0.1/tcp/0".parse()?,
+        peers: Vec::new(),
+        discover: false,
+        history: None,
+    };
+    let mut args = args
+        .iter()
+        .map(|arg| arg.to_str().ok_or("invalid argument"));
+    while let Some(arg) = args.next() {
+        match arg? {
+            "--listen" => config.listen = args.next().ok_or("missing address")??.parse()?,
+            "--peer" => config
+                .peers
+                .push(remote(args.next().ok_or("missing peer")??)?),
+            "--history" if config.history.is_none() => {
+                config.history = Some(args.next().ok_or("missing history")??.parse()?)
+            }
+            "--mdns" => config.discover = true,
+            _ => return Err("unknown option".into()),
+        }
+    }
+    Ok(config)
+}
+
+/// Combine bounded request-response, live announcements and optional multicast discovery.
+#[derive(NetworkBehaviour)]
+struct Behaviour {
+    sync: rr::Behaviour<Codec>,
+    live: gossip::Behaviour,
+    discovery: Toggle<mdns::tokio::Behaviour>,
+    limits: connection_limits::Behaviour,
+}
+
+/// Generate a new transport identity per start, independent of message signing keys.
+fn build(discover: bool) -> Result<Swarm<Behaviour>, Failure> {
+    let mut swarm = SwarmBuilder::with_new_identity()
+        .with_tokio()
+        .with_tcp(
+            tcp::Config::default().nodelay(true),
+            noise::Config::new,
+            yamux::Config::default,
+        )?
+        .with_quic()
+        .with_behaviour(|key| -> Result<Behaviour, Failure> {
+            let config = gossip::ConfigBuilder::default()
+                .validation_mode(gossip::ValidationMode::Anonymous)
+                .validate_messages()
+                .message_id_fn(|msg| {
+                    gossip::MessageId::from(blake3::hash(&msg.data).as_bytes().to_vec())
+                })
+                .max_transmit_size(70_000)
+                .build()?;
+            let live = gossip::Behaviour::new(gossip::MessageAuthenticity::Anonymous, config)?;
+            let sync = rr::Behaviour::new(
+                [(StreamProtocol::new(PROTOCOL), rr::ProtocolSupport::Full)],
+                rr::Config::default()
+                    .with_request_timeout(Duration::from_secs(10))
+                    .with_max_concurrent_streams(8),
+            );
+            let discovery = discover
+                .then(|| {
+                    mdns::tokio::Behaviour::new(mdns::Config::default(), key.public().to_peer_id())
+                })
+                .transpose()?
+                .into();
+            let limits = connection_limits::Behaviour::new(
+                connection_limits::ConnectionLimits::default()
+                    .with_max_established(Some(32))
+                    .with_max_pending_incoming(Some(16))
+                    .with_max_established_per_peer(Some(1)),
+            );
+            Ok(Behaviour {
+                sync,
+                live,
+                discovery,
+                limits,
+            })
+        })?
+        .with_swarm_config(|cfg| cfg.with_idle_connection_timeout(Duration::from_secs(60)))
+        .build();
+    swarm
+        .behaviour_mut()
+        .live
+        .subscribe(&gossip::IdentTopic::new(TOPIC))?;
+    Ok(swarm)
+}
+
+/// Use the local clock for every inbound record, independent of peer timestamps.
+pub(crate) fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
+}
+
+/// Maintain one bounded pull cursor per connected peer.
+struct Server {
+    swarm: Swarm<Behaviour>,
+    active: HashMap<PeerId, (rr::OutboundRequestId, Pull)>,
+    replica: Replica,
+}
+
+/// Keep packet validation in the core and route only verified records through the swarm.
+impl Server {
+    /// Output public counters without printing addresses of remote peers or message contents.
+    fn report(&self) {
+        println!("indexed={}", self.replica.count());
+    }
+
+    /// Discard pre-change requests and start a fresh comparison with every connected peer.
+    fn history_changed(&mut self, stats: Cleanup) {
+        self.active.clear();
+        println!(
+            "history={} removed={} preserved={}",
+            self.replica.history(),
+            stats.removed,
+            stats.preserved
+        );
+        self.report();
+        self.tick(&[]);
+    }
+
+    /// Keep a slower peer's outstanding request until it finishes or times out.
+    fn refresh(&mut self, peer: PeerId) {
+        if !self.active.contains_key(&peer) {
+            let pull = Pull::default();
+            self.send(peer, pull.request(), pull);
+        }
+    }
+
+    /// Correlate responses with both the transport identity and local request number.
+    fn send(&mut self, peer: PeerId, bytes: Vec<u8>, pull: Pull) {
+        let id = self.swarm.behaviour_mut().sync.send_request(&peer, bytes);
+        self.active.insert(peer, (id, pull));
+    }
+
+    /// Never apply a stale response after a reconnect or a failed exchange.
+    fn take(&mut self, peer: PeerId, id: rr::OutboundRequestId) -> Option<Pull> {
+        if self.active.get(&peer)?.0 != id {
+            return None;
+        }
+        self.active.remove(&peer).map(|(_, pull)| pull)
+    }
+
+    /// Serve requests and progress each inbound page independently.
+    fn exchange(&mut self, event: rr::Event<Vec<u8>, Vec<u8>>) {
+        match event {
+            rr::Event::Message { peer, message, .. } => match message {
+                rr::Message::Request {
+                    request, channel, ..
+                } => {
+                    if let Ok(reply) = self.replica.answer(&request) {
+                        let _ = self
+                            .swarm
+                            .behaviour_mut()
+                            .sync
+                            .send_response(channel, reply);
+                    }
+                }
+                rr::Message::Response {
+                    request_id,
+                    response,
+                } => {
+                    if let Some(mut pull) = self.take(peer, request_id) {
+                        let before = self.replica.count();
+                        match pull.advance(&response, &mut self.replica, now()) {
+                            Ok(Some(bytes)) => self.send(peer, bytes, pull),
+                            Ok(None) => println!("synced"),
+                            Err(_) => eprintln!("sync rejected"),
+                        }
+                        if self.replica.count() > before {
+                            self.report();
+                        }
+                    }
+                }
+            },
+            rr::Event::OutboundFailure {
+                peer, request_id, ..
+            } => {
+                self.take(peer, request_id);
+            }
+            _ => {}
+        }
+    }
+
+    /// Validate signatures, time and chain links before allowing gossip forwarding.
+    fn live(&mut self, event: gossip::Event) {
+        if let gossip::Event::Subscribed { ref topic, .. } = event
+            && *topic == gossip::IdentTopic::new(TOPIC).hash()
+        {
+            println!("subscribed");
+        }
+        if let gossip::Event::Message {
+            message_id,
+            propagation_source,
+            message,
+        } = event
+        {
+            let verdict = match self.replica.accept(&message.data, now()) {
+                Ok(Insert::Stored) => {
+                    println!("live");
+                    self.report();
+                    gossip::MessageAcceptance::Accept
+                }
+                Ok(Insert::Duplicate) => gossip::MessageAcceptance::Accept,
+                Err(SyncError::Expired) => gossip::MessageAcceptance::Ignore,
+                _ => gossip::MessageAcceptance::Reject,
+            };
+            self.swarm
+                .behaviour_mut()
+                .live
+                .report_message_validation_result(&message_id, &propagation_source, verdict);
+        }
+    }
+
+    /// React to peer discovery, authenticated connections, and transport-specific events.
+    fn event(&mut self, event: SwarmEvent<BehaviourEvent>) -> Result<(), Failure> {
+        match event {
+            SwarmEvent::NewListenAddr { address, .. } => {
+                println!("listening {address}/p2p/{}", self.swarm.local_peer_id())
+            }
+            SwarmEvent::ListenerClosed { .. } => return Err("listener closed".into()),
+            SwarmEvent::ConnectionEstablished { peer_id, .. } => {
+                println!("connected");
+                self.refresh(peer_id);
+            }
+            SwarmEvent::ConnectionClosed {
+                peer_id,
+                num_established: 0,
+                ..
+            } => {
+                self.active.remove(&peer_id);
+            }
+            SwarmEvent::Behaviour(BehaviourEvent::Sync(event)) => self.exchange(event),
+            SwarmEvent::Behaviour(BehaviourEvent::Live(event)) => self.live(event),
+            SwarmEvent::Behaviour(BehaviourEvent::Discovery(mdns::Event::Discovered(peers))) => {
+                for (id, address) in peers {
+                    if !self.swarm.is_connected(&id)
+                        && let Ok(addr) = address.with_p2p(id)
+                    {
+                        let _ = self.swarm.dial(addr);
+                    }
+                }
+            }
+            SwarmEvent::OutgoingConnectionError { .. } => eprintln!("connection failed"),
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// Handle operator actions locally. No remote protocol accepts filenames or shell commands.
+    fn command(&mut self, line: &str) -> Result<(), Failure> {
+        if let Some(path) = line.strip_prefix("import ") {
+            let block = super::read_block(Path::new(path))?;
+            match self.replica.accept(&block, now())? {
+                Insert::Stored => {
+                    let _ = self
+                        .swarm
+                        .behaviour_mut()
+                        .live
+                        .publish(gossip::IdentTopic::new(TOPIC), block);
+                    self.report();
+                }
+                Insert::Duplicate => println!("duplicate"),
+                Insert::Conflict => println!("conflict"),
+            }
+        } else if let Some(addr) = line.strip_prefix("dial ") {
+            self.swarm.dial(remote(addr)?)?;
+        } else if line == "history" {
+            println!("history={}", self.replica.history());
+        } else if line == "status" {
+            self.report();
+        } else {
+            return Err("unknown command".into());
+        }
+        Ok(())
+    }
+
+    /// Periodic comparison repairs lost announcements and redials configured bootstrap addresses.
+    fn tick(&mut self, peers: &[Multiaddr]) {
+        for addr in peers {
+            if let Some(Protocol::P2p(peer)) = addr.iter().last()
+                && !self.swarm.is_connected(&peer)
+            {
+                let _ = self.swarm.dial(addr.clone());
+            }
+        }
+        for id in self.swarm.connected_peers().copied().collect::<Vec<_>>() {
+            self.refresh(id);
+        }
+    }
+}
+
+/// Read local commands on a dedicated thread so EOF never stops a background listener.
+fn commands() -> mpsc::Receiver<String> {
+    let (tx, rx) = mpsc::channel(16);
+    std::thread::spawn(move || {
+        for line in io::stdin().lock().lines().map_while(Result::ok) {
+            if tx.blocking_send(line).is_err() {
+                break;
+            }
+        }
+    });
+    rx
+}
+
+/// Run until Ctrl+C, a local quit command or a fatal listener error.
+#[tokio::main(worker_threads = 2)]
+pub(crate) async fn serve(root: &Path, args: &[OsString]) -> Result<(), Failure> {
+    let opts = options(args)?;
+    let archive = DiskArchive::open(root)?;
+    let report = archive.report();
+    if report.rejected + report.conflicts + report.incomplete > 0 {
+        eprintln!("archive needs inspection");
+    }
+    let mut swarm = build(opts.discover)?;
+    swarm.listen_on(opts.listen)?;
+    let (replica, stats) = Replica::resume(archive, opts.history, now())?;
+    if stats.removed > 0 || stats.preserved > 0 {
+        eprintln!(
+            "history={} removed={} preserved={}",
+            replica.history(),
+            stats.removed,
+            stats.preserved
+        );
+    }
+    let mut server = Server {
+        replica,
+        swarm,
+        active: HashMap::new(),
+    };
+    let mut input = commands();
+    let mut interval = tokio::time::interval(Duration::from_secs(10));
+    interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    let signal = tokio::signal::ctrl_c();
+    tokio::pin!(signal);
+    loop {
+        if let Some(stats) = server.replica.rollover(now())? {
+            server.history_changed(stats);
+        }
+        tokio::select! {
+            event=server.swarm.select_next_some()=>server.event(event)?,
+            _=interval.tick()=>server.tick(&opts.peers),
+            Some(line)=input.recv()=>{
+                if line=="quit" {break;}
+                if let Some(value)=line.strip_prefix("history ") {
+                    match value.parse::<Retention>(){
+                        Ok(policy)=>{
+                            let stats=server.replica.set_history(policy,now())?;
+                            server.history_changed(stats);
+                        }
+                        Err(_)=>eprintln!("expected a positive day count or all"),
+                    }
+                } else if server.command(&line).is_err(){eprintln!("command rejected");}
+            }
+            _=&mut signal=>break,
+        }
+    }
+    drop(server);
+    println!("stopped");
+    Ok(())
+}
+
+/// Cover discovery policy without advertising a real LAN presence during tests.
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Only explicit opt-in enables mDNS, and discovered peers use their expected identity.
+    #[tokio::test]
+    async fn discovery_is_opt_in() -> Result<(), Failure> {
+        assert!(!options(&[])?.discover);
+        assert!(options(&["--mdns".into()])?.discover);
+        let dir = tempfile::tempdir()?;
+        let mut server = Server {
+            swarm: build(false)?,
+            replica: Replica::new(DiskArchive::open(dir.path())?),
+            active: HashMap::new(),
+        };
+        let remote = PeerId::random();
+        let endpoints = vec![(remote, "/ip4/127.0.0.1/tcp/1".parse()?)];
+        server.event(SwarmEvent::Behaviour(BehaviourEvent::Discovery(
+            mdns::Event::Discovered(endpoints),
+        )))?;
+        assert!(server.command("import").is_err());
+        assert!(server.command("dial invalid").is_err());
+        Ok(())
+    }
+}

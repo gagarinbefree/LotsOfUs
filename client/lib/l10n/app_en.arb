@@ -1,0 +1,11 @@
+{
+  "@@locale": "en",
+  "title": "Your nickname",
+  "subtitle": "This is how others will see you. Nicknames can be shared.",
+  "name": "Nickname",
+  "preview": "Preview",
+  "note": "Local preview only. No account is created.",
+  "limit": "Maximum 255 bytes in UTF-8",
+  "visibility": "Visible on the network",
+  "visible": "All peers can see your nickname and the time you send a message. Message content is for conversation participants."
+}

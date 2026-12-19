@@ -1,0 +1,14 @@
+# Only inputs to the workspace build may enter the Docker context.
+**
+!Cargo.toml
+!Cargo.lock
+!core/Cargo.toml
+!core/src/**/*.rs
+!node/Cargo.toml
+!node/src/**/*.rs
+!simulator/Cargo.toml
+!simulator/src/**/*.rs
+!simulator/examples/**/*.rs
+!simulator/tests/**/*.rs
+!simulator/fixtures/messages.hex
+!simulator/coverage.sh

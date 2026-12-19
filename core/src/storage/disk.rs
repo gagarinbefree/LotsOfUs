@@ -1,0 +1,292 @@
+//! Rebuild the volatile index from signed LOT segments under a single writer lock.
+/// Persistent local preferences and safe expiration of complete UTC segments.
+mod retention;
+use super::{Archive, ArchiveError, Insert, JournalId, Report, classify, inspect, segment};
+pub use retention::{Cleanup, Retention};
+use std::sync::Arc;
+use std::{
+    collections::BTreeMap,
+    fs::{self, File},
+    io::{Read, Seek, SeekFrom},
+    ops::RangeInclusive,
+    path::{Path, PathBuf},
+};
+
+/// Only offsets, lengths and digests live in RAM. The path is shared by the entire segment.
+struct Position {
+    /// Immutable path of the source segment.
+    file: Arc<Path>,
+    /// Byte offset of the signed record after the frame prefix.
+    offset: u32,
+    /// Length of the signed bytes.
+    size: u32,
+    /// Signed UTC time used for global newest-first ordering.
+    timestamp: u32,
+    /// Detect changes between initial verification and a subsequent read.
+    digest: [u8; 32],
+}
+
+/// Read only the requested frame, checking the cached length and hash.
+impl Position {
+    /// Return the original signed bytes without holding an open file between calls.
+    fn read(&self) -> Result<Vec<u8>, ArchiveError> {
+        let mut file = File::open(&self.file)?;
+        file.seek(SeekFrom::Start(u64::from(self.offset) - 4))?;
+        let mut prefix = [0; 4];
+        file.read_exact(&mut prefix)?;
+        if u32::from_be_bytes(prefix) != self.size {
+            return Err(ArchiveError::Corrupt);
+        }
+        let mut record = vec![0; self.size as usize];
+        file.read_exact(&mut record)?;
+        if blake3::hash(&record).as_bytes() != &self.digest {
+            return Err(ArchiveError::Corrupt);
+        }
+        Ok(record)
+    }
+}
+
+/// Last segment number and writable byte length for one UTC day.
+#[derive(Default)]
+struct Tail {
+    /// Last sequence in the day, starting at one on disk.
+    part: u32,
+    /// Full capacity seals damaged tails without rewriting them.
+    size: u64,
+    /// Path of the append target, shared across its index entries.
+    file: Option<Arc<Path>>,
+}
+
+/// Single-writer local archive. Opening it validates the files and rebuilds the in-memory index.
+pub struct DiskArchive {
+    /// History path owned by this archive.
+    history: PathBuf,
+    /// Order positions by device and by the full unsigned sequence number.
+    index: BTreeMap<JournalId, BTreeMap<u64, Position>>,
+    /// Keep the exclusive lock alive until all handles are released.
+    _lock: File,
+    /// Next append location for each known day.
+    tails: BTreeMap<String, Tail>,
+    /// Replay statistics, including damaged input that could not be indexed.
+    report: Report,
+    /// A failed append can leave a complete but unindexed record.
+    dirty: bool,
+}
+
+/// Reject noncanonical segment names before indexing files.
+fn parts(name: &str) -> Result<(&str, u32), ArchiveError> {
+    let fail = || ArchiveError::Corrupt;
+    let (date, part) = name
+        .strip_suffix(".lot")
+        .and_then(|s| s.split_once('.'))
+        .ok_or_else(fail)?;
+    let (year, rest) = date.split_once('-').ok_or_else(fail)?;
+    let (month, day) = rest.split_once('-').ok_or_else(fail)?;
+    let year = year.parse().map_err(|_| fail())?;
+    let month = month
+        .parse::<u8>()
+        .map_err(|_| fail())?
+        .try_into()
+        .map_err(|_| fail())?;
+    let day = day.parse().map_err(|_| fail())?;
+    let parsed = time::Date::from_calendar_date(year, month, day).map_err(|_| fail())?;
+    if parsed.to_string() != date || !(1970..=2106).contains(&year) {
+        return Err(fail());
+    }
+    let n = part.parse::<u32>().map_err(|_| fail())?;
+    if n == 0 || format!("{n:04}") != part {
+        return Err(fail());
+    }
+    Ok((date, n))
+}
+
+/// Keep all index lifecycle operations under one directory lock.
+impl DiskArchive {
+    /// Open an archive without creating or consulting a persistent index.
+    pub fn open(root: &Path) -> Result<Self, ArchiveError> {
+        let history = root.join("history");
+        fs::create_dir_all(&history)?;
+        if !fs::symlink_metadata(&history)?.is_dir() {
+            return Err(ArchiveError::Corrupt);
+        }
+
+        let lock_path = root.join(".lot-archive.lock");
+
+        let lock = File::options()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(lock_path)?;
+        lock.try_lock().map_err(|_| ArchiveError::Busy)?;
+        let mut archive = Self {
+            history,
+            index: BTreeMap::new(),
+            _lock: lock,
+            tails: BTreeMap::new(),
+            report: Report::default(),
+            dirty: false,
+        };
+        archive.rebuild()?;
+        Ok(archive)
+    }
+
+    /// The count of indexed records includes subsequent successful writes.
+    pub fn report(&self) -> &Report {
+        &self.report
+    }
+
+    /// Stream verified inventory metadata without exposing storage paths.
+    pub(crate) fn inventory(&self) -> impl Iterator<Item = (u32, u64, JournalId, [u8; 32])> + '_ {
+        self.index.iter().flat_map(|(&journal, rows)| {
+            rows.iter()
+                .map(move |(&n, pos)| (pos.timestamp, n, journal, pos.digest))
+        })
+    }
+
+    /// Index the first valid copy of each position in deterministic segment order.
+    fn rebuild(&mut self) -> Result<(), ArchiveError> {
+        let mut paths = Vec::new();
+        for entry in fs::read_dir(&self.history)? {
+            let entry = entry?;
+            let path = entry.path();
+            if path.extension().is_none_or(|ext| ext != "lot") {
+                continue;
+            }
+            if !entry.file_type()?.is_file() {
+                return Err(ArchiveError::Corrupt);
+            }
+            let name = entry
+                .file_name()
+                .into_string()
+                .map_err(|_| ArchiveError::Corrupt)?;
+            let (date, part) = parts(&name)?;
+            paths.push((date.to_owned(), part, name));
+        }
+        paths.sort();
+        for (day, part, name) in paths {
+            let file: Arc<Path> = self.history.join(&name).into();
+            let bytes = segment::read(&file)?;
+            let end = segment::scan(&bytes, |offset, record| {
+                let Ok(meta) = inspect(record) else {
+                    self.report.rejected += 1;
+                    return Ok(());
+                };
+                if segment::day(meta.timestamp)? != day {
+                    self.report.rejected += 1;
+                    return Ok(());
+                }
+                match classify(self, &meta, record)? {
+                    Insert::Stored => self.index(&meta, record, file.clone(), offset as u64)?,
+                    Insert::Duplicate => self.report.duplicates += 1,
+                    Insert::Conflict => self.report.conflicts += 1,
+                }
+                Ok(())
+            })?;
+            let size = match end {
+                segment::End::Clean => bytes.len() as u64,
+                segment::End::Incomplete => {
+                    self.report.incomplete += 1;
+                    segment::CAP
+                }
+                segment::End::Damaged => {
+                    self.report.rejected += 1;
+                    segment::CAP
+                }
+            };
+            self.tails.insert(
+                day,
+                Tail {
+                    part,
+                    size,
+                    file: Some(file),
+                },
+            );
+        }
+        Ok(())
+    }
+
+    /// Store offsets, never plaintext. Call only for a complete and authenticated block.
+    fn index(
+        &mut self,
+        meta: &crate::Metadata<'_>,
+        bytes: &[u8],
+        file: Arc<Path>,
+        offset: u64,
+    ) -> Result<(), ArchiveError> {
+        let position = Position {
+            timestamp: meta.timestamp,
+            file,
+            offset: u32::try_from(offset).map_err(|_| ArchiveError::Corrupt)?,
+            size: u32::try_from(bytes.len()).map_err(|_| ArchiveError::Corrupt)?,
+            digest: *blake3::hash(bytes).as_bytes(),
+        };
+        self.index
+            .entry(meta.journal)
+            .or_default()
+            .insert(meta.number, position);
+        self.report.indexed += 1;
+        Ok(())
+    }
+
+    /// Select a segment, flush it and only then advance the index.
+    fn persist(&mut self, meta: &crate::Metadata<'_>, bytes: &[u8]) -> Result<(), ArchiveError> {
+        let day = segment::day(meta.timestamp)?;
+        let tail = self.tails.entry(day.clone()).or_default();
+        if tail.part == 0 || tail.size + 4 + bytes.len() as u64 > segment::CAP {
+            tail.part = tail.part.checked_add(1).ok_or(ArchiveError::Corrupt)?;
+            tail.size = 0;
+            tail.file = Some(
+                self.history
+                    .join(format!("{day}.{:04}.lot", tail.part))
+                    .into(),
+            );
+        }
+        let file = tail.file.clone().ok_or(ArchiveError::Corrupt)?;
+        let offset = segment::append(&file, tail.size, bytes)?;
+        tail.size = offset + bytes.len() as u64;
+        self.index(meta, bytes, file, offset)
+    }
+}
+
+/// Signed record access through the in-memory index.
+impl Archive for DiskArchive {
+    /// Never acknowledge a block until the append and index update succeed.
+    fn store(&mut self, bytes: &[u8]) -> Result<Insert, ArchiveError> {
+        if self.dirty {
+            return Err(ArchiveError::Reopen);
+        }
+        let meta = inspect(bytes)?;
+        let result = classify(self, &meta, bytes)?;
+        if result == Insert::Stored {
+            self.dirty = true;
+            self.persist(&meta, bytes)?;
+            self.dirty = false;
+        }
+        Ok(result)
+    }
+
+    /// Recheck the stored digest and frame size before returning a record.
+    fn range(
+        &self,
+        journal: JournalId,
+        span: RangeInclusive<u64>,
+        limit: usize,
+    ) -> Result<Vec<Vec<u8>>, ArchiveError> {
+        if self.dirty {
+            return Err(ArchiveError::Reopen);
+        }
+        let Some(positions) = self.index.get(&journal) else {
+            return Ok(Vec::new());
+        };
+        if span.is_empty() {
+            return Ok(Vec::new());
+        }
+        positions
+            .range(span)
+            .rev()
+            .take(limit)
+            .map(|(_, pos)| pos.read())
+            .collect()
+    }
+}

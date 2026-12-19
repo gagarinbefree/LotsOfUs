@@ -1,0 +1,95 @@
+//! LOT v1 framing. A segment contains unmodified signed block-v2 records.
+use super::ArchiveError;
+use std::{
+    fs::{File, OpenOptions},
+    io::{Read, Write},
+    path::Path,
+};
+
+/// The file signature includes the segment version byte.
+const MAGIC: &[u8; 4] = b"LOT\x01";
+/// A signed block has two bounded variable length fields.
+const MAX: usize = 176 + 255 + 65535;
+/// Bound startup memory and file size independently of the claimed record sizes.
+pub(super) const CAP: u64 = 8 * 1024 * 1024;
+
+/// UTC date derived only from a verified unsigned Unix timestamp.
+pub(super) fn day(timestamp: u32) -> Result<String, ArchiveError> {
+    let dt = time::OffsetDateTime::from_unix_timestamp(i64::from(timestamp))
+        .map_err(|_| ArchiveError::Corrupt)?;
+    Ok(dt.date().to_string())
+}
+
+/// Result of scanning one bounded segment.
+#[derive(PartialEq, Eq)]
+pub(super) enum End {
+    /// EOF immediately after a complete frame.
+    Clean,
+    /// An interrupted append left part of a header or record.
+    Incomplete,
+    /// Framing is invalid, so the next record cannot be located safely.
+    Damaged,
+}
+
+/// Read a segment without trusting its metadata or following an unbounded allocation.
+pub(super) fn read(path: &Path) -> Result<Vec<u8>, ArchiveError> {
+    let mut bytes = Vec::new();
+    File::open(path)?.take(CAP + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > CAP {
+        return Err(ArchiveError::Corrupt);
+    }
+    Ok(bytes)
+}
+
+/// Pass every complete record to the indexer, preserving the original file on any error.
+pub(super) fn scan(
+    bytes: &[u8],
+    mut visit: impl FnMut(usize, &[u8]) -> Result<(), ArchiveError>,
+) -> Result<End, ArchiveError> {
+    if bytes.len() < 4 && MAGIC.starts_with(bytes) {
+        return Ok(End::Incomplete);
+    }
+    let Some(mut remaining) = bytes.strip_prefix(MAGIC) else {
+        return Err(ArchiveError::Unsupported);
+    };
+    while !remaining.is_empty() {
+        let Some((length, tail)) = remaining.split_first_chunk::<4>() else {
+            return Ok(End::Incomplete);
+        };
+        let size = u32::from_be_bytes(*length) as usize;
+        if !(494..=MAX).contains(&size) {
+            return Ok(End::Damaged);
+        }
+        let Some((record, rest)) = tail.split_at_checked(size) else {
+            return Ok(End::Incomplete);
+        };
+        visit(bytes.len() - tail.len(), record)?;
+        remaining = rest;
+    }
+    Ok(End::Clean)
+}
+
+/// Persist a frame at exactly the expected offset before exposing it in memory.
+pub(super) fn append(path: &Path, expected: u64, record: &[u8]) -> Result<u64, ArchiveError> {
+    let fresh = expected == 0;
+    let mut file = OpenOptions::new()
+        .append(true)
+        .create_new(fresh)
+        .open(path)?;
+    if file.metadata()?.len() != expected {
+        return Err(ArchiveError::Corrupt);
+    }
+    if fresh {
+        file.write_all(MAGIC)?;
+    }
+    let offset = expected + if fresh { 8 } else { 4 };
+    let size = u32::try_from(record.len()).map_err(|_| ArchiveError::Corrupt)?;
+    file.write_all(&size.to_be_bytes())?;
+    file.write_all(record)?;
+    file.sync_all()?;
+    #[cfg(unix)]
+    if fresh {
+        File::open(path.parent().ok_or(ArchiveError::Corrupt)?)?.sync_all()?;
+    }
+    Ok(offset)
+}

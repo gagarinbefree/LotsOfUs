@@ -1,0 +1,29 @@
+[package]
+name = "lotsofus-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+time = { version = "0.3", default-features = false }
+thiserror = "2"
+bip39 = { version = "2.2", features = ["zeroize"] }
+blake3 = "1.8"
+chacha20poly1305 = "0.10"
+ed25519-dalek = { version = "2.2", features = ["zeroize"] }
+getrandom = "0.3"
+hkdf = "0.12"
+hpke = { version = "0.13", default-features = false, features = ["alloc", "x25519"] }
+rand_chacha = "0.9"
+sha2 = "0.10"
+zeroize = "1.8"
+
+tempfile = "3.23"
+
+[dev-dependencies]
+proptest = "1"
+hex-literal = "1"
