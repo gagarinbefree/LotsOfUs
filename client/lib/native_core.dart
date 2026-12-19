@@ -50,17 +50,36 @@ final class _RustCore implements AccountCore {
   @override
   Future<Registration?> register(String name) async {
     final session = await api.enroll(name: name);
-    return session == null ? null : _NativeRegistration(session);
+    return session == null ? null : _NativeSession(session);
+  }
+
+  /// Submit [words] to Rust and return the recovered session or null without creating a fallback account.
+  @override
+  Future<AccountSession?> restore(String words) async {
+    final session = await api.restoreAccount(words: words);
+    return session == null ? null : _NativeSession(session);
   }
 }
 
+/// Return lowercase, zero-padded hexadecimal for public identifier [bytes].
+String _hex(List<int> bytes) =>
+    bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
+
 /// Keep generated types and public identifier formatting out of the widget tree.
-final class _NativeRegistration implements Registration {
+final class _NativeSession implements Registration {
   /// Take ownership of the native [_session] until this route is disposed.
-  const _NativeRegistration(this._session);
+  const _NativeSession(this._session);
 
   /// Sole owner of the opaque device handle.
   final api.Enrollment _session;
+
+  /// Return the account identifier without revealing private material.
+  @override
+  String get accountId => _hex(_session.accountId());
+
+  /// Return the independent public signing key of this device.
+  @override
+  String get journalId => _hex(_session.journalId());
 
   /// Return the pending phrase for immediate review or null after confirmation.
   @override
@@ -68,10 +87,10 @@ final class _NativeRegistration implements Registration {
 
   /// Return the confirmed public key in lowercase hexadecimal once, then null.
   @override
-  String? confirm() => _session
-      .confirm()
-      ?.map((byte) => byte.toRadixString(16).padLeft(2, '0'))
-      .join();
+  String? confirm() {
+    final account = _session.confirm();
+    return account == null ? null : _hex(account);
+  }
 
   /// Release the native device and any unconfirmed backup.
   @override

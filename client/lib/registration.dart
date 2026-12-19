@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'l10n/generated/strings.dart';
 import 'nickname.dart';
+import 'session.dart';
 
 /// Review a public name, back up a new local account and keep its session alive.
 class RegistrationPage extends StatefulWidget {
@@ -127,26 +128,7 @@ class _RegistrationState extends State<RegistrationPage>
   /// Hide the backup before asking to discard this device. Complete after the decision.
   Future<void> _leave() async {
     _hide();
-    final text = Strings.of(context);
-    final leave = await showDialog<bool>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        scrollable: true,
-        title: Text(text.leaveTitle),
-        content: Text(text.leaveBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog, false),
-            child: Text(text.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialog, true),
-            child: Text(text.leave),
-          ),
-        ],
-      ),
-    );
-    if (mounted && leave == true) Navigator.pop(context);
+    await requestSessionExit(context);
   }
 
   /// Use [context] to return the current step in a scrollable Material layout.
@@ -256,9 +238,10 @@ class _RegistrationState extends State<RegistrationPage>
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 24),
-                      Text(text.publicId, style: theme.textTheme.titleMedium),
-                      const SizedBox(height: 6),
-                      SelectableText(id),
+                      PublicIdentifiers(
+                        accountId: id,
+                        journalId: _session!.journalId,
+                      ),
                       const SizedBox(height: 20),
                       Text(text.done),
                       const SizedBox(height: 12),
@@ -352,7 +335,11 @@ class _WordList extends StatelessWidget {
                     Text('${i + 1}.', style: theme.textTheme.labelMedium),
                     const SizedBox(width: 8),
                     Flexible(
-                      child: Text(words[i], style: theme.textTheme.titleMedium),
+                      child: Text(
+                        words[i],
+                        key: ValueKey('backup-$i'),
+                        style: theme.textTheme.titleMedium,
+                      ),
                     ),
                   ],
                 ),

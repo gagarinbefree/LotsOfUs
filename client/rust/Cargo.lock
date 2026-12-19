@@ -774,7 +774,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "lotsofus-core"
-version = "0.7.1"
+version = "0.7.2"
 dependencies = [
  "bip39",
  "blake3",
@@ -793,10 +793,11 @@ dependencies = [
 
 [[package]]
 name = "lotsofus_bridge"
-version = "0.7.1"
+version = "0.7.2"
 dependencies = [
  "flutter_rust_bridge",
  "lotsofus-core",
+ "zeroize",
 ]
 
 [[package]]

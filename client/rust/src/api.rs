@@ -1,4 +1,4 @@
-//! Local account enrollment, nickname checks and authenticated record inspection.
+//! Local account enrollment and recovery, nickname checks and authenticated record inspection.
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
@@ -64,8 +64,42 @@ pub fn enroll(name: String) -> Option<Enrollment> {
     })
 }
 
-/// Restrict access to the pending backup to the lifetime of the review step.
+/// Restore a fresh device from the untrusted English recovery `words` on a worker.
+/// Return no session on malformed input or device creation failure. No fallback
+/// registration takes place. Do not retain a backup that the user already has.
+pub fn restore_account(words: String) -> Option<Enrollment> {
+    let words = zeroize::Zeroizing::new(words);
+    if words.len() > 1024 {
+        return None;
+    }
+    let mut normalized = zeroize::Zeroizing::new(String::with_capacity(words.len()));
+    for word in words.split_whitespace() {
+        if !normalized.is_empty() {
+            normalized.push(' ');
+        }
+        normalized.push_str(word);
+    }
+    let device = lotsofus_core::Device::recover(&normalized).ok()?;
+    Some(Enrollment {
+        device,
+        backup: None,
+    })
+}
+
+/// Expose public identifiers and restrict backup access to the review step.
 impl Enrollment {
+    /// Return the public identifier shared by all devices for this account.
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn account_id(&self) -> Vec<u8> {
+        self.device.contact().id().to_vec()
+    }
+
+    /// Return the public signing key of this device's independent journal.
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn journal_id(&self) -> Vec<u8> {
+        self.device.journal().to_vec()
+    }
+
     /// Return the words for explicit display, or nothing after confirmation.
     /// The caller must discard its display copy when the screen loses focus.
     #[flutter_rust_bridge::frb(sync)]
@@ -80,6 +114,6 @@ impl Enrollment {
     #[flutter_rust_bridge::frb(sync)]
     pub fn confirm(&mut self) -> Option<Vec<u8>> {
         self.backup.take()?;
-        Some(self.device.contact().id().to_vec())
+        Some(self.account_id())
     }
 }

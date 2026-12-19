@@ -31,16 +31,30 @@ Stream<String> verifiedNicknames({required List<Uint8List> records}) =>
 Future<Enrollment?> enroll({required String name}) =>
     RustLib.instance.api.crateApiEnroll(name: name);
 
+/// Restore a fresh device from the untrusted English recovery `words` on a worker.
+/// Return no session on malformed input or device creation failure. No fallback
+/// registration takes place. Do not retain a backup that the user already has.
+Future<Enrollment?> restoreAccount({required String words}) =>
+    RustLib.instance.api.crateApiRestoreAccount(words: words);
+
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Enrollment>>
 abstract class Enrollment implements RustOpaqueInterface {
+  /// Return the public identifier shared by all devices for this account.
+  /// Expose public identifiers and restrict backup access to the review step.
+  Uint8List accountId();
+
   /// Drop the native backup, keep the device and return its public account ID.
   /// Repeating the operation returns nothing.
-  /// Restrict access to the pending backup to the lifetime of the review step.
+  /// Expose public identifiers and restrict backup access to the review step.
   Uint8List? confirm();
+
+  /// Return the public signing key of this device's independent journal.
+  /// Expose public identifiers and restrict backup access to the review step.
+  Uint8List journalId();
 
   /// Return the words for explicit display, or nothing after confirmation.
   /// The caller must discard its display copy when the screen loses focus.
-  /// Restrict access to the pending backup to the lifetime of the review step.
+  /// Expose public identifiers and restrict backup access to the review step.
   String? reveal();
 }
 

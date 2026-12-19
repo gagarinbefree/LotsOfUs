@@ -15,8 +15,8 @@ Future<void> _press(WidgetTester tester, String label) async {
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  // Drive the production loader with tester and finish after confirming a disposable account.
-  testWidgets('Packaged native bridge registers a Unicode account', (
+  // Drive the production loader with tester and finish after recovering a disposable account.
+  testWidgets('Packaged native bridge registers and restores an account', (
     tester,
   ) async {
     await app.main();
@@ -42,11 +42,37 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await _press(tester, 'Show words');
     expect(find.text('24.'), findsOneWidget);
+    // Read only the disposable test backup, without printing words in assertions.
+    final backup = List.generate(
+      24,
+      (i) => tester.widget<Text>(find.byKey(ValueKey('backup-$i'))).data!,
+    ).join(' ');
     await _press(tester, 'I saved all 24 words in order');
     await _press(tester, 'Finish setup');
     expect(find.text('24.'), findsNothing);
     expect(find.text('Account created'), findsOneWidget);
     expect(find.text('Public account ID'), findsOneWidget);
+    final ids = find.byType(SelectableText);
+    final account = tester.widget<SelectableText>(ids.first).data;
+    final journal = tester.widget<SelectableText>(ids.last).data;
+    expect(account?.length, 64);
+    expect(journal?.length, 64);
+    await _press(tester, 'End session');
+    await _press(tester, 'Leave');
+    expect(find.text('Your nickname'), findsOneWidget);
+    await _press(tester, 'Restore account');
+    await tester.enterText(field, 'abandon ' * 24);
+    await tester.pumpAndSettle();
+    await _press(tester, 'Restore');
+    expect(find.textContaining('Could not restore'), findsOneWidget);
+    expect(tester.widget<TextField>(field).controller!.text.isEmpty, isTrue);
+    await tester.enterText(field, backup);
+    await tester.pumpAndSettle();
+    await _press(tester, 'Restore');
+    expect(find.text('Account restored'), findsOneWidget);
+    expect(tester.widget<SelectableText>(ids.first).data == account, isTrue);
+    expect(tester.widget<SelectableText>(ids.last).data != journal, isTrue);
+    expect(find.byType(TextField), findsNothing);
     await _press(tester, 'End session');
     await _press(tester, 'Leave');
     expect(find.text('Your nickname'), findsOneWidget);

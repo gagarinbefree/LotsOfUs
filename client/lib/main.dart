@@ -5,6 +5,7 @@ import 'design_system/theme.dart';
 import 'l10n/generated/strings.dart';
 import 'native_core.dart';
 import 'nickname.dart';
+import 'recovery.dart';
 import 'registration.dart';
 
 /// Start without arguments and complete once the native status has reached Flutter.
@@ -85,7 +86,7 @@ class _Nickname extends Notifier<NicknameResult> {
   NicknameResult build() => (name: '', tooLong: false);
 
   /// Check [input] through [validator] and publish its result without returning a value.
-  void update(String input, AccountCore validator) =>
+  void update(String input, NicknameValidator validator) =>
       state = validator.check(input);
 }
 
@@ -169,6 +170,16 @@ class _NicknamePage extends ConsumerWidget {
                   FilledButton(
                     onPressed: canPreview ? preview : null,
                     child: Text(text.preview),
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute<void>(
+                        builder: (_) => RecoveryPage(core: validator),
+                      ),
+                    ),
+                    icon: const Icon(Icons.key_outlined),
+                    label: Text(text.recover),
                   ),
                   const SizedBox(height: 14),
                   Text(

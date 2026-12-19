@@ -1,12 +1,14 @@
-# LotsOfUs client 0.7.1
+# LotsOfUs client 0.7.2
 
 ## What works
 
 The Windows and Android apps show an English nickname editor and preview. Enter a name in any script your keyboard supports. Rust trims surrounding whitespace and accepts 1 to 255 UTF-8 bytes. The app preserves case, combining characters, right-to-left text and emoji. Font support depends on the device.
 
-**Preview** makes no keys. **Create account** starts a local test session. Choose **Show words** in private, record all 24 words in order and acknowledge the backup. **Finish setup** discards the native recovery phrase and shows the public account ID. Leaving the app's foreground hides the words and resets the checkbox. No clipboard or export action is provided for the phrase.
+**Preview** makes no keys. **Create account** starts a local test session. Choose **Show words** in private, record all 24 words in order and acknowledge the backup. **Finish setup** discards the native recovery phrase and shows the account and journal IDs. Leaving the app's foreground hides the words and resets the checkbox. No clipboard or export action is provided for the phrase.
 
-The device lives only in memory. Ending the session or closing the app drops it. There is no recovery screen yet. Anyone who obtains the words can restore the account and read surviving history. Never use real credentials or sensitive data in this prototype. The [command-line node](../README.md) provides the current network and history features.
+**Restore account** opens a separate form on the first screen. No nickname or password is required. Enter the 24 English words from a disposable LotsOfUs backup. The editor masks the input, counts words and clears on focus loss or submission. Rust accepts extra whitespace, rejects inputs beyond 1024 UTF-8 bytes and validates the phrase. A rejected request creates no account.
+
+Compare the displayed public account ID with the original. Every restoration gets a different journal ID. A different valid phrase opens a different identity. Recovery does not fetch the nickname or message history. The device lives only in memory. Ending the session or closing the app drops it. Anyone who obtains the words can restore the account and read surviving history. Never use real credentials or sensitive data in this prototype. The [command-line node](../README.md) provides the current network and history features.
 
 ## Build and test
 
@@ -70,11 +72,11 @@ flutter drive --no-pub -d windows --driver=test_driver/integration_test.dart --t
 ../tools/build-windows.ps1
 ```
 
-This test uses the application's own library loader. It rejects a long draft, registers a multilingual name, exercises inactive and resumed states, acknowledges the backup and ends the session. Use a private test display. Do not record the screen or dump the widget tree. An APK inspection alone cannot establish that the Android runtime loaded the library.
+This test uses the application's own library loader. It rejects a long draft, registers a multilingual name, exercises inactive and resumed states, acknowledges the backup and ends the session. It then rejects an invalid checksum, restores the temporary account and compares both public IDs. Use a private test display. Do not record the screen or dump the widget tree. An APK inspection alone cannot establish that the Android runtime loaded the library.
 
 ## Change the native API
 
-Keep protocol rules in [the Rust core](../core/src/lib.rs). Add typed client operations in [rust/src/api.rs](rust/src/api.rs). Keep generated types inside the adapter. The editor uses [AccountCore](lib/nickname.dart) and keeps only the public draft in Riverpod. Registration runs asynchronously. An opaque Rust handle owns the native device and pending phrase. The registration route releases that handle on disposal. Dart strings cannot be guaranteed to disappear from memory immediately. A synchronous check is appropriate for the small nickname field. Block verification runs through an asynchronous stream.
+Keep protocol rules in [the Rust core](../core/src/lib.rs). Add typed client operations in [rust/src/api.rs](rust/src/api.rs). Keep generated types inside the adapter. The editor uses [AccountCore](lib/nickname.dart) and keeps only the public draft in Riverpod. Registration and recovery run asynchronously. An opaque Rust handle owns the native device and pending phrase. Each route releases its handle on disposal. A recovered device has no pending backup. Dart strings cannot be guaranteed to disappear from memory immediately. A synchronous check is appropriate for the small nickname field. Block verification runs through an asynchronous stream.
 
 Install flutter_rust_bridge_codegen 2.13.0, cargo-expand and libclang. Keep the Rust dependency, Dart dependency and generator versions aligned. Set LIBCLANG_PATH to the libclang directory if automatic discovery fails.
 
@@ -90,4 +92,4 @@ Use [the configuration](flutter_rust_bridge.yaml) to regenerate both sides in on
 
 Write all UI copy in English in [app_en.arb](lib/l10n/app_en.arb), then run `flutter gen-l10n`. The app registers the Material UI delegates directly. The generated localization header accounts for two deprecated delegates in this Flutter SDK. Recheck that exception when upgrading.
 
-See [registration](../docs/adr/0010-registration.md), the [bridge decision](../docs/adr/0009-bridge.md) and [external client profile](../docs/CLIENTS.md). Other implementations can use the protocol without this Flutter adapter.
+See [offline recovery](../docs/adr/0011-recovery-ui.md), [registration](../docs/adr/0010-registration.md), the [bridge decision](../docs/adr/0009-bridge.md) and [external client profile](../docs/CLIENTS.md). Other implementations can use the protocol without this Flutter adapter.

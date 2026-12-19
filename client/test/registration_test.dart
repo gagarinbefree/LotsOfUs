@@ -7,6 +7,14 @@ import 'package:material_ui/material_ui.dart';
 
 /// Provide a synthetic numbered list that cannot be used to restore any account.
 class _Session implements Registration {
+  /// Public identifier of the synthetic account.
+  @override
+  String get accountId => 'public-id';
+
+  /// Public signing key of the synthetic device.
+  @override
+  String get journalId => 'fresh-journal';
+
   /// Simulate a truncated bridge response when requested.
   bool truncated = false;
 
@@ -42,6 +50,17 @@ class _Core implements AccountCore {
   /// Complete this request from the test, with a session or a rejection.
   final result = Completer<Registration?>();
 
+  /// Count recovery requests without retaining their input.
+  int recoveries = 0;
+
+  /// Accept nonempty synthetic [words] and complete with the test's result.
+  @override
+  Future<AccountSession?> restore(String words) {
+    if (words.isEmpty) throw StateError('Empty request');
+    recoveries++;
+    return result.future;
+  }
+
   /// Record every nickname submitted for registration.
   final submissions = <String>[];
 
@@ -76,8 +95,128 @@ Future<void> _preview(WidgetTester tester, _Core core) async {
   expect(core.submissions, isEmpty);
 }
 
+/// Open recovery with [tester] and [core], completing once the entry form is ready.
+Future<void> _openRecovery(WidgetTester tester, _Core core) async {
+  tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  await tester.pumpWidget(MainApp(validator: core));
+  await tester.pumpAndSettle();
+  await _tap(tester, 'Restore account');
+}
+
+/// Return an invalid synthetic list of [count] labels for UI tests.
+String _labels(int count) => List.generate(count, (i) => 'label$i').join(' ');
+
 /// Register the UI tests and report assertion failures through Flutter.
 void main() {
+  // Drive tester through the private editor and finish after discarding the restored device.
+  testWidgets(
+    'Only a complete phrase enables recovery and leaving releases the device',
+    (tester) async {
+      final session = _Session();
+      final core = _Core()..result.complete(session);
+      await _openRecovery(tester, core);
+      final field = find.byType(TextField);
+      final input = tester.widget<TextField>(field);
+      expect(input.enableSuggestions, isFalse);
+      expect(input.enableIMEPersonalizedLearning, isFalse);
+      expect(input.autocorrect, isFalse);
+      final button = find.widgetWithText(FilledButton, 'Restore');
+      for (final count in [0, 23, 25]) {
+        await tester.enterText(field, _labels(count));
+        await tester.pump();
+        expect(tester.widget<FilledButton>(button).onPressed, isNull);
+      }
+      await tester.enterText(field, '  ${_labels(24)}  ');
+      await tester.pump();
+      await tester.tap(find.byTooltip('Show words'));
+      await tester.pump();
+      expect(tester.widget<TextField>(field).obscureText, isFalse);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      expect(input.controller!.text.isEmpty, isTrue);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(field).obscureText, isTrue);
+      await tester.enterText(field, _labels(24));
+      await tester.pump();
+      await _tap(tester, 'Restore');
+      expect(core.recoveries, 1);
+      expect(core.submissions, isEmpty);
+      expect(find.text('Account restored'), findsOneWidget);
+      expect(find.text('public-id'), findsOneWidget);
+      expect(find.text('fresh-journal'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text('Show words'), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await _tap(tester, 'Cancel');
+      expect(session.releases, 0);
+      await _tap(tester, 'End session');
+      await _tap(tester, 'Leave');
+      expect(session.releases, 1);
+    },
+  );
+
+  // Exercise duplicate submissions and rejection with tester, finishing with a clear, masked input.
+  testWidgets(
+    'Recovery failure is private and never falls back to registration',
+    (tester) async {
+      final core = _Core();
+      await _openRecovery(tester, core);
+      final field = find.byType(TextField);
+      await tester.enterText(field, _labels(24));
+      await tester.pump();
+      final button = find.text('Restore');
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.tap(button);
+      await tester.pump();
+      expect(core.recoveries, 1);
+      expect(tester.widget<TextField>(field).controller!.text.isEmpty, isTrue);
+      core.result.completeError(StateError('private diagnostic'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('private diagnostic'), findsNothing);
+      expect(find.textContaining('Could not restore'), findsOneWidget);
+      expect(find.text('Account restored'), findsNothing);
+      expect(core.submissions, isEmpty);
+    },
+  );
+
+  // Use tester to close the route during recovery and complete after disposing the delayed result.
+  testWidgets('An abandoned recovery cannot leave a live device', (
+    tester,
+  ) async {
+    final session = _Session();
+    final core = _Core();
+    await _openRecovery(tester, core);
+    await tester.enterText(find.byType(TextField), _labels(24));
+    await tester.pump();
+    final button = find.text('Restore');
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpWidget(const SizedBox.shrink());
+    core.result.complete(session);
+    await tester.pumpAndSettle();
+    expect(session.releases, 1);
+  });
+
+  // Use tester to check scrolling on small displays and finish on an invalid phrase error.
+  testWidgets('Recovery supports a narrow screen and large text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 560);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _openRecovery(tester, _Core()..result.complete(null));
+    await tester.enterText(find.byType(TextField), _labels(24));
+    await tester.pump();
+    await _tap(tester, 'Restore');
+    expect(find.textContaining('Could not restore'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   // Use tester to confirm that hiding resets consent and finishing removes every word.
   testWidgets('Only an explicit backup confirmation activates the session', (
     tester,

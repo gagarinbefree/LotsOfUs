@@ -59,6 +59,44 @@ void main() {
     }
   });
 
+  // Round-trip a disposable backup through Rust and finish without retaining its session.
+  test('Real recovery keeps the account and renews the journal', () async {
+    final created = await validator.register('夏');
+    if (created == null) fail('No test device');
+    final words = created.reveal();
+    final journal = created.journalId;
+    final id = created.confirm();
+    created.dispose();
+    if (words == null || id == null) fail('No test backup');
+    expect(await validator.restore('abandon ' * 24), isNull);
+    final restored = await validator.restore(words);
+    if (restored == null) fail('Recovery failed');
+    try {
+      expect(restored.accountId == id, isTrue);
+      expect(restored.journalId != journal, isTrue);
+      expect(restored.journalId.length, 64);
+    } finally {
+      restored.dispose();
+    }
+  });
+
+  // Open recovery with tester and finish before creating or naming any device.
+  testWidgets('Recovery is available without a nickname', (tester) async {
+    await tester.pumpWidget(MainApp(validator: validator));
+    await tester.pumpAndSettle();
+    final restore = find.text('Restore account');
+    expect(restore, findsOneWidget);
+    await tester.ensureVisible(restore);
+    await tester.tap(restore);
+    await tester.pumpAndSettle();
+    expect(find.text('Recovery phrase'), findsOneWidget);
+    expect(find.text('Nickname'), findsNothing);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).obscureText,
+      isTrue,
+    );
+  });
+
   // Use tester to verify that startup failure returns an English, read-only screen.
   testWidgets('A missing core cannot silently allow a preview', (tester) async {
     await tester.pumpWidget(const MainApp(validator: null));

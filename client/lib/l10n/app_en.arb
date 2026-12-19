@@ -12,7 +12,7 @@
   "unavailableBody": "The local validation library could not start. Reinstall the complete app and try again.",
   "warningTitle": "Keep your recovery phrase private",
   "warning": "Write down all 24 words in order and store them safely. Anyone with these words can access your account and read your available message history. A PIN or biometrics protect only this device. If you lose the words and all your devices, support cannot restore access.",
-  "temporary": "Test accounts only. This app keeps keys in memory until you leave or close it. Restoring from the words is not available in the app yet.",
+  "temporary": "Test accounts only. This app keeps keys in memory until you leave or close it. You will need all 24 words to return.",
   "create": "Create account",
   "createFailed": "Could not create an account. Try again.",
   "backupTitle": "Your recovery phrase",
@@ -29,5 +29,22 @@
   "leaveBody": "This will discard the local keys. You will need all 24 words to recover this account.",
   "cancel": "Cancel",
   "leave": "Leave",
-  "backupError": "Could not access this account. Leave and try again."
+  "backupError": "Could not access this account. Leave and try again.",
+  "recover": "Restore account",
+  "recoverHint": "Enter the 24 English words in order, separated by spaces. Use only a disposable LotsOfUs test phrase. The field clears if you switch apps.",
+  "recoveryLabel": "Recovery phrase",
+  "restore": "Restore",
+  "restored": "Account restored",
+  "recoveryFailed": "Could not restore the account. Check all 24 words and their order, then try again.",
+  "journalId": "Device journal ID",
+  "restoredInfo": "Check that the public account ID matches your backup. This device has a new journal. Messages and nicknames are not downloaded yet.",
+  "recoveryWarning": "Recovery works offline. A different valid phrase opens a different account.",
+  "wordCount": "{count} of 24 words",
+  "@wordCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

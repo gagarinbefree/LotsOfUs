@@ -11,16 +11,28 @@ abstract interface class NicknameValidator {
 abstract interface class AccountCore implements NicknameValidator {
   /// Register [name] asynchronously and return a pending session or null on rejection.
   Future<Registration?> register(String name);
+
+  /// Recover a device from [words] and complete with its session or null on rejection.
+  Future<AccountSession?> restore(String words);
 }
 
-/// Manage one native device without exposing its private keys.
-abstract interface class Registration {
+/// Keep a native device alive and expose only its public identifiers.
+abstract interface class AccountSession {
+  /// Return the public identifier common to all devices on this account.
+  String get accountId;
+
+  /// Return the signing key identifying this device's own journal.
+  String get journalId;
+
+  /// Release the device and any pending recovery phrase.
+  void dispose();
+}
+
+/// Control the initial backup of a newly registered device.
+abstract interface class Registration implements AccountSession {
   /// Return words for immediate display or null after confirmation.
   String? reveal();
 
   /// Discard the pending phrase and return the public ID once, then null.
   String? confirm();
-
-  /// Release the device and any pending recovery phrase.
-  void dispose();
 }
