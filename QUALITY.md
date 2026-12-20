@@ -81,6 +81,15 @@ Use `#![forbid(unsafe_code)]` in handwritten engine code. Deny `unwrap_used`, `e
 
 Document every handwritten function, method, constructor, class, interface, trait, struct, enum, type and module in English, including private declarations, helpers and tests. Explain purpose, each parameter by name, result on completion, relevant errors and side effects. Use Rust `missing_docs` and Dart `public_member_api_docs` for public declarations. Review semantics, private code, scripts and other language examples manually. Never edit generated code by hand.
 
+## Device storage acceptance tests
+
+Use [disposable credentials](docs/adr/0013-device-storage.md) only. Never open the production Messenger slot from tests. Keep the same thresholds for the native vault, API device operations and Flutter device screen as for account logic.
+
+- Reject premature saves and invalid slot names. Separate absence, unsupported platforms, conflicts and corrupt records. Confirm that another journal cannot replace or remove the saved one.
+- Check both public IDs after closing the original session. Verify actual decryption with the reopened device. Never restore phrase display. Recovery still creates a fresh journal.
+- Test confirmation and cancellation, temporary access, retries, failed removal and delayed handles. Use the actual Windows credential store and run Android tests on a test device when available. Check the Android initializer symbol for every packaged ABI.
+- Exercise the API through independent processes using `node --test interop/client-api.test.mjs` after building the stdio feature. A host without a protected backend must reject storage without writing plaintext.
+
 ## Block and archive acceptance tests
 
 | Scenario | Expected behavior |
@@ -145,7 +154,7 @@ For registration cover repeated taps, backgrounding, incomplete word lists, sess
 | Accounts, public API library, synchronization and storage | 95% |
 | Network adapters and local API process | 85% |
 | Simulator, measured separately | 85% |
-| Flutter application logic, native adapter, registration and recovery | 95% |
+| Flutter application logic, native adapter, registration, recovery and device screen | 95% |
 | Flutter UI excluding generated resources | 80% |
 
 Report components separately. Line coverage alone cannot establish correctness. Use cargo-mutants to identify missed boundaries and test observable differences.

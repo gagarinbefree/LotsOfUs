@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'device.dart';
 import 'l10n/generated/strings.dart';
 import 'nickname.dart';
 import 'session.dart';
@@ -9,7 +10,16 @@ import 'session.dart';
 /// Review a public name, back up a new local account and keep its session alive.
 class RegistrationPage extends StatefulWidget {
   /// Start with the checked [name] and native [core]. The optional [key] identifies the route content.
-  const RegistrationPage({required this.name, required this.core, super.key});
+  /// Offer storage after confirmation when [target] is available.
+  const RegistrationPage({
+    required this.name,
+    required this.core,
+    this.target,
+    super.key,
+  });
+
+  /// Optional local persistence destination.
+  final SaveTarget? target;
 
   /// Public spelling accepted by Rust.
   final String name;
@@ -245,7 +255,7 @@ class _RegistrationState extends State<RegistrationPage>
                       const SizedBox(height: 20),
                       Text(text.done),
                       const SizedBox(height: 12),
-                      Text(text.temporary),
+                      RememberDevice(device: _session!, target: widget.target),
                     ] else ...[
                       Text(text.backupTitle, style: title),
                       const SizedBox(height: 10),

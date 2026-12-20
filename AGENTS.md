@@ -27,6 +27,8 @@ These decisions apply to the entire project and future sessions. Use them in pla
 - Follow [P2P v1](docs/P2P.md) and [ADR 0006](docs/adr/0006-p2p.md). Verify incoming blocks before storing or forwarding. Default to loopback. Public discovery and mDNS require explicit user choice. Test compatibility and reconnection across separate processes.
 - Use [24-word BIP39 recovery](docs/adr/0002-recovery.md). The phrase and available network data must restore the account and both directions of history. Require neither a second password nor the original device. Warn about phrase theft. Use the [test profile](docs/CLIENTS.md). Interoperability does not constitute a security audit.
 
+- Follow [ADR 0013](docs/adr/0013-device-storage.md) for saved devices. Require explicit opt-in after backup confirmation or recovery. Never persist recovery words or silently replace a credential. Reopening preserves both IDs. Recovery creates a fresh journal. Test only with disposable slots. Keep private bytes inside the engine and platform store. Use no plaintext fallback.
+
 ## Workflow
 
 - While the owner works alone, push the owner's changes directly to main after checks without a separate branch or Pull Request. External contributors submit Pull Requests. Once the first external contributor joins, use shared branches and review for the owner too. Never rewrite shared history.

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:lotsofus/main.dart' as app;
+import 'package:lotsofus/native_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Scroll to the public [label] using [tester] and finish once the action settles.
@@ -19,7 +20,12 @@ void main() {
   testWidgets('Packaged native bridge registers and restores an account', (
     tester,
   ) async {
-    await app.main();
+    final core = await openNativeCore();
+    if (core == null) throw StateError('No native API');
+    final slot = 'integration-${DateTime.now().microsecondsSinceEpoch}';
+    await tester.pumpWidget(
+      app.MainApp(validator: core, storage: core, slot: slot),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Your nickname'), findsOneWidget);
     final field = find.byType(TextField);
@@ -57,8 +63,17 @@ void main() {
     final journal = tester.widget<SelectableText>(ids.last).data;
     expect(account?.length, 64);
     expect(journal?.length, 64);
-    await _press(tester, 'End session');
-    await _press(tester, 'Leave');
+    await _press(tester, 'Remember this device');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      app.MainApp(validator: core, storage: core, slot: slot),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Saved device'), findsOneWidget);
+    expect(tester.widget<SelectableText>(ids.first).data == account, isTrue);
+    expect(tester.widget<SelectableText>(ids.last).data == journal, isTrue);
+    await _press(tester, 'Forget this device');
+    await _press(tester, 'Forget');
     expect(find.text('Your nickname'), findsOneWidget);
     await _press(tester, 'Restore account');
     await tester.enterText(field, 'abandon ' * 24);

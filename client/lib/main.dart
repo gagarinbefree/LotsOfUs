@@ -4,7 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'design_system/theme.dart';
 import 'l10n/generated/strings.dart';
 import 'native_core.dart';
-import 'nickname.dart';
+import 'client_api.dart';
+import 'device.dart';
 import 'recovery.dart';
 import 'registration.dart';
 
@@ -12,14 +13,27 @@ import 'registration.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final validator = await openNativeCore();
-  runApp(MainApp(validator: validator));
+  runApp(MainApp(validator: validator, storage: validator));
 }
 
 /// Application root for the localized Material interface.
 class MainApp extends StatelessWidget {
   /// Create an isolated application with [validator] or a startup error if null.
   /// The optional [key] identifies this root across widget rebuilds.
-  const MainApp({required this.validator, super.key});
+  /// Use [slot] to isolate native integration tests from real accounts.
+  /// Supply [storage] only on a host with a protected device store.
+  const MainApp({
+    required this.validator,
+    this.storage,
+    this.slot = 'messenger',
+    super.key,
+  });
+
+  /// Storage is injected separately so temporary accounts never read local credentials.
+  final DeviceStorage? storage;
+
+  /// Credential name scoped to this application.
+  final String slot;
 
   /// The shared native validator, absent when the bridge could not load.
   final AccountCore? validator;
@@ -38,6 +52,12 @@ class MainApp extends StatelessWidget {
       theme: appTheme(Brightness.light),
       darkTheme: appTheme(Brightness.dark),
       home: switch (validator) {
+        final AccountCore core when storage != null => DeviceHome(
+          storage: storage!,
+          slot: slot,
+          onboarding: (target) =>
+              _NicknamePage(validator: core, target: target),
+        ),
         final AccountCore core => _NicknamePage(validator: core),
         null => const _StartupError(),
       },
@@ -93,7 +113,11 @@ class _Nickname extends Notifier<NicknameResult> {
 /// Edit the public name with the same validation used for registration.
 class _NicknamePage extends ConsumerWidget {
   /// Bind this editor to [validator] for the current session.
-  const _NicknamePage({required this.validator});
+  /// Pass [target] only when local storage is available.
+  const _NicknamePage({required this.validator, this.target});
+
+  /// Optional destination for a user-approved device save.
+  final SaveTarget? target;
 
   /// The validation port used on every input change.
   final AccountCore validator;
@@ -110,7 +134,8 @@ class _NicknamePage extends ConsumerWidget {
       if (!canPreview) return;
       Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
-          builder: (_) => RegistrationPage(name: name, core: validator),
+          builder: (_) =>
+              RegistrationPage(name: name, core: validator, target: target),
         ),
       );
     }
@@ -175,7 +200,8 @@ class _NicknamePage extends ConsumerWidget {
                   OutlinedButton.icon(
                     onPressed: () => Navigator.of(context).push<void>(
                       MaterialPageRoute<void>(
-                        builder: (_) => RecoveryPage(core: validator),
+                        builder: (_) =>
+                            RecoveryPage(core: validator, target: target),
                       ),
                     ),
                     icon: const Icon(Icons.key_outlined),

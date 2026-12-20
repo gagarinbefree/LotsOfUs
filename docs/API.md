@@ -1,6 +1,6 @@
-# LotsOfUs Client API 1.0.0
+# LotsOfUs Client API 1.1.0
 
-This is the public client contract for LotsOfUs 0.8.0. It covers local accounts and signed record inspection. It has no network listener, persistent key store, archive operations, message delivery or history download. For an implementation of the protocol in another language see [Independent clients](CLIENTS.md).
+This is the public client contract for LotsOfUs 0.9.0. It covers local accounts, optional protected devices and signed record inspection. It has no network listener, archive operations, message delivery or history download. For an implementation of the protocol in another language see [Independent clients](CLIENTS.md).
 
 ## Choose an adapter
 
@@ -25,7 +25,7 @@ Send exactly `jsonrpc` with value `"2.0"`, `id` as an unsigned 64-bit integer, `
 
 ```json
 {"jsonrpc":"2.0","id":1,"method":"core.getVersion"}
-{"jsonrpc":"2.0","id":1,"result":{"apiVersion":"1.0.0"}}
+{"jsonrpc":"2.0","id":1,"result":{"apiVersion":"1.1.0"}}
 {"jsonrpc":"2.0","id":2,"method":"account.getProfile"}
 {"jsonrpc":"2.0","id":2,"error":{"code":-32001,"message":"NO_SESSION"}}
 ```
@@ -37,13 +37,16 @@ Both public identifiers encode 32 bytes as 64 lowercase hexadecimal characters. 
 | Method | Argument | Result and effect | Rust equivalent |
 |---|---|---|---|
 | `core.getVersion` | None | Object with `apiVersion` | `v1::VERSION` |
-| `core.getCapabilities` | None | Object with `methods`, an array of supported method names | Transport discovery |
+| `core.getCapabilities` | None | Object with `methods`, an array of supported method names, and boolean `deviceStorage` | Transport discovery |
 | `account.previewNickname` | `nickname` | Object with trimmed `name` and boolean `tooLong`. Empty or oversized input yields an empty name. Only oversized input sets the flag. | `v1::preview` |
 | `account.register` | `nickname` | New profile and a pending backup | `Session::register` |
 | `account.getProfile` | None | Active profile | `account_id` and `journal_id` |
 | `account.getRecoveryPhrase` | None | Object with secret `words` while backup is pending | `reveal` |
 | `account.confirmRecoveryPhrase` | None | Discards the pending backup and returns an object with `accountId` | `confirm` |
 | `account.restore` | `words` | Recovered profile with a fresh journal and no pending backup | `Session::restore` |
+| `account.rememberDevice` | `slot` | Boolean `true` after protected storage and readback | `remember` |
+| `account.resumeDevice` | `slot` | Saved profile or `null` for an empty slot | `Session::resume` |
+| `account.forgetDevice` | `slot` | Boolean `true` when the credential is absent after removal | `forget` |
 | `account.logout` | None | Releases the device and any pending backup. Returns the boolean `true`. | Drop session |
 | `messages.verifiedNickname` | `block` | Object with authenticated public `nickname` | `v1::verified_nickname` |
 
@@ -52,9 +55,29 @@ Both public identifiers encode 32 bytes as 64 lowercase hexadecimal characters. 
 1. Start with no active device. Preview and validate a nickname in any script. After trimming outer whitespace the name must contain 1 to 255 UTF-8 bytes. Case and Unicode composition are preserved.
 2. Register once. Show a warning before requesting the phrase. The phrase can be read repeatedly until confirmation. Confirm only after the user has recorded the words. Confirmation does not test the backup. Losing the process before saving the words can permanently lose access.
 3. Alternatively, restore using the 24 English BIP39 words. The input limit is 1024 UTF-8 bytes before whitespace folding. Validation includes the checksum. Recovery requires no nickname, password or previous device. A different valid phrase identifies a different account. Check the returned account ID. The journal ID must change even when the account ID matches.
-4. Log out before registering or restoring another account. Failed requests do not replace the active session. Recovery never reopens the original backup. Exiting forgets the in-memory device.
+4. Log out before registering or restoring another account. Failed requests do not replace the active session. Recovery never reopens the original backup. Exiting releases live handles. A saved device remains available.
 
 Version lookup, discovery, preview and record inspection work with or without a session. For inspection pass exactly one complete format 0.2 signed block as even-length hexadecimal text, with no prefix, whitespace or LOT framing. Rust and Dart accept raw bytes. Success verifies the outer record and returns its signed display name. It says nothing about decryption, continuity with an archive or real-world identity.
+
+## Protected device storage
+
+Version 1.1.0 adds three operations and the `deviceStorage` field. Clients supporting 1.0 should treat a missing flag as false. It indicates that the platform adapter was compiled in. An individual operation can still fail. The Windows process uses local Windows Credential Manager. Android support requires a native embedding that initializes the Android application context before access, as in Messenger. Do not call Android storage from a standalone terminal process. Other targets keep temporary accounts and reject credential operations without any plaintext fallback.
+
+Choose a stable application-specific `slot` matching `^[a-z0-9-]{1,48}$`. Slot names are public selectors within the local OS security context. They confer no access rights. Messenger reserves `messenger` by convention. Use a separate name for your client and a unique one for each test. Keep credentials outside LOT and the network. The internal credential format is private.
+
+1. With no active session call `account.resumeDevice`. A missing slot returns `null`. A saved device returns a live session with both original IDs and no pending words. On storage failure show retry and temporary access separately. Never silently replace a record.
+2. If starting fresh, register and confirm the written backup or restore the account with words. Ask before saving because the next launch needs no extra secret. Call `account.rememberDevice` only after consent. Saving the same device is idempotent. A different journal conflicts even if its account ID matches.
+3. Log out or close the process. Launching another process and resuming the same slot must reproduce the profile exactly. Recovery from words always creates another journal.
+4. To remove local access, confirm with the user, call `account.forgetDevice` on the matching live session and then `account.logout`. Forgetting an absent slot succeeds. Forgetting never deletes messages, revokes another copy or closes another process.
+
+For example, the following exchange assumes a fresh process and an empty disposable slot on a supported host.
+
+```json
+{"jsonrpc":"2.0","id":3,"method":"account.resumeDevice","params":{"slot":"example-test"}}
+{"jsonrpc":"2.0","id":3,"result":null}
+```
+
+See [Node.js](../interop/client-api.test.mjs) for the complete two-process check and [ADR 0013](adr/0013-device-storage.md) for design limits.
 
 ## Failures
 
@@ -73,6 +96,10 @@ Branch on `error.code`. The fixed `error.message` contains no input. Parse and e
 | -32005 | `BACKUP_UNAVAILABLE` | Backup already confirmed or account restored |
 | -32006 | `INVALID_BLOCK` | Decoded bytes failed record validation |
 | -32007 | `UNAVAILABLE` | Native resource unavailable |
+| -32008 | `INVALID_SLOT` | Invalid credential slot name |
+| -32009 | `BACKUP_PENDING` | Confirm the new account backup before saving |
+| -32010 | `DEVICE_CONFLICT` | Another journal occupies the slot |
+| -32011 | `STORAGE_UNAVAILABLE` | Unsupported, unavailable or invalid credential storage |
 
 ## Trust boundary
 

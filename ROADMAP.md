@@ -1,10 +1,10 @@
 # LotsOfUs roadmap
 
-Messenger 0.8.0 creates and recovers offline test accounts on Windows and Android through [Client API 1.0.0](docs/API.md). Sessions live only in memory. The next client milestone is protected device key storage across restarts.
+Messenger 0.9.0 can reopen the same device through [Client API 1.1.0](docs/API.md). Users choose whether to save local keys. Next, connect the archive through the API and reconcile journal state before enabling message creation.
 
 ## First checkpoint
 
-Synthetic tests cover registration, identity recovery and reading recent incoming and outgoing records on a clean instance. The archive stores bytes without participant private keys. Checks cover independent devices, a different phrase, modified signed fields, two-way exchange and an [independent implementation](docs/CLIENTS.md). Gap display, secure storage, physical device trials, filtering tests and networking in Messenger remain open.
+Synthetic tests cover registration, identity recovery and reading recent incoming and outgoing records on a clean instance. The archive stores bytes without participant private keys. Checks cover independent devices, a different phrase, modified signed fields, two-way exchange and an [independent implementation](docs/CLIENTS.md). Gap display, physical device trials, filtering tests and networking in Messenger remain open.
 
 ## Milestones
 
@@ -18,7 +18,8 @@ Synthetic tests cover registration, identity recovery and reading recent incomin
 | 7.1. Registration, in memory | [Local session](docs/adr/0010-registration.md), warning, separate 24-word display, hiding on blur and public identity after confirmation. |
 | 7.2. Recovery, in memory | [24-word recovery](docs/adr/0011-recovery-ui.md) retains the account ID and creates a fresh journal without a network or nickname. |
 | Client API, implemented in 0.8.0 | [Public boundary](docs/adr/0012-client-api.md) for existing client operations, typed Messenger adapter and contract tests with other languages. |
-| Next client work | Protected storage, archive access, contacts, conversations and history settings through the API. Test accessibility, themes, background behavior, restarts and reading position. |
+| Device continuity, implemented in 0.9.0 | [Protected local storage](docs/adr/0013-device-storage.md) after confirmation or recovery. Test saving, reopening both identifiers, conflicts, corruption and explicit removal. Android runtime validation on hardware is pending. |
+| Next client work | Archive access, contacts, conversations and history settings through the API. Test accessibility, themes, background behavior, restarts and reading position. |
 | 8. Standalone node | Full archive support on Linux, Windows and Docker. |
 | 9. Resilience | Test startup without default peers, LAN connectivity, relays, disk failures, interoperability and simulations at 10, 100 and 1000 peers. Repeat critical flows on real devices. |
 

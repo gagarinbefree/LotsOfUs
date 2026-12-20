@@ -29,7 +29,8 @@ try {
             throw "Incorrect ELF architecture for $abi"
         }
         $image = [Text.Encoding]::ASCII.GetString($bytes)
-        foreach ($symbol in 'frb_get_rust_content_hash','frb_pde_ffi_dispatcher_primary','frb_pde_ffi_dispatcher_sync') {
+        foreach ($symbol in 'frb_get_rust_content_hash','frb_pde_ffi_dispatcher_primary','frb_pde_ffi_dispatcher_sync',
+            'Java_io_crates_keyring_Keyring_00024Companion_initializeNdkContext') {
             if (!$image.Contains($symbol)) { throw "Missing $symbol for $abi" }
         }
         Write-Output "$abi verified ($($bytes.Length) bytes)"

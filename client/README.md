@@ -1,8 +1,8 @@
-# LotsOfUs client 0.8.0
+# LotsOfUs client 0.9.0
 
 ## Public API
 
-This Flutter app is the reference client of [LotsOfUs Client API 1.0.0](../README.md#client-api-100). The engine, API and app share one repository. The native bridge depends only on the public API crate and flutter_rust_bridge. The optional JSON process is for other clients and is never needed by Flutter.
+This Flutter app is the reference client of [LotsOfUs Client API 1.1.0](../README.md#client-api-110). The engine, API and app share one repository. The native bridge depends only on the public API crate and flutter_rust_bridge. The optional JSON process is for other clients and is never needed by Flutter.
 
 ```text
 Widgets -> AccountCore / ClientApi -> native_core.dart -> client/rust -> lotsofus-api -> lotsofus-core
@@ -12,13 +12,15 @@ The application loads the packaged library, checks the generated bridge and requ
 
 ## What works
 
-The Windows and Android apps show an English nickname editor and preview. Enter a name in any script your keyboard supports. Rust trims surrounding whitespace and accepts 1 to 255 UTF-8 bytes. The app preserves case, combining characters, right-to-left text and emoji. Font support depends on the device.
+The app first checks its protected credential. A saved device opens automatically without another password. **Forget this device** requires confirmation and removes only the local credential. Keep your written backup. If access fails, retry or continue temporarily without overwriting the record. See [ADR 0013](../docs/adr/0013-device-storage.md).
+
+With an empty store, the Windows and Android apps show an English nickname editor and preview. Enter a name in any script your keyboard supports. Rust trims surrounding whitespace and accepts 1 to 255 UTF-8 bytes. The app preserves case, combining characters, right-to-left text and emoji. Font support depends on the device.
 
 **Preview** makes no keys. **Create account** starts a local test session. Choose **Show words** in private, record all 24 words in order and acknowledge the backup. **Finish setup** discards the native recovery phrase and shows the account and journal IDs. Leaving the app's foreground hides the words and resets the checkbox. No clipboard or export action is provided for the phrase.
 
 **Restore account** opens a separate form on the first screen. No nickname or password is required. Enter the 24 English words from a disposable LotsOfUs backup. The editor masks the input, counts words and clears on focus loss or submission. Rust accepts extra whitespace, rejects inputs beyond 1024 UTF-8 bytes and validates the phrase. A rejected request creates no account.
 
-Compare the displayed public account ID with the original. Every restoration gets a different journal ID. A different valid phrase opens a different identity. Recovery does not fetch the nickname or message history. The device lives only in memory. Ending the session or closing the app drops it. Anyone who obtains the words can restore the account and read surviving history. Never use real credentials or sensitive data in this prototype. The [command-line node](../README.md) provides the current network and history features.
+Compare the displayed public account ID with the original. Every restoration gets a different journal ID. A different valid phrase opens a different identity. Recovery does not fetch the nickname or message history. Use **Remember this device** to keep both IDs across restarts or **End session** for temporary use. Anyone who obtains the words can restore the account and read surviving history. Never use real credentials or sensitive data in this prototype. The [command-line node](../README.md) provides the current network and history features.
 
 ## Build and test
 
@@ -83,11 +85,11 @@ flutter drive --no-pub -d windows --driver=test_driver/integration_test.dart --t
 ../tools/build-windows.ps1
 ```
 
-This test uses the application's own library loader. It rejects a long draft, registers a multilingual name, exercises inactive and resumed states, acknowledges the backup and ends the session. It then rejects an invalid checksum, restores the temporary account and compares both public IDs. Use a private test display. Do not record the screen or dump the widget tree. An APK inspection alone cannot establish that the Android runtime loaded the library.
+This test uses the application's own library loader. It rejects a long draft, registers a multilingual name, exercises inactive and resumed states, acknowledges the backup, remembers the test device in an isolated slot, recreates the application widget, checks both IDs and forgets the device. It then rejects an invalid checksum, restores the temporary account and compares both public IDs. Use a private test display. Do not record the screen or dump the widget tree. An APK inspection alone cannot establish that the Android runtime loaded the library.
 
 ## Change the native API
 
-Add client operations and contract tests in [the shared API](../api/src/v1.rs) first. Keep protocol rules in the engine. Adapt calls in [rust/src/api.rs](rust/src/api.rs) and run `../tools/check-client-api.ps1`. Keep generated types inside the adapter. The editor uses [AccountCore](lib/nickname.dart) and keeps only the public draft in Riverpod. Registration and recovery run asynchronously. An opaque Rust handle owns the native device and pending phrase. Each route releases its handle on disposal. A recovered device has no pending backup. Dart strings cannot be guaranteed to disappear from memory immediately. A synchronous check is appropriate for the small nickname field. Block verification runs through an asynchronous stream.
+Add client operations and contract tests in [the shared API](../api/src/v1.rs) first. Keep protocol rules in the engine. Adapt calls in [rust/src/api.rs](rust/src/api.rs) and run `../tools/check-client-api.ps1`. Keep generated types inside the adapter. The editor uses [AccountCore](lib/nickname.dart) and keeps only the public draft in Riverpod. Registration, recovery and credential operations run asynchronously. [DeviceHome](lib/device.dart) receives the `DeviceStorage` port and offers saving through `DeviceSession`. The Rust API uses Windows Credential Manager or Android Keystore-backed preferences. Android initializes its application context before the first Flutter worker. Disable system backup of the app data. Tests must use disposable slots. An opaque Rust handle owns the native device and pending phrase. Each route releases its handle on disposal. A recovered device has no pending backup. Dart strings cannot be guaranteed to disappear from memory immediately. A synchronous check is appropriate for the small nickname field. Block verification runs through an asynchronous stream.
 
 Install flutter_rust_bridge_codegen 2.13.0, cargo-expand and libclang. Keep the Rust dependency, Dart dependency and generator versions aligned. Set LIBCLANG_PATH to the libclang directory if automatic discovery fails.
 

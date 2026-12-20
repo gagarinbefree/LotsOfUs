@@ -1,6 +1,6 @@
 # LotsOfUs protocol 0.2
 
-In 0.8.0 the engine and console node support offline accounts, device bindings, signed blocks, [LOT v1 segments](docs/LOT.md) and [P2P v1](docs/P2P.md). The [independent client profile](docs/CLIENTS.md) specifies normative offsets, cryptographic labels and compatibility rules. See the [vectors](interop/vectors.json). Retention is configurable in the console. Flutter uses [Client API v1](docs/API.md) for local nickname checks, registration and recovery. Messenger networking remains planned. There has been no independent security audit.
+In 0.9.0 the engine and console node support offline accounts, device bindings, signed blocks, [LOT v1 segments](docs/LOT.md) and [P2P v1](docs/P2P.md). The [independent client profile](docs/CLIENTS.md) specifies normative offsets, cryptographic labels and compatibility rules. See the [vectors](interop/vectors.json). Retention is configurable in the console. Flutter uses [Client API v1](docs/API.md) for local nickname checks, registration, recovery and optional device persistence. Reopening local keys preserves the original journal. Restoring from the phrase creates a new one. Local credentials never enter LOT or P2P. Messenger networking remains planned. There has been no independent security audit.
 
 ## Goals and scope
 

@@ -16,7 +16,7 @@ The [single-phrase design](docs/adr/0002-recovery.md) requires a warning before 
 
 > Keep your 24 words in a safe place. Anyone who obtains them can access your account and read surviving messages. A PIN or biometrics can protect only this device. If you lose the phrase and access to every device, support cannot recover your account.
 
-Require neither the old device nor a separate password. Protect local secrets and never send the phrase to peers. Two clients have opened [prototype records](docs/adr/0004-offline-envelope.md). Review the [HPKE limitations](https://www.rfc-editor.org/rfc/rfc9180.html#section-9.7.4). Platform key storage, revocation and rollback protection are pending. The prototype has had no independent security audit.
+Require neither the old device nor a separate password. Protect local secrets and never send the phrase to peers. Two clients have opened [prototype records](docs/adr/0004-offline-envelope.md). Review the [HPKE limitations](https://www.rfc-editor.org/rfc/rfc9180.html#section-9.7.4). Device revocation and rollback protection are pending. The prototype has had no independent security audit.
 
 ## Messenger and the local API
 
@@ -25,6 +25,14 @@ Require neither the old device nor a separate password. Protect local secrets an
 [Recovery](docs/adr/0011-recovery-ui.md) runs locally. Only enter disposable LotsOfUs test words. Never use a wallet or other application's phrase. Compare the public account ID because another valid phrase opens another account. The app clears input on submission and when switching apps. Third-party keyboard behavior and immediate buffer erasure cannot be guaranteed.
 
 The optional [Client API process](docs/API.md) trusts its parent. Use private pipes and prohibit request logging, shell arguments containing secrets, shared output files and network forwarding. Anyone with access to the pending backup can recover the account. Confirmation closes access in that session. It cannot revoke copies already made.
+
+## Saved devices
+
+Only select **Remember this device** on a trusted device. The [protected credential](docs/adr/0013-device-storage.md) grants access to the device signing key and history decryption key. It contains no recovery words or root signing key. Keep your separate written backup. Saving cannot replace it.
+
+With automatic reopening there is no separate app PIN or biometric prompt. Anyone able to run Messenger in the unlocked profile may open the account. Windows credentials are scoped to the local user and computer. Other software running as that user may access them. Android uses encrypted app preferences backed by Android Keystore. Neither adapter protects an already compromised application process. Plaintext key material exists transiently in native memory.
+
+Choose **Forget this device** before giving up access to the computer or phone. Confirm removal and verify the onboarding screen. Do not rely on uninstalling the app, deleting the LOT archive or removing a shortcut to clear a credential. Removal cannot revoke other copies or guarantee physical erasure. If opening fails, retry or continue temporarily with your backup. Never discard an unreadable credential automatically.
 
 ## Prototype network mode
 

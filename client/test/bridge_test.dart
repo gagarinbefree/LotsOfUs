@@ -34,7 +34,7 @@ void main() {
     final loaded = await openNativeCore(libraryPath: path);
     if (loaded == null) throw StateError('Cannot load the public API');
     core = loaded;
-    expect(core.version, '1.0.0');
+    expect(core.version, '1.1.0');
   });
 
   // Resolve library names for both targets and verify a missing file fails closed.
@@ -56,6 +56,30 @@ void main() {
         ),
         isNull,
       );
+    },
+  );
+
+  // Check real storage calls without using the Messenger credential.
+  test(
+    'Native storage rejects invalid slots and reopens only a confirmed device',
+    () async {
+      final device = await core.register('Robin');
+      if (device == null) throw StateError('registration failed');
+      addTearDown(device.dispose);
+      final protected = device as DeviceSession;
+      final slot = 'dart-test-${DateTime.now().microsecondsSinceEpoch}';
+      await expectLater(core.resumeDevice('../'), throwsA(anything));
+      expect(await protected.rememberDevice(slot), isFalse);
+      device.confirm();
+      expect(await protected.rememberDevice(slot), Platform.isWindows);
+      if (Platform.isWindows) {
+        final reopened = await core.resumeDevice(slot);
+        if (reopened == null) throw StateError('missing device');
+        addTearDown(reopened.dispose);
+        expect(reopened.journalId == device.journalId, isTrue);
+      }
+      expect(await protected.forgetDevice(slot), Platform.isWindows);
+      if (Platform.isWindows) expect(await core.resumeDevice(slot), isNull);
     },
   );
 

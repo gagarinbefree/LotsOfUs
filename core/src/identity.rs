@@ -1,9 +1,12 @@
+/// Protected device persistence without storing recovery material.
+mod vault;
 use crate::{Error, JournalId};
 use bip39::{Language, Mnemonic};
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use hkdf::Hkdf;
 use hpke::{Kem, Serializable, kem::X25519HkdfSha256};
 use sha2::Sha256;
+pub use vault::VaultError;
 use zeroize::Zeroizing;
 
 /// Use the same key encapsulation suite for both message copies.

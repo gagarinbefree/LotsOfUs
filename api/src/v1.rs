@@ -1,4 +1,7 @@
 //! Client API v1. Dropping a session ends its local device lifetime.
+/// Protected device persistence on supported hosts.
+mod device;
+pub use device::{DEVICE_STORAGE, StorageError};
 use lotsofus_core::{Device, RecoveryPhrase};
 use zeroize::Zeroizing;
 

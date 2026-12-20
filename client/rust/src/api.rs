@@ -72,8 +72,25 @@ pub fn restore_account(words: String) -> Option<Enrollment> {
         .map(|session| Enrollment { session })
 }
 
+/// Return the protected session in `slot`, None when empty or a fixed error on access failure.
+pub fn resume_device(slot: String) -> Result<Option<Enrollment>, String> {
+    v1::Session::resume(&slot)
+        .map(|saved| saved.map(|session| Enrollment { session }))
+        .map_err(|_| "STORAGE_UNAVAILABLE".to_owned())
+}
+
 /// Expose public identifiers and restrict backup access to the review step.
 impl Enrollment {
+    /// Persist this confirmed device in `slot`. Return false if the OS or API refuses.
+    pub fn remember_device(&self, slot: String) -> bool {
+        self.session.remember(&slot).is_ok()
+    }
+
+    /// Remove only this device from `slot` and return whether the operation succeeded.
+    pub fn forget_device(&self, slot: String) -> bool {
+        self.session.forget(&slot).is_ok()
+    }
+
     /// Return the public identifier shared by all devices for this account.
     #[flutter_rust_bridge::frb(sync)]
     pub fn account_id(&self) -> Vec<u8> {

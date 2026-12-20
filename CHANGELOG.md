@@ -1,5 +1,13 @@
 # LotsOfUs changelog
 
+## 0.9.0. Protected devices
+
+- Added optional **Remember this device** and confirmed **Forget this device** on Windows and Android. Reopening retains both IDs. Recovery from the 24 words still starts a fresh journal.
+- Added [Client API 1.1.0](docs/API.md) with `account.rememberDevice`, `account.resumeDevice`, `account.forgetDevice` and a platform capability flag. Logout preserves saved credentials.
+- Added Windows Credential Manager and an Android Keystore-backed store. Refuse unconfirmed devices, damaged records and conflicting journals. Offer temporary access if the store fails. Never persist the recovery words.
+- Added isolated credential tests, cross-process checks and separate coverage thresholds. Android device runtime validation is pending.
+- No migration for LOT, blocks or P2P. Version 0.8.0 sessions were temporary. Restore with the phrase once to opt in.
+
 ## 0.8.0. Public Client API
 
 - Added [Client API 1.0.0](docs/API.md) for nickname previews, registration, backup confirmation, recovery, public identifiers and signed record inspection. Build the Rust library independently of Flutter.

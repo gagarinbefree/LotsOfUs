@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'device.dart';
 import 'l10n/generated/strings.dart';
 import 'nickname.dart';
 import 'session.dart';
@@ -9,7 +10,11 @@ import 'session.dart';
 /// Restore the same account on a fresh device without requiring a nickname.
 class RecoveryPage extends StatefulWidget {
   /// Use [core] for offline recovery and [key] to identify this page.
-  const RecoveryPage({required this.core, super.key});
+  /// Offer optional persistence at [target] after recovery.
+  const RecoveryPage({required this.core, this.target, super.key});
+
+  /// Optional local persistence destination.
+  final SaveTarget? target;
 
   /// Native account operations. Recovery never invokes registration.
   final AccountCore core;
@@ -219,7 +224,10 @@ class _RecoveryState extends State<RecoveryPage> with WidgetsBindingObserver {
                       Text(text.restoredInfo),
                     ],
                     const SizedBox(height: 12),
-                    Text(text.temporary),
+                    if (session == null)
+                      Text(text.temporary)
+                    else
+                      RememberDevice(device: session, target: widget.target),
                     if (session != null) ...[
                       const SizedBox(height: 12),
                       TextButton(

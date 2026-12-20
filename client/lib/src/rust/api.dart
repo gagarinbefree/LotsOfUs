@@ -40,6 +40,10 @@ Future<Enrollment?> enroll({required String name}) =>
 Future<Enrollment?> restoreAccount({required String words}) =>
     RustLib.instance.api.crateApiRestoreAccount(words: words);
 
+/// Return the protected session in `slot`, None when empty or a fixed error on access failure.
+Future<Enrollment?> resumeDevice({required String slot}) =>
+    RustLib.instance.api.crateApiResumeDevice(slot: slot);
+
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Enrollment>>
 abstract class Enrollment implements RustOpaqueInterface {
   /// Return the public identifier shared by all devices for this account.
@@ -51,9 +55,17 @@ abstract class Enrollment implements RustOpaqueInterface {
   /// Expose public identifiers and restrict backup access to the review step.
   Uint8List? confirm();
 
+  /// Remove only this device from `slot` and return whether the operation succeeded.
+  /// Expose public identifiers and restrict backup access to the review step.
+  Future<bool> forgetDevice({required String slot});
+
   /// Return the public signing key of this device's independent journal.
   /// Expose public identifiers and restrict backup access to the review step.
   Uint8List journalId();
+
+  /// Persist this confirmed device in `slot`. Return false if the OS or API refuses.
+  /// Expose public identifiers and restrict backup access to the review step.
+  Future<bool> rememberDevice({required String slot});
 
   /// Return the words for explicit display, or nothing after confirmation.
   /// The caller must discard its display copy when the screen loses focus.

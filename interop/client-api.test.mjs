@@ -51,7 +51,7 @@ test('Client API v1 rejects malformed input and authenticates a published record
   assert.equal((await raw('{')).error.code, -32700);
   assert.equal((await raw('x'.repeat(140000))).error.code, -32600);
   assert.equal((await raw('{"jsonrpc":"1.0","id":0,"method":"account.logout"}')).error.code, -32600);
-  assert.equal((await call('core.getVersion')).apiVersion, '1.0.0');
+  assert.equal((await call('core.getVersion')).apiVersion, '1.1.0');
   assert.ok((await call('core.getCapabilities')).methods.includes('account.restore'));
   assert.equal(await call('invalid.method'), 'METHOD_NOT_FOUND');
   assert.equal(await call('account.register', { name: 'wrong field' }), 'INVALID_PARAMS');
@@ -87,4 +87,36 @@ test('Public sessions enforce backup lifetime, isolation, recovery and logout', 
   assert.equal(restored.accountId, profile.accountId);
   assert.notEqual(restored.journalId, profile.journalId);
   assert.ok(await other.call('account.getRecoveryPhrase') === 'BACKUP_UNAVAILABLE');
+});
+
+// Verify platform errors and cross-process persistence using an isolated synthetic slot.
+test('A remembered device survives logout and can be forgotten only by its owner', { timeout: 20000 }, async t => {
+  const { call } = await connect(t);
+  const slot = 'test-' + process.pid + '-' + Date.now();
+  const caps = await call('core.getCapabilities');
+  assert.equal(caps.deviceStorage, process.platform === 'win32');
+  assert.equal(await call('account.rememberDevice', { slot }), 'NO_SESSION');
+  assert.equal(await call('account.resumeDevice', { slot: '../x' }), 'INVALID_SLOT');
+  assert.equal(await call('account.resumeDevice', {}), 'INVALID_PARAMS');
+  assert.equal(await call('account.resumeDevice', { slot }), caps.deviceStorage ? null : 'STORAGE_UNAVAILABLE');
+  const profile = await call('account.register', { nickname: 'Robin' });
+  assert.equal(await call('account.rememberDevice', { slot }), 'BACKUP_PENDING');
+  assert.equal(await call('account.resumeDevice', { slot }), 'SESSION_ACTIVE');
+  await call('account.confirmRecoveryPhrase');
+  if (!caps.deviceStorage) {
+    assert.equal(await call('account.rememberDevice', { slot }), 'STORAGE_UNAVAILABLE');
+    return;
+  }
+  assert.equal(await call('account.rememberDevice', { slot }), true);
+  assert.equal(await call('account.logout'), true);
+  const other = await connect(t);
+  assert.deepEqual(await other.call('account.resumeDevice', { slot }), profile);
+  assert.equal(await other.call('account.getRecoveryPhrase'), 'BACKUP_UNAVAILABLE');
+  await call('account.register', { nickname: 'Robin' });
+  await call('account.confirmRecoveryPhrase');
+  assert.equal(await call('account.forgetDevice', { slot }), 'DEVICE_CONFLICT');
+  assert.equal(await other.call('account.forgetDevice', { slot }), true);
+  assert.deepEqual(await other.call('account.getProfile'), profile);
+  await other.call('account.logout');
+  assert.equal(await other.call('account.resumeDevice', { slot }), null);
 });

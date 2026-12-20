@@ -12,7 +12,7 @@
   "unavailableBody": "The local validation library could not start. Reinstall the complete app and try again.",
   "warningTitle": "Keep your recovery phrase private",
   "warning": "Write down all 24 words in order and store them safely. Anyone with these words can access your account and read your available message history. A PIN or biometrics protect only this device. If you lose the words and all your devices, support cannot restore access.",
-  "temporary": "Test accounts only. This app keeps keys in memory until you leave or close it. You will need all 24 words to return.",
+  "temporary": "Use a test account only. Without a saved device, you will need all 24 words to return.",
   "create": "Create account",
   "createFailed": "Could not create an account. Try again.",
   "backupTitle": "Your recovery phrase",
@@ -46,5 +46,19 @@
         "type": "int"
       }
     }
-  }
+  },
+  "remember": "Remember this device",
+  "rememberInfo": "Save keys using system protection and reopen this account automatically. Anyone who can use this app on your unlocked device will have access. The 24 words are never saved.",
+  "remembered": "Saved device",
+  "rememberedInfo": "This account opens automatically on this device. Keep your 24 words safe. Messages are not downloaded yet.",
+  "forgetDevice": "Forget this device",
+  "forgetTitle": "Remove saved keys?",
+  "forgetInfo": "This will end the session and remove the saved keys from this device. You will need all 24 words to recover the account. Other devices are unaffected.",
+  "forget": "Forget",
+  "retry": "Try again",
+  "withoutSaving": "Continue without saving",
+  "storageError": "Cannot open saved device",
+  "storageInfo": "System storage is unavailable or the saved keys could not be verified. Try again or use a temporary session. Saved keys will not be replaced.",
+  "saveError": "Could not save this device. Check system storage or try again. An existing device cannot be replaced.",
+  "removeError": "Could not remove the saved keys. Try again."
 }

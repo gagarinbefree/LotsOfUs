@@ -1,6 +1,6 @@
 //! Optional local JSON-RPC adapter. One trusted parent owns one private process.
 #![forbid(unsafe_code)]
-use lotsofus_api::v1::{self, ApiError, Session};
+use lotsofus_api::v1::{self, ApiError, Session, StorageError};
 use serde_json::{Value, json};
 use std::io::{self, BufRead, IsTerminal, Read, Write};
 use zeroize::Zeroizing;
@@ -18,6 +18,9 @@ const METHODS: &[&str] = &[
     "account.confirmRecoveryPhrase",
     "account.restore",
     "account.logout",
+    "account.rememberDevice",
+    "account.resumeDevice",
+    "account.forgetDevice",
     "messages.verifiedNickname",
 ];
 
@@ -36,6 +39,16 @@ fn failure(error: ApiError) -> Failure {
         ApiError::BackupUnavailable => (-32005, "BACKUP_UNAVAILABLE"),
         ApiError::InvalidBlock => (-32006, "INVALID_BLOCK"),
         ApiError::Unavailable => (-32007, "UNAVAILABLE"),
+    }
+}
+
+/// Translate storage failure `error` into a stable numeric code and public message.
+fn storage_failure(error: StorageError) -> Failure {
+    match error {
+        StorageError::InvalidSlot => (-32008, "INVALID_SLOT"),
+        StorageError::BackupPending => (-32009, "BACKUP_PENDING"),
+        StorageError::DeviceConflict => (-32010, "DEVICE_CONFLICT"),
+        StorageError::StorageUnavailable => (-32011, "STORAGE_UNAVAILABLE"),
     }
 }
 
@@ -92,6 +105,25 @@ fn dispatch(session: &mut Option<Session>, method: &str, params: Value) -> Resul
             Ok(json!({"name":draft.name,"tooLong":draft.too_long}))
         }
         "messages.verifiedNickname" => inspect(&argument(params, "block")?),
+        "account.rememberDevice" | "account.forgetDevice" => {
+            let slot = argument(params, "slot")?;
+            let device = session.as_ref().ok_or(EMPTY)?;
+            if method == "account.rememberDevice" {
+                device.remember(&slot)
+            } else {
+                device.forget(&slot)
+            }
+            .map_err(storage_failure)?;
+            Ok(Value::Bool(true))
+        }
+        "account.resumeDevice" => {
+            if session.is_some() {
+                return Err((-32002, "SESSION_ACTIVE"));
+            }
+            let slot = argument(params, "slot")?;
+            let saved = Session::resume(&slot).map_err(storage_failure)?;
+            Ok(saved.map_or(Value::Null, |device| profile(session.insert(device))))
+        }
         "account.register" | "account.restore" => {
             if session.is_some() {
                 return Err((-32002, "SESSION_ACTIVE"));
@@ -106,7 +138,7 @@ fn dispatch(session: &mut Option<Session>, method: &str, params: Value) -> Resul
         }
         _ if !params.as_object().is_some_and(|p| p.is_empty()) => Err(PARAMS),
         "core.getVersion" => Ok(json!({"apiVersion":v1::VERSION})),
-        "core.getCapabilities" => Ok(json!({"methods":METHODS})),
+        "core.getCapabilities" => Ok(json!({"methods":METHODS,"deviceStorage":v1::DEVICE_STORAGE})),
         "account.getProfile" => Ok(profile(session.as_ref().ok_or(EMPTY)?)),
         "account.getRecoveryPhrase" => {
             let words = session.as_ref().ok_or(EMPTY)?.reveal().map_err(failure)?;

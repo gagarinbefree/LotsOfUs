@@ -72,7 +72,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -183545079;
+  int get rustContentHash => -1773743160;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -88,7 +88,17 @@ abstract class RustLibApi extends BaseApi {
 
   Uint8List? crateApiEnrollmentConfirm({required Enrollment that});
 
+  Future<bool> crateApiEnrollmentForgetDevice({
+    required Enrollment that,
+    required String slot,
+  });
+
   Uint8List crateApiEnrollmentJournalId({required Enrollment that});
+
+  Future<bool> crateApiEnrollmentRememberDevice({
+    required Enrollment that,
+    required String slot,
+  });
 
   String? crateApiEnrollmentReveal({required Enrollment that});
 
@@ -99,6 +109,8 @@ abstract class RustLibApi extends BaseApi {
   NicknamePreview crateApiPreviewNickname({required String input});
 
   Future<Enrollment?> crateApiRestoreAccount({required String words});
+
+  Future<Enrollment?> crateApiResumeDevice({required String slot});
 
   Stream<String> crateApiVerifiedNicknames({required List<Uint8List> records});
 
@@ -175,6 +187,44 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "Enrollment_confirm", argNames: ["that"]);
 
   @override
+  Future<bool> crateApiEnrollmentForgetDevice({
+    required Enrollment that,
+    required String slot,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEnrollment(
+            that,
+            serializer,
+          );
+          sse_encode_String(slot, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 3,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bool,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiEnrollmentForgetDeviceConstMeta,
+        argValues: [that, slot],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiEnrollmentForgetDeviceConstMeta =>
+      const TaskConstMeta(
+        debugName: "Enrollment_forget_device",
+        argNames: ["that", "slot"],
+      );
+
+  @override
   Uint8List crateApiEnrollmentJournalId({required Enrollment that}) {
     return handler.executeSync(
       SyncTask(
@@ -184,7 +234,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             that,
             serializer,
           );
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 3)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 4)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_prim_u_8_strict,
@@ -204,6 +254,44 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<bool> crateApiEnrollmentRememberDevice({
+    required Enrollment that,
+    required String slot,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEnrollment(
+            that,
+            serializer,
+          );
+          sse_encode_String(slot, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 5,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bool,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiEnrollmentRememberDeviceConstMeta,
+        argValues: [that, slot],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiEnrollmentRememberDeviceConstMeta =>
+      const TaskConstMeta(
+        debugName: "Enrollment_remember_device",
+        argNames: ["that", "slot"],
+      );
+
+  @override
   String? crateApiEnrollmentReveal({required Enrollment that}) {
     return handler.executeSync(
       SyncTask(
@@ -213,7 +301,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             that,
             serializer,
           );
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 4)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 6)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_String,
@@ -235,7 +323,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 5)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 7)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -261,7 +349,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 6,
+            funcId: 8,
             port: port_,
           );
         },
@@ -287,7 +375,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(input, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 7)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 9)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_nickname_preview,
@@ -313,7 +401,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 8,
+            funcId: 10,
             port: port_,
           );
         },
@@ -333,6 +421,35 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "restore_account", argNames: ["words"]);
 
   @override
+  Future<Enrollment?> crateApiResumeDevice({required String slot}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(slot, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 11,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData:
+              sse_decode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEnrollment,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiResumeDeviceConstMeta,
+        argValues: [slot],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiResumeDeviceConstMeta =>
+      const TaskConstMeta(debugName: "resume_device", argNames: ["slot"]);
+
+  @override
   Stream<String> crateApiVerifiedNicknames({required List<Uint8List> records}) {
     final sink = RustStreamSink<String>();
     unawaited(
@@ -345,7 +462,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 9,
+              funcId: 12,
               port: port_,
             );
           },
@@ -919,10 +1036,20 @@ class EnrollmentImpl extends RustOpaque implements Enrollment {
   Uint8List? confirm() =>
       RustLib.instance.api.crateApiEnrollmentConfirm(that: this);
 
+  /// Remove only this device from `slot` and return whether the operation succeeded.
+  /// Expose public identifiers and restrict backup access to the review step.
+  Future<bool> forgetDevice({required String slot}) => RustLib.instance.api
+      .crateApiEnrollmentForgetDevice(that: this, slot: slot);
+
   /// Return the public signing key of this device's independent journal.
   /// Expose public identifiers and restrict backup access to the review step.
   Uint8List journalId() =>
       RustLib.instance.api.crateApiEnrollmentJournalId(that: this);
+
+  /// Persist this confirmed device in `slot`. Return false if the OS or API refuses.
+  /// Expose public identifiers and restrict backup access to the review step.
+  Future<bool> rememberDevice({required String slot}) => RustLib.instance.api
+      .crateApiEnrollmentRememberDevice(that: this, slot: slot);
 
   /// Return the words for explicit display, or nothing after confirmation.
   /// The caller must discard its display copy when the screen loses focus.

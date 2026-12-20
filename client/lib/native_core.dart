@@ -45,6 +45,14 @@ final class _RustCore implements ClientApi {
   @override
   String get version => api.apiVersion();
 
+  /// Resume [slot] without creating keys. Complete with null only when the slot is empty.
+  /// A native access error propagates to the startup screen for a deliberate retry.
+  @override
+  Future<AccountSession?> resumeDevice(String slot) async {
+    final session = await api.resumeDevice(slot: slot);
+    return session == null ? null : _NativeSession(session);
+  }
+
   /// Forward [records] and map rejected blocks to the public error type.
   @override
   Stream<String> verifiedNicknames(List<Uint8List> records) =>
@@ -79,7 +87,7 @@ String _hex(List<int> bytes) =>
     bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
 
 /// Keep generated types and public identifier formatting out of the widget tree.
-final class _NativeSession implements Registration {
+final class _NativeSession implements Registration, DeviceSession {
   /// Take ownership of the native [_session] until this route is disposed.
   const _NativeSession(this._session);
 
@@ -104,6 +112,15 @@ final class _NativeSession implements Registration {
     final account = _session.confirm();
     return account == null ? null : _hex(account);
   }
+
+  /// Save the live device under [slot] and return the native success flag.
+  @override
+  Future<bool> rememberDevice(String slot) =>
+      _session.rememberDevice(slot: slot);
+
+  /// Remove this device from [slot] and return whether the operation succeeded.
+  @override
+  Future<bool> forgetDevice(String slot) => _session.forgetDevice(slot: slot);
 
   /// Release the native device and any unconfirmed backup.
   @override

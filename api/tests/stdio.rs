@@ -25,7 +25,7 @@ fn process_contract() -> Result<(), Box<dyn std::error::Error>> {
     };
     assert_eq!(
         call("core.getVersion", json!({}))?["result"]["apiVersion"],
-        "1.0.0"
+        "1.1.0"
     );
     assert!(call("core.getCapabilities", json!({}))?["result"]["methods"].is_array());
     assert_eq!(call("invalid", json!({}))?["error"]["code"], -32601);
@@ -45,10 +45,33 @@ fn process_contract() -> Result<(), Box<dyn std::error::Error>> {
         call("account.previewNickname", json!({"nickname":" Kai "}))?["result"]["name"],
         "Kai"
     );
+    let slot = json!({"slot":format!("pipe-test-{}",std::process::id())});
+    assert_eq!(
+        call("account.rememberDevice", slot.clone())?["error"]["code"],
+        -32001
+    );
+    assert_eq!(
+        call("account.resumeDevice", json!({"slot":"."}))?["error"]["code"],
+        -32008
+    );
+    let absent = call("account.resumeDevice", slot.clone())?;
+    if cfg!(windows) {
+        assert_eq!(absent["result"], Value::Null);
+    } else {
+        assert_eq!(absent["error"]["code"], -32011);
+    }
     let profile = call("account.register", json!({"nickname":"Kai"}))?;
     assert_eq!(call("account.getProfile", json!({}))?, profile);
     assert_eq!(
         call("account.restore", json!({"words":"bad"}))?["error"]["code"],
+        -32002
+    );
+    assert_eq!(
+        call("account.rememberDevice", slot.clone())?["error"]["code"],
+        -32009
+    );
+    assert_eq!(
+        call("account.resumeDevice", slot.clone())?["error"]["code"],
         -32002
     );
     let backup = call("account.getRecoveryPhrase", json!({}))?;
@@ -56,6 +79,18 @@ fn process_contract() -> Result<(), Box<dyn std::error::Error>> {
     assert!(call("account.confirmRecoveryPhrase", json!({}))?["result"]["accountId"].is_string());
     assert!(call("account.getRecoveryPhrase", json!({}))?["error"]["code"] == -32005);
     assert_eq!(call("account.logout", json!({}))?["result"], true);
+    if cfg!(windows) {
+        let _ = call("account.restore", backup["result"].clone())?;
+        let saved = call("account.getProfile", json!({}))?;
+        assert_eq!(
+            call("account.rememberDevice", slot.clone())?["result"],
+            true
+        );
+        let _ = call("account.logout", json!({}))?;
+        assert_eq!(call("account.resumeDevice", slot.clone())?, saved);
+        assert_eq!(call("account.forgetDevice", slot)?["result"], true);
+        let _ = call("account.logout", json!({}))?;
+    }
     let restored = call("account.restore", backup["result"].clone())?;
     assert!(restored["result"]["accountId"] == profile["result"]["accountId"]);
     assert!(restored["result"]["journalId"] != profile["result"]["journalId"]);

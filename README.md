@@ -1,14 +1,14 @@
-# LotsOfUs 0.8.0
+# LotsOfUs 0.9.0
 
 ## Users
 
 LotsOfUs is a prototype messenger for communities that want to keep a shared encrypted history available through outages. Each participating device can retain all journals for a chosen period or keep a complete archive. No mining or transaction fees are involved.
 
-In 0.8.0 the Messenger app uses the same local account API available to other developers. You can continue testing registration and recovery without a server or a migration. The app still has no persistent sign-in.
+Messenger 0.9.0 can reopen the same device after a restart. Choose whether to save local keys after registration or recovery. Users of 0.8.0 need their 24 words once because that release had no saved sign-in. Existing LOT archives need no migration.
 
 ### Create a test account
 
-Use a disposable LotsOfUs account. You can create one offline and restore it from 24 words on Windows or Android. **Keys last only for the current session.** Keep a written backup before closing the app. Never enter a wallet seed or a phrase from another service.
+Use a disposable LotsOfUs account. You can create one offline and restore it from 24 words on Windows or Android. **Saving keys is optional.** Keep a written backup before closing the app. Never enter a wallet seed or a phrase from another service.
 
 On Windows, keep the full application directory together and open `lotsofus.exe`. The app needs its matching `lotsofus_bridge.dll`. On Android, install the development APK on a test device. See the [client instructions](client/README.md) to build either version.
 
@@ -16,7 +16,7 @@ On Windows, keep the full application directory together and open `lotsofus.exe`
 2. Review the public metadata and the recovery warning. Go back to edit the name or choose **Create account**. Preview alone creates no keys.
 3. In a private place, choose **Show words**. Write down all 24 words in numbered order and keep the paper safe. Avoid photos and shared notes. The words are hidden when the app loses focus. Showing them again requires another tap.
 4. Check **I saved all 24 words in order** and choose **Finish setup**. Note the public account ID and the device journal ID. You cannot display the words again after confirmation.
-5. Choose **End session** and confirm **Leave** when finished testing.
+5. Choose **Remember this device** on a trusted device, or **End session** and **Leave** to discard the temporary session.
 
 Anyone with those words can use your account and read surviving messages. A PIN or biometrics protect only the local device. If you lose the words and every device, support cannot restore access. The app does not yet support contacts or messaging. Use the command-line node with synthetic data to try replication.
 
@@ -27,6 +27,16 @@ Anyone with those words can use your account and read surviving messages. A PIN 
 3. Compare the **Public account ID** with the one from registration. It should match. The **Device journal ID** should be different. Each restoration creates an independent signing key and starts a fresh journal.
 
 A rejected phrase leaves you on the form with an empty field. A different valid phrase opens a different account. The app cannot determine which account you intended. Recovery works offline and does not download names or messages. The phrase restores access to available records but cannot recreate missing data. Use the command-line tools below to exercise archive recovery with synthetic messages.
+
+### Remember or forget a device
+
+After confirming your backup or checking a recovered account ID, choose **Remember this device**. Wait for **Saved device**. Close and reopen Messenger to see the same account and journal IDs without entering words. Saving never stores the 24 words. Keep your written copy.
+
+Windows uses Credential Manager for the signed-in user. Android uses encrypted app storage backed by Android Keystore. The app opens automatically without an additional PIN or biometric prompt. Anyone with access to the unlocked app can use the account. Use only a disposable account on a trusted test device.
+
+Choose **Forget this device** and confirm **Forget** to remove the local credential and end the session. Other devices and message archives stay intact. The next recovery from words will create a fresh journal.
+
+If the saved keys cannot be opened, choose **Try again** or **Continue without saving**. The app cannot silently replace a saved journal. See [storage limitations](SECURITY.md#saved-devices).
 
 ### Control local history
 
@@ -61,7 +71,7 @@ git clone https://github.com/gagarinbefree/LotsOfUs.git
 cd LotsOfUs
 ```
 
-### Client API 1.0.0
+### Client API 1.1.0
 
 LotsOfUs Core and LotsOfUs Messenger live in **one repository**. Use [the public API](docs/API.md) to build your own client without implementing the protocol. The Flutter app in [client/](client/README.md) uses this same API through a typed native adapter. Its screens never access engine keys, archives or generated bindings directly.
 
@@ -83,14 +93,17 @@ Each process owns at most one live session. Calls use a request-only JSON-RPC 2.
 | Method | Named parameters | Result |
 |---|---|---|
 | `core.getVersion` | None | `apiVersion` as a semantic version |
-| `core.getCapabilities` | None | `methods` array |
+| `core.getCapabilities` | None | `methods` array and `deviceStorage` platform flag |
 | `account.previewNickname` | `nickname` | Trimmed `name` or empty string and `tooLong` flag |
 | `account.register` | `nickname` | Fresh `accountId` and `journalId`, backup pending |
 | `account.getRecoveryPhrase` | None | `words` as a private string until confirmation |
 | `account.confirmRecoveryPhrase` | None | `accountId`, permanently closes backup access for this session |
 | `account.restore` | `words` | Recovered `accountId`, fresh `journalId`, no pending backup |
 | `account.getProfile` | None | Current public `accountId` and `journalId` |
-| `account.logout` | None | `true`, releases the current device |
+| `account.rememberDevice` | `slot` | `true` after saving a confirmed or restored device |
+| `account.resumeDevice` | `slot` | Saved profile with both original IDs, or `null` when empty |
+| `account.forgetDevice` | `slot` | `true` after clearing the matching saved device, session stays live |
+| `account.logout` | None | `true`, releases the live session and preserves any saved device |
 | `messages.verifiedNickname` | `block` as hex | Authenticated public `nickname` of one signed record |
 
 For example, write this line to the child process.
@@ -107,7 +120,9 @@ The child replies with the same ID.
 
 Failures return `error.code` and `error.message`. Invalid input uses `INVALID_PARAMS` (-32602), `INVALID_NICKNAME` (-32003), `INVALID_RECOVERY_PHRASE` (-32004) or `INVALID_BLOCK` (-32006). Session errors are `NO_SESSION` (-32001), `SESSION_ACTIVE` (-32002) and `BACKUP_UNAVAILABLE` (-32005). See [framing, errors and lifecycle](docs/API.md) for all codes and limits.
 
-The API currently supports offline accounts and public record verification. Sending, contacts, persistent keys, history and network control are outside v1.0.0. The archive node below has a separate CLI. To implement the wire protocol independently, follow [the client profile](docs/CLIENTS.md).
+For persistence, use a unique application slot of 1 to 48 lowercase ASCII letters, digits or hyphens. Check `deviceStorage` first. The desktop process supports saving on Windows. Flutter on Android uses the in-process API with a platform context. Unsupported hosts return `STORAGE_UNAVAILABLE`. Storage failures also include `INVALID_SLOT`, `BACKUP_PENDING` and `DEVICE_CONFLICT`. See the [complete lifecycle and errors](docs/API.md#protected-device-storage).
+
+API 1.1.0 covers offline accounts, optional device persistence and public record verification. Sending, contacts, history and network control are pending. The archive node below has a separate CLI. To implement the wire protocol independently, follow [the client profile](docs/CLIENTS.md).
 
 ### Run a simulation on your own Linux machine
 
