@@ -54,7 +54,7 @@ test('Client API v1 rejects malformed input and authenticates a published record
   assert.equal((await raw('{')).error.code, -32700);
   assert.equal((await raw('x'.repeat(140000))).error.code, -32600);
   assert.equal((await raw('{"jsonrpc":"1.0","id":0,"method":"account.logout"}')).error.code, -32600);
-  assert.equal((await call('core.getVersion')).apiVersion, '1.5.0');
+  assert.equal((await call('core.getVersion')).apiVersion, '1.6.0');
   assert.ok((await call('core.getCapabilities')).methods.includes('account.restore'));
   assert.equal(await call('invalid.method'), 'METHOD_NOT_FOUND');
   assert.equal(await call('account.register', { name: 'wrong field' }), 'INVALID_PARAMS');
@@ -306,8 +306,13 @@ test('Network exchanges offline and live records between API processes', {timeou
     assert.equal(await b.call('network.stop'), true);
     await eventually(async () => (await a.call('network.status')).peers === 0);
     await a.call('messages.send', {card, text:'catch up'});
-    await b.call('network.start');
-    await b.call('network.dial', {address});
+    const request = {discover:false, peers:[address]};
+    assert.equal(await b.call('network.bootstrap', {...request,discover:'false'}), 'INVALID_PARAMS');
+    assert.equal(await b.call('network.bootstrap', {...request,extra:0}), 'INVALID_PARAMS');
+    assert.equal(await b.call('network.bootstrap', {...request,peers:[address,'bad']}), 'INVALID_ADDRESS');
+    assert.equal(await b.call('network.bootstrap', {...request,peers:Array(33).fill(address)}), 'INVALID_ADDRESS');
+    assert.equal((await b.call('network.status')).running, false);
+    assert.equal((await b.call('network.bootstrap', request)).running, true);
     await eventually(async () => (await b.call('messages.list', {accountId:alice.accountId}))[0]?.text === 'catch up');
     await b.call('archive.close');
     assert.equal(await b.call('network.status'), 'ARCHIVE_CLOSED');

@@ -2058,7 +2058,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "lotsofus-api"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "lotsofus-core",
  "lotsofus-node",
@@ -2068,7 +2068,7 @@ dependencies = [
 
 [[package]]
 name = "lotsofus-core"
-version = "0.14.0"
+version = "0.15.0"
 dependencies = [
  "android-native-keyring-store",
  "bip39",
@@ -2090,7 +2090,7 @@ dependencies = [
 
 [[package]]
 name = "lotsofus-node"
-version = "0.14.0"
+version = "0.15.0"
 dependencies = [
  "async-trait",
  "blake3",
@@ -2103,7 +2103,7 @@ dependencies = [
 
 [[package]]
 name = "lotsofus_bridge"
-version = "0.14.0"
+version = "0.15.0"
 dependencies = [
  "flutter_rust_bridge",
  "lotsofus-api",

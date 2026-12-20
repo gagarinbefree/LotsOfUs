@@ -29,6 +29,12 @@ class _NetworkPageState extends State<NetworkPage> {
   /// Require fresh consent for every non-loopback listener.
   bool _external = false;
 
+  /// Allow local discovery only for a single explicit start.
+  bool _discover = false;
+
+  /// Unsaved startup addresses, one per line.
+  final _seeds = TextEditingController();
+
   /// Apply retry consent only to the next requested connection.
   bool _retry = false;
 
@@ -48,6 +54,7 @@ class _NetworkPageState extends State<NetworkPage> {
   /// Release the temporary address while leaving the session in control of the network.
   @override
   void dispose() {
+    _seeds.dispose();
     _address.dispose();
     super.dispose();
   }
@@ -67,6 +74,8 @@ class _NetworkPageState extends State<NetworkPage> {
         _state = state;
         _notice = notice;
         _external = false;
+        _discover = false;
+        if (state.running) _seeds.clear();
         _retry = false;
       });
     } on Object catch (error) {
@@ -79,6 +88,27 @@ class _NetworkPageState extends State<NetworkPage> {
       });
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Request one listener using the current switches. Complete after the
+  /// session accepts the request, or propagate its fixed error to the page.
+  Future<void> _start() async {
+    final session = widget.session;
+    final listen = _external ? '/ip4/0.0.0.0/tcp/0' : null;
+    final peers = _seeds.text
+        .split('\n')
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty)
+        .toList();
+    if (session is BootstrapSession && (_discover || peers.isNotEmpty)) {
+      await session.bootstrap(
+        listen: listen,
+        discover: _external && _discover,
+        peers: peers,
+      );
+    } else {
+      await session.startNetwork(listen: listen);
     }
   }
 
@@ -153,18 +183,41 @@ class _NetworkPageState extends State<NetworkPage> {
                 value: _external,
                 onChanged: _busy
                     ? null
-                    : (value) => setState(() => _external = value),
+                    : (value) => setState(() {
+                        _external = value;
+                        if (!value) _discover = false;
+                      }),
               ),
+              if (widget.session is BootstrapSession) ...[
+                if (_external)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(t.discoverPeers),
+                    subtitle: Text(t.discoverNotice),
+                    value: _discover,
+                    onChanged: _busy
+                        ? null
+                        : (value) => setState(() => _discover = value),
+                  ),
+                TextField(
+                  key: const ValueKey('bootstrap'),
+                  controller: _seeds,
+                  enabled: !_busy,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  minLines: 1,
+                  maxLines: 3,
+                  decoration: InputDecoration(
+                    labelText: t.bootstrapPeers,
+                    helperText: t.bootstrapHint,
+                    helperMaxLines: 3,
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               FilledButton(
-                onPressed: _busy
-                    ? null
-                    : () => _run(
-                        action: () async {
-                          await widget.session.startNetwork(
-                            listen: _external ? '/ip4/0.0.0.0/tcp/0' : null,
-                          );
-                        },
-                      ),
+                onPressed: _busy ? null : () => _run(action: _start),
                 child: Text(t.startNetwork),
               ),
             ],

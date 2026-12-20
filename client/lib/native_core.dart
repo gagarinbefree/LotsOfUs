@@ -94,7 +94,7 @@ final class _NativeSession
         ArchiveSession,
         MessagingSession,
         HistorySession,
-        ReconnectSession {
+        BootstrapSession {
   /// Take ownership of the native [_session] until this route is disposed.
   const _NativeSession(this._session);
 
@@ -215,6 +215,19 @@ final class _NativeSession
   @override
   Future<NetworkSnapshot> startNetwork({String? listen}) async =>
       _network(await _archive(_session.startNetwork(listen: listen)));
+
+  /// Bind [listen] and schedule [peers] with optional [discover] consent.
+  /// Return the bound snapshot or a public listener error.
+  @override
+  Future<NetworkSnapshot> bootstrap({
+    required String? listen,
+    required bool discover,
+    required List<String> peers,
+  }) async => _network(
+    await _archive(
+      _session.bootstrap(listen: listen, discover: discover, peers: peers),
+    ),
+  );
 
   /// Return the latest listener and transport state.
   @override

@@ -56,6 +56,15 @@ abstract class Enrollment implements RustOpaqueInterface {
   /// Expose public identifiers and restrict backup access to the review step.
   Future<ArchiveView> archiveStatus();
 
+  /// Bind `listen`, enable mDNS with `discover` and retry pinned `peers`.
+  /// Return the initial snapshot or a fixed failure.
+  /// Network operations use only the public session API.
+  Future<NetworkView> bootstrap({
+    String? listen,
+    required bool discover,
+    required List<String> peers,
+  });
+
   /// Drop the session's active archive or report an already closed attachment.
   /// Expose public identifiers and restrict backup access to the review step.
   Future<void> closeArchive();

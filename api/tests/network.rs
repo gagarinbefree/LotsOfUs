@@ -26,6 +26,12 @@ fn two_peers() -> Result<(), E> {
     ] {
         assert_eq!(a.start_network(Some(bad)), Err(E::Address));
     }
+    assert_eq!(a.bootstrap(None, true, &[]), Err(E::Address));
+    assert_eq!(a.bootstrap(None, false, &["bad".into()]), Err(E::Address));
+    assert_eq!(
+        a.bootstrap(None, false, &vec![String::new(); 33]),
+        Err(E::Address)
+    );
     let status = a.start_network(Some("/ip4/127.0.0.1/udp/0/quic-v1"))?;
     let addr = status.addresses.first().ok_or(E::Unavailable)?;
     assert!(a.start_network(None).is_err());
@@ -33,7 +39,7 @@ fn two_peers() -> Result<(), E> {
     let card = b.contact_card();
     a.send_message(&card, "offline", None)
         .map_err(|_| E::Unavailable)?;
-    b.start_network(None)?;
+    b.bootstrap(None, false, std::slice::from_ref(addr))?;
     assert_eq!(b.dial("/ip4/127.0.0.1/tcp/1"), Err(E::Address));
     assert_eq!(a.connect(addr), Err(E::Unavailable));
     b.connect(addr)?;

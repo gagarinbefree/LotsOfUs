@@ -145,6 +145,17 @@ abstract interface class ReconnectSession implements NetworkSession {
   Future<void> connect(String address);
 }
 
+/// Optional API 1.6 startup controls for explicitly selected discovery and peers.
+abstract interface class BootstrapSession implements ReconnectSession {
+  /// Start on [listen] with [discover] controlling local announcements. Retry
+  /// [peers] until stopped. Return the bound snapshot or throw [ArchiveException].
+  Future<NetworkSnapshot> bootstrap({
+    required String? listen,
+    required bool discover,
+    required List<String> peers,
+  });
+}
+
 /// Public retention choice and counts for one local cleanup pass.
 typedef HistoryReport = ({String days, String removed, String preserved});
 

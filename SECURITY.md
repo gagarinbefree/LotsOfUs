@@ -54,6 +54,8 @@ The [send reservation](docs/adr/0015-local-messaging.md) contains one encrypted 
 
 With a [configured node](node/README.md) the unencrypted transport key requires a private operating system directory. Its identity persists across restarts and can be correlated. Otherwise PeerId lasts until process restart and identifies a connection peer. Verify account keys separately. [Network profile v1](docs/P2P.md) limits packet sizes. Spam, disk exhaustion and complete isolation from honest peers remain possible.
 
+Enabling mDNS advertises presence and can connect unknown devices on the local network. It can expose all retained public metadata. Never use discovery as proof of contact identity. Stopping the listener ends advertisements.
+
 When opting into retries, the same endpoint can observe periodic connection attempts while unreachable. Stop the listener to cancel every target. An address or peer ID change requires fresh consent.
 
 ## Local pruning

@@ -386,6 +386,20 @@ impl Enrollment {
             .map_err(network_error)
     }
 
+    /// Bind `listen`, enable mDNS with `discover` and retry pinned `peers`.
+    /// Return the initial snapshot or a fixed failure.
+    pub fn bootstrap(
+        &mut self,
+        listen: Option<String>,
+        discover: bool,
+        peers: Vec<String>,
+    ) -> Result<NetworkView, String> {
+        self.session
+            .bootstrap(listen.as_deref(), discover, &peers)
+            .map(network_view)
+            .map_err(network_error)
+    }
+
     /// Return listener state and connected count, or a fixed failure.
     pub fn network_status(&self) -> Result<NetworkView, String> {
         self.session

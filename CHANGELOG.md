@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.15.0. Opt-in LAN discovery and startup peers
+
+- Added Client API 1.6.0 with `network.bootstrap`. Validate the complete list before creating a listener. No public directories or default seeds.
+- Messenger accepts startup addresses and separately asks for LAN announcement consent. Existing one-shot connections, profiles and wire formats remain compatible.
+
 ## 0.14.0. Standalone archive node
 
 - Added optional profile v1, a persistent transport key, pinned startup peers and periodic public counters. Default sessions remain ephemeral. No changes to LOT, block, P2P or Client API formats.

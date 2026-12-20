@@ -166,6 +166,8 @@ pub fn now() -> u64 {
 
 /// Maintain one bounded pull cursor per connected peer.
 struct Server {
+    /// Live mDNS candidates owned only by the elected dialer.
+    nearby: HashMap<PeerId, Multiaddr>,
     swarm: Swarm<Behaviour>,
     active: HashMap<PeerId, (rr::OutboundRequestId, Pull)>,
     console: bool,
@@ -326,10 +328,22 @@ impl Server {
             SwarmEvent::Behaviour(BehaviourEvent::Live(event)) => self.live(replica, event),
             SwarmEvent::Behaviour(BehaviourEvent::Discovery(mdns::Event::Discovered(peers))) => {
                 for (id, address) in peers {
-                    if !self.swarm.is_connected(&id)
+                    // Simultaneous TCP dials may lose both connections to the one-per-peer limit.
+                    if self.swarm.local_peer_id() < &id
+                        && (self.nearby.len() < 32 || self.nearby.contains_key(&id))
                         && let Ok(addr) = address.with_p2p(id)
                     {
-                        let _ = self.swarm.dial(addr);
+                        self.nearby.insert(id, addr.clone());
+                        self.dial_pinned(id, addr);
+                    }
+                }
+            }
+            SwarmEvent::Behaviour(BehaviourEvent::Discovery(mdns::Event::Expired(peers))) => {
+                for (id, address) in peers {
+                    if let Ok(expired) = address.with_p2p(id)
+                        && self.nearby.get(&id) == Some(&expired)
+                    {
+                        self.nearby.remove(&id);
                     }
                 }
             }
@@ -396,6 +410,9 @@ impl Server {
                 self.dial_pinned(peer, addr.clone());
             }
         }
+        for (id, addr) in self.nearby.clone() {
+            self.dial_pinned(id, addr);
+        }
         for id in self.swarm.connected_peers().copied().collect::<Vec<_>>() {
             self.refresh(id);
         }
@@ -444,6 +461,7 @@ pub async fn serve(root: &Path, args: &[OsString]) -> Result<(), Failure> {
     let mut server = Server {
         console: true,
         swarm,
+        nearby: HashMap::new(),
         active: HashMap::new(),
     };
     let mut input = commands();
@@ -497,6 +515,7 @@ mod tests {
         let mut server = Server {
             swarm: build(false)?,
             console: true,
+            nearby: HashMap::new(),
             active: HashMap::new(),
         };
         let remote = PeerId::random();
@@ -507,6 +526,17 @@ mod tests {
                 endpoints,
             ))),
         )?;
+        let elected = server.swarm.local_peer_id() < &remote;
+        assert_eq!(server.nearby.len(), usize::from(elected));
+        server.tick(&[]);
+        server.event(
+            &mut replica,
+            SwarmEvent::Behaviour(BehaviourEvent::Discovery(mdns::Event::Expired(vec![(
+                remote,
+                "/ip4/127.0.0.1/tcp/1".parse()?,
+            )]))),
+        )?;
+        assert!(server.nearby.is_empty());
         assert!(server.command(&mut replica, "import").is_err());
         assert!(server.command(&mut replica, "dial invalid").is_err());
         Ok(())

@@ -91,7 +91,29 @@ impl Network {
     /// Bind `listen` or ephemeral loopback and share `replica` with the local session.
     /// Return a running handle after the first bound address, or a startup failure.
     pub fn start(replica: Arc<Mutex<Replica>>, listen: Option<&str>) -> Result<Self, NetworkError> {
+        Self::bootstrap(replica, listen, false, &[])
+    }
+
+    /// Start a worker sharing `replica` on `listen`. Enable local announcements
+    /// only for `discover`. Validate all `peers` before binding. Return a live
+    /// handle or a fixed failure without leaving a partially configured listener.
+    pub fn bootstrap(
+        replica: Arc<Mutex<Replica>>,
+        listen: Option<&str>,
+        discover: bool,
+        peers: &[String],
+    ) -> Result<Self, NetworkError> {
         let addr = address(listen.unwrap_or("/ip4/127.0.0.1/tcp/0"), false)?;
+        if peers.len() > 32
+            || (discover
+                && !matches!(addr.iter().next(),Some(Protocol::Ip4(ip)) if ip.is_unspecified()))
+        {
+            return Err(NetworkError::Address);
+        }
+        let seeds = peers
+            .iter()
+            .map(|s| address(s, true))
+            .collect::<Result<Vec<_>, _>>()?;
         let (sender, commands) = mpsc::channel(32);
         let (tx, rx) = reply::channel();
         let worker = thread::Builder::new()
@@ -101,7 +123,7 @@ impl Network {
                     .enable_all()
                     .build()
                 {
-                    let _ = runtime.block_on(run(replica, addr, commands, tx));
+                    let _ = runtime.block_on(run(replica, addr, commands, tx, discover, seeds));
                 }
             })
             .map_err(|_| NetworkError::Unavailable)?;
@@ -172,21 +194,29 @@ fn pin(server: &mut Server, pins: &mut Vec<Multiaddr>, addr: Multiaddr) -> bool 
 }
 
 /// Drive `commands` and authenticated traffic for shared `replica`. Bind `addr` and
-/// signal `ready` after the first listener event. Return on shutdown or a fatal fault.
+/// use `discover` for local discovery, retry `seeds` and signal `ready` after the first listener event. Return on shutdown or a fatal fault.
 async fn run(
     replica: Arc<Mutex<Replica>>,
     addr: Multiaddr,
     mut commands: mpsc::Receiver<Command>,
     ready: reply::Sender<()>,
+    discover: bool,
+    seeds: Vec<Multiaddr>,
 ) -> Result<(), Failure> {
     let mut server = Server {
-        swarm: build(false)?,
+        swarm: build(discover)?,
         console: false,
+        nearby: HashMap::new(),
         active: HashMap::new(),
     };
     server.swarm.listen_on(addr)?;
     let mut window = None;
     let mut pins: Vec<Multiaddr> = Vec::new();
+    for seed in seeds {
+        if !pin(&mut server, &mut pins, seed) {
+            return Err("invalid bootstrap".into());
+        }
+    }
     let mut ready = Some(ready);
     let mut timer = tokio::time::interval(Duration::from_secs(10));
     timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -234,6 +264,7 @@ async fn concurrent_pins() -> Result<(), Failure> {
     let mut server = Server {
         swarm: build(false)?,
         console: false,
+        nearby: HashMap::new(),
         active: HashMap::new(),
     };
     let mut pins = Vec::new();

@@ -1,6 +1,6 @@
-# LotsOfUs Client API 1.5.0
+# LotsOfUs Client API 1.6.0
 
-LotsOfUs 0.14.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
+LotsOfUs 0.15.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
 
 ## Choose an adapter
 
@@ -25,7 +25,7 @@ Send exactly `jsonrpc` with value `"2.0"`, `id` as an unsigned 64-bit integer, `
 
 ```json
 {"jsonrpc":"2.0","id":1,"method":"core.getVersion"}
-{"jsonrpc":"2.0","id":1,"result":{"apiVersion":"1.5.0"}}
+{"jsonrpc":"2.0","id":1,"result":{"apiVersion":"1.6.0"}}
 {"jsonrpc":"2.0","id":2,"method":"account.getProfile"}
 {"jsonrpc":"2.0","id":2,"error":{"code":-32001,"message":"NO_SESSION"}}
 ```
@@ -61,6 +61,7 @@ Both public identifiers encode 32 bytes as 64 lowercase hexadecimal characters. 
 | `messages.list` | `accountId`, optional `before` and `limit` | Array of messages, newest first | `list_messages` |
 | `conversations.list` | None | Local contacts and readable threads in activity order | `conversations` |
 | `network.start` | Optional `listen` | Listener snapshot after binding | `start_network` |
+| `network.bootstrap` | Optional `listen`, required `discover` and `peers` | Listener snapshot | `bootstrap` |
 | `network.status` | None | `running`, `addresses` and `peers` | `network_status` |
 | `network.dial` | `address` with peer ID | `true` when scheduled | `dial` |
 | `network.stop` | None | `true` after shutdown. Archive remains open | `stop_network` |
@@ -206,6 +207,18 @@ For manual exchange between two archives transfer only the signed bytes from `ar
 
 ## Peer network
 
+Client API 1.6.0 adds `network.bootstrap` and the optional Dart `BootstrapSession`. Pass a JSON boolean `discover` and an array `peers` of 0 to 32 pinned address strings. The optional `listen` follows `network.start`. Check the advertised capability before calling. Earlier clients continue to work unchanged.
+
+With `discover: true`, require explicit user consent, bind IPv4 0.0.0.0, announce via mDNS and dial discovered peers. This can expose your presence and archive across connected interfaces. No discovered endpoint becomes a saved contact. A missing or wrongly typed parameter or extra field returns `INVALID_PARAMS`. An unsupported address, excessive list or discovery on a restricted binding returns `INVALID_ADDRESS` before startup. The entire list is validated first. Pinned retry behavior is identical to `network.connect`. A successful snapshot confirms listener startup only. Stopping forgets all targets. Example vectors follow.
+
+```json
+{"jsonrpc":"2.0","id":64,"method":"network.bootstrap","params":{"discover":false,"peers":[]}}
+{"jsonrpc":"2.0","id":65,"method":"network.bootstrap","params":{"discover":false,"peers":["bad"]}}
+{"jsonrpc":"2.0","id":65,"error":{"code":-32024,"message":"INVALID_ADDRESS"}}
+```
+
+Run each request on a separate stopped session with an open archive. The first returns the same snapshot as `network.start` on loopback. The second leaves the session offline. See [process tests](../interop/client-api.test.mjs) for two-way traffic with dynamically assigned peers.
+
 Client API 1.4.0 introduced four optional methods. Version 1.5.0 adds `network.connect` without changing `network.dial`. Require an active account and open archive. Check `core.getCapabilities` first. Dart clients use `NetworkSession` and optional `ReconnectSession`. The Rust session owns the listener. It never gives peers access to the API pipes.
 
 | Operation | Contract |
@@ -219,7 +232,7 @@ Use `/ip4/<IPv4>/tcp/<port>` for Noise and Yamux or `/ip4/<IPv4>/udp/<port>/quic
 
 A snapshot contains `running` (boolean), `addresses` (array of local strings with the current transport ID) and `peers` (integer count of connected peers). Refresh after a wildcard bind as interfaces can appear later. A transport ID changes with each start. It does not verify a contact card. The default has no mDNS, peer directory, persisted endpoints or automatic redial.
 
-With explicit permission use `network.connect` and the same `address` syntax as `network.dial`. Success means a retry target was accepted. The worker stores up to 32 distinct remote IDs in memory. A new endpoint replaces the old address for the same ID. It attempts promptly and retries disconnected targets on the ten-second comparison timer. A self target or full list returns `NETWORK_UNAVAILABLE`. A one-shot dial does not alter existing retry targets. Stop the listener to cancel all retries. A restarted remote has a different identity and needs a new, independently obtained address.
+With explicit permission use `network.connect` and the same `address` syntax as `network.dial`. Success means a retry target was accepted. The worker stores up to 32 distinct remote IDs in memory. A new endpoint replaces the old address for the same ID. It attempts promptly and retries disconnected targets on the ten-second comparison timer. A self target or full list returns `NETWORK_UNAVAILABLE`. A one-shot dial does not alter existing retry targets. Stop the listener to cancel all retries. A restarted ephemeral remote has a different identity and needs a new, independently obtained address.
 
 [Profile v1](P2P.md) compares inventories on connect and every ten seconds while connected. Peers fetch missing signed blocks newest first across all journals. Live announcements after durable sends are best effort. A connection or a local commit cannot prove recipient delivery. No new JSON notifications are emitted. Refresh archive counters and participant lists explicitly. Chain and tip describe the last local journal check. A local send rechecks continuity before signing. An incoming record never advances a signing checkpoint in the transport worker.
 

@@ -8,11 +8,27 @@ impl Session {
     /// Start a listener at optional IPv4 multiaddress `listen`, defaulting to loopback.
     /// Return bound addresses or an error. Leave the session offline on startup failure.
     pub fn start_network(&mut self, listen: Option<&str>) -> Result<NetworkStatus, NetworkError> {
+        self.bootstrap(listen, false, &[])
+    }
+
+    /// Start a session at `listen` with local mDNS only for explicit `discover`.
+    /// Pin `peers` for retries until stop. Return the initial snapshot or a
+    /// fixed failure without changing the existing listener.
+    pub fn bootstrap(
+        &mut self,
+        listen: Option<&str>,
+        discover: bool,
+        peers: &[String],
+    ) -> Result<NetworkStatus, NetworkError> {
         let live = self.archive.as_mut().ok_or(NetworkError::Closed)?;
         if live.network.is_some() {
             return Err(NetworkError::Running);
         }
-        let network = Network::start(live.replica.clone(), listen)?;
+        let network = if !discover && peers.is_empty() {
+            Network::start(live.replica.clone(), listen)?
+        } else {
+            Network::bootstrap(live.replica.clone(), listen, discover, peers)?
+        };
         let status = network.status()?;
         live.network = Some(network);
         Ok(status)

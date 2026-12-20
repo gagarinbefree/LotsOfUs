@@ -21,7 +21,7 @@ fn network_lifetime() -> Result<(), String> {
     assert!(a.set_history("0".into()).is_err());
     let status = a.start_network(Some("/ip4/127.0.0.1/udp/0/quic-v1".into()))?;
     assert!(a.start_network(None).is_err());
-    b.start_network(None)?;
+    b.bootstrap(None, false, status.addresses.clone())?;
     assert!(b.dial("/ip4/127.0.0.1/tcp/1".into()).is_err());
     b.connect(status.addresses.first().ok_or("address")?.clone())?;
     for _ in 0..200 {

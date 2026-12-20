@@ -5,7 +5,25 @@ import 'package:lotsofus/network.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Simulate a listener without real network access.
-final class _Session implements ReconnectSession {
+final class _Session implements BootstrapSession {
+  /// Last explicit discovery choice.
+  bool advertised = false;
+
+  /// Snapshot of the requested endpoints.
+  List<String> seeds = [];
+
+  /// Record [discover] and [peers] for this [listen] request. Return test state.
+  @override
+  Future<NetworkSnapshot> bootstrap({
+    required String? listen,
+    required bool discover,
+    required List<String> peers,
+  }) {
+    advertised = discover;
+    seeds = peers;
+    return startNetwork(listen: listen);
+  }
+
   /// Chosen interface, absent for local loopback.
   String? binding;
 
@@ -101,9 +119,17 @@ void main() {
     expect(session.retry, isTrue);
     await _press(tester, 'Refresh');
     await _press(tester, 'Stop network');
+    expect(find.text('Discover nearby peers'), findsNothing);
     await _press(tester, 'Allow connections on all interfaces');
+    await _press(tester, 'Discover nearby peers');
+    await tester.enterText(
+      find.byKey(const ValueKey('bootstrap')),
+      'first\nsecond',
+    );
     await _press(tester, 'Start network');
     expect(session.binding, '/ip4/0.0.0.0/tcp/0');
+    expect(session.advertised, isTrue);
+    expect(session.seeds, ['first', 'second']);
     await _press(tester, 'Stop network');
     expect(session.running, isFalse);
   });

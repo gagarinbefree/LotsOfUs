@@ -1,8 +1,8 @@
-# LotsOfUs client 0.14.0
+# LotsOfUs client 0.15.0
 
 ## Public API
 
-This Flutter app is the reference client of [LotsOfUs Client API 1.5.0](../README.md#client-api-150). The engine, API and app share one repository. The native bridge depends only on the public API crate and flutter_rust_bridge. The optional JSON process is for other clients and is never needed by Flutter.
+This Flutter app is the reference client of [LotsOfUs Client API 1.6.0](../README.md#client-api-160). The engine, API and app share one repository. The native bridge depends only on the public API crate and flutter_rust_bridge. The optional JSON process is for other clients and is never needed by Flutter.
 
 ```text
 Widgets -> AccountCore / ClientApi -> native_core.dart -> client/rust -> lotsofus-api -> lotsofus-core
@@ -33,6 +33,8 @@ The [chat screens](lib/chat.dart) use `MessagingSession` for every operation. Th
 ## Direct connections
 
 Open **Peer network** after saving a device. Leave **Allow connections on all interfaces** off for local tests. Enable it on the receiving device only when you intend to expose signed history on every IPv4 interface. Start both listeners. Select and copy the first device's reachable address including its peer ID. Paste it on the second device, select **Connect** and use **Refresh** to check the count. Exchange public contact cards separately.
+
+Enter full addresses in **Startup peers** before starting to retry them until stop. On trusted networks **Discover nearby peers** is available only after allowing all interfaces. Enabling mDNS makes your presence visible. Stop and start again to change these settings. The optional API interface is `BootstrapSession`.
 
 Before selecting **Connect**, check **Reconnect until stopped** to keep trying that address when disconnected. Each retry still requires the original peer ID. The visible conversation list and thread check every two seconds. Reading older messages defers updates until you return to the bottom. **Refresh** remains available. Open **Network active** and select **Stop network** to disconnect. Restarting requires fresh addresses and consent. The [network screen](lib/network.dart) uses `NetworkSession` with optional `ReconnectSession` support. See [the contract](../docs/API.md#peer-network) for QUIC support and limitations.
 

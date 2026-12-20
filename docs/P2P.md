@@ -1,10 +1,10 @@
 # LotsOfUs peer exchange v1
 
-The application 0.14.0 profile complements [block 0.2](CLIENTS.md) and [LOT v1](LOT.md). Peers exchange individual signed records unchanged. Keep local offsets, filenames, decryption keys and recovery words off the network.
+The application 0.15.0 profile complements [block 0.2](CLIENTS.md) and [LOT v1](LOT.md). Peers exchange individual signed records unchanged. Keep local offsets, filenames, decryption keys and recovery words off the network.
 
 ## Connection
 
-The CLI and [Client API 1.5.0](API.md#peer-network) share the same wire protocol. Embedded sessions use direct IPv4 multiaddresses with explicit dials and no mDNS. The API adds local controls only. Explicit retry targets are scoped to a single listener lifetime and keep the original peer ID. A local cutoff change restarts inventory comparisons. Use separate directories for independent peers.
+The CLI and [Client API 1.6.0](API.md#peer-network) share the same wire protocol. Embedded sessions use direct IPv4 multiaddresses with explicit dials, optional startup peers and separately authorized mDNS. The API adds local controls only. Explicit retry targets are scoped to a single listener lifetime and keep the original peer ID. A local cutoff change restarts inventory comparisons. Use separate directories for independent peers.
 
 Use libp2p multiaddresses ending in `/p2p/<PeerId>`. Verify the specified PeerId on connect.
 
@@ -15,7 +15,7 @@ Use libp2p multiaddresses ending in `/p2p/<PeerId>`. Verify the specified PeerId
 
 Replace PORT with the desired port. Listen port 0 lets the OS allocate one. The console prints the resolved port. A PeerId identifies a transport independently of the message author. It is ephemeral unless a console node explicitly uses a [profile](../node/README.md). Repeat `--peer` for multiple addresses and reconnection attempts during this process.
 
-The default listener uses TCP on 127.0.0.1. Explicitly select a reachable interface for cross-machine tests. Optional `--mdns` enables standard local libp2p mDNS discovery and direct dialing. Both sides may dial. Explicit addresses work without mDNS. Any connected protocol participant can access the retained archive. There is no private group access control.
+The default listener uses TCP on 127.0.0.1. Explicitly select a reachable interface for cross-machine tests. Optional `--mdns` enables standard local libp2p mDNS discovery and direct dialing. For [mDNS discovery](adr/0019-discovery.md), the lower PeerId initiates the dial. Both sides can initiate explicit connections. Explicit addresses work without mDNS. Any connected protocol participant can access the retained archive. There is no private group access control.
 
 ## Request synchronization
 

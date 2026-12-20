@@ -24,6 +24,7 @@ const METHODS: &[&str] = &[
     "account.resumeDevice",
     "account.forgetDevice",
     "network.start",
+    "network.bootstrap",
     "network.dial",
     "network.connect",
     "network.status",
@@ -251,8 +252,10 @@ fn dispatch(session: &mut Option<Session>, method: &str, params: Value) -> Resul
             Ok(json!({"name":draft.name,"tooLong":draft.too_long}))
         }
         "messages.verifiedNickname" => inspect(&argument(params, "block")?),
-        "network.start" | "network.connect" | "network.dial" | "network.status"
-        | "network.stop" => networking(session.as_mut().ok_or(EMPTY)?, method, params),
+        "network.bootstrap" | "network.start" | "network.connect" | "network.dial"
+        | "network.status" | "network.stop" => {
+            networking(session.as_mut().ok_or(EMPTY)?, method, params)
+        }
         "history.get" | "history.set" | "history.maintain" => {
             history(session.as_mut().ok_or(EMPTY)?, method, params)
         }
@@ -426,6 +429,22 @@ fn networking(session: &mut Session, method: &str, mut params: Value) -> Result<
             .dial(&argument(params, "address")?)
             .map(|()| Value::Bool(true)),
         "network.stop" if params == json!({}) => session.stop_network().map(|()| Value::Bool(true)),
+        "network.bootstrap" => {
+            let listen = optional(&mut params, "listen")?;
+            let fields = params.as_object_mut().ok_or(PARAMS)?;
+            let discover = fields
+                .remove("discover")
+                .and_then(|v| v.as_bool())
+                .ok_or(PARAMS)?;
+            let peers: Vec<String> = serde_json::from_value(fields.remove("peers").ok_or(PARAMS)?)
+                .map_err(|_| PARAMS)?;
+            if !fields.is_empty() {
+                return Err(PARAMS);
+            }
+            session
+                .bootstrap(listen.as_deref(), discover, &peers)
+                .map(|s| json!({"running":s.running,"addresses":s.addresses,"peers":s.peers}))
+        }
         "network.start" | "network.status" => {
             let listen = if method == "network.start" {
                 optional(&mut params, "listen")?

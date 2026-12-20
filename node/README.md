@@ -30,7 +30,7 @@ docker run --rm -it --network host -v lots-history:/archive \
 bash node/smoke.sh
 ```
 
-The example profile must be readable by UID 65532. A new named volume inherits the image directory ownership. Preserve the volume between launches. The smoke check runs offline after build, uses a disposable volume and verifies the ID across two container starts. For the remote launcher use `tools/simulator.ps1 -Login USER -CheckNode` with optional `-DockerContext NAME`. Use the same private host configuration as the [simulation guide](../simulator/README.md).
+The example profile must be readable by UID 65532. A new named volume inherits the image directory ownership. Preserve the volume between launches. After building, the smoke check verifies the ID across two container starts on a disposable volume. It then tests mDNS and two-way synchronization between two containers on an isolated Docker network. For the remote launcher use `tools/simulator.ps1 -Login USER -CheckNode` with optional `-DockerContext NAME`. Use the same private host configuration as the [simulation guide](../simulator/README.md).
 
 ## Contributors
 

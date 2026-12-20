@@ -1,6 +1,6 @@
 # LotsOfUs roadmap
 
-LotsOfUs 0.14.0 adds a standalone archive node. Messenger supports session retries, live conversation updates and local history settings through [Client API 1.5.0](docs/API.md).
+LotsOfUs 0.15.0 adds opt-in local discovery and startup peers. Messenger supports session retries, live conversation updates and local history settings through [Client API 1.6.0](docs/API.md).
 
 ## First checkpoint
 
@@ -25,7 +25,7 @@ Synthetic tests cover registration, identity recovery and reading recent incomin
 | Session controls, implemented in 0.13.0 | [Retry pinned peers, refresh active views and set local history](docs/adr/0017-foreground-sync.md). Verify real stream interruption, a protected expired checkpoint and restoration from a complete peer. |
 | Next client work | Test network changes and safe recovery on physical devices. Test accessibility, themes, background behavior, restarts and reading position. |
 | 8. Standalone node, 0.14.0 | [Configured node](node/README.md) for Linux, Windows and Docker with restart checks. |
-| 0.15.0 | Opt-in LAN discovery and bootstrap. |
+| 0.15.0, implemented | Opt-in LAN discovery and bootstrap. |
 | 0.16.0 | Relay circuits, NAT traversal and direct connection upgrades. |
 | 0.17.0 | Android foreground service and notifications. |
 | 0.18.0 | Network history retrieval after phrase recovery. |
