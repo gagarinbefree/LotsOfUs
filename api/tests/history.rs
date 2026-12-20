@@ -18,9 +18,17 @@ fn local_history() -> Result<(), E> {
     for value in ["0", "01", "4294967296", "", "+7"] {
         assert_eq!(device.set_history(value), Err(E::InvalidDays));
     }
-    device
-        .import_block(include_bytes!("../../interop/sample.bin"))
+    // The published vector is present even in a clean checkout without CLI examples.
+    let vectors: serde_json::Value =
+        serde_json::from_str(include_str!("../../interop/vectors.json"))
+            .map_err(|_| E::Unavailable)?;
+    let hex = vectors["bobToAliceHex"].as_str().ok_or(E::Unavailable)?;
+    let bytes = (0..hex.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&hex[i..i + 2], 16))
+        .collect::<Result<Vec<_>, _>>()
         .map_err(|_| E::Unavailable)?;
+    device.import_block(&bytes).map_err(|_| E::Unavailable)?;
     let report = device.set_history("1")?;
     assert_eq!((report.removed, report.preserved), (1, 0));
     device.close_archive().map_err(|_| E::Unavailable)?;

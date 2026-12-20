@@ -167,9 +167,7 @@ fn pin(server: &mut Server, pins: &mut Vec<Multiaddr>, addr: Multiaddr) -> bool 
     } else {
         return false;
     }
-    if !server.swarm.is_connected(&id) {
-        let _ = server.swarm.dial(addr);
-    }
+    server.dial_pinned(id, addr);
     true
 }
 
@@ -227,4 +225,25 @@ async fn run(
             _ = timer.tick() => server.tick(&pins),
         }
     }
+}
+
+/// Exercise duplicate requests before the swarm has polled its first dial.
+/// Return success once both pins and the retry tick share one pending connection.
+#[tokio::test]
+async fn concurrent_pins() -> Result<(), Failure> {
+    let mut server = Server {
+        swarm: build(false)?,
+        console: false,
+        active: HashMap::new(),
+    };
+    let mut pins = Vec::new();
+    let addr: Multiaddr = "/ip4/127.0.0.1/udp/12345/quic-v1".parse()?;
+    let peer = addr.with(Protocol::P2p(libp2p::PeerId::random()));
+    assert!(pin(&mut server, &mut pins, peer.clone()));
+    assert!(pin(&mut server, &mut pins, peer));
+    server.tick(&pins);
+    assert_eq!(pins.len(), 1);
+    let info = server.swarm.network_info();
+    assert_eq!(info.connection_counters().num_pending_outgoing(), 1);
+    Ok(())
 }

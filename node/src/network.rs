@@ -353,14 +353,23 @@ impl Server {
         Ok(())
     }
 
+    /// Dial only the supplied `addr` for `peer` when disconnected and idle.
+    /// Leave an existing attempt in place and let the next tick retry failures.
+    fn dial_pinned(&mut self, peer: PeerId, addr: Multiaddr) {
+        use libp2p::swarm::dial_opts::{DialOpts, PeerCondition};
+        let opts = DialOpts::peer_id(peer)
+            .condition(PeerCondition::DisconnectedAndNotDialing)
+            .addresses(vec![addr])
+            .build();
+        let _ = self.swarm.dial(opts);
+    }
+
     /// Periodic comparison repairs lost announcements and redials configured bootstrap addresses.
     /// Retry the bootstrap addresses in `peers` and schedule inventory comparisons.
     fn tick(&mut self, peers: &[Multiaddr]) {
         for addr in peers {
-            if let Some(Protocol::P2p(peer)) = addr.iter().last()
-                && !self.swarm.is_connected(&peer)
-            {
-                let _ = self.swarm.dial(addr.clone());
+            if let Some(Protocol::P2p(peer)) = addr.iter().last() {
+                self.dial_pinned(peer, addr.clone());
             }
         }
         for id in self.swarm.connected_peers().copied().collect::<Vec<_>>() {
