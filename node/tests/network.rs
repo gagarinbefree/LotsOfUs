@@ -27,8 +27,19 @@ impl Peer {
     /// Supply explicit bootstrap parameters to the child process.
     /// Return a child using archive `dir`, address `listen` and extra CLI `options`, or a startup error.
     fn configured(dir: &Path, listen: &str, options: &[&str]) -> Result<Self, Box<dyn Error>> {
+        Self::launch("--serve", dir, listen, options)
+    }
+
+    /// Start `mode` in `dir`, binding `listen` with additional `options`.
+    /// Return the child after it publishes its first local address.
+    fn launch(
+        mode: &str,
+        dir: &Path,
+        listen: &str,
+        options: &[&str],
+    ) -> Result<Self, Box<dyn Error>> {
         let mut child = Command::new(env!("CARGO_BIN_EXE_lotsofus-node"))
-            .arg("--serve")
+            .arg(mode)
             .arg(dir)
             .args(["--listen", listen])
             .args(options)
@@ -105,6 +116,85 @@ impl Drop for Peer {
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
+}
+
+/// Poll `worker` for one complete reservation without exposing endpoint data.
+/// Return the circuit or fail after two maintenance periods.
+fn reservation(
+    worker: &lotsofus_node::network::embedded::Network,
+) -> Result<String, Box<dyn Error>> {
+    for _ in 0..440 {
+        if let Some(addr) = worker
+            .status()
+            .map_err(|_| "status")?
+            .addresses
+            .into_iter()
+            .find(|a| a.contains("/p2p-circuit/"))
+        {
+            return Ok(addr);
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    Err("reservation timeout".into())
+}
+
+/// Validate both transport pins and resume a failed reservation automatically.
+/// Return after a genuine circuit, preserving the local listener across downtime.
+#[test]
+fn circuit_retries() -> Result<(), Box<dyn Error>> {
+    use lotsofus_core::sync::Replica;
+    use lotsofus_node::network::embedded::Network;
+    use std::sync::{Arc, Mutex};
+    let temp = tempfile::tempdir()?;
+    let root = temp.path().join("relay");
+    let server = Peer::launch("--relay", &root, "/ip4/127.0.0.1/tcp/0", &[])?;
+    let address = server.address.clone();
+    let bind = address.split_once("/p2p/").ok_or("missing pin")?.0;
+    server.stop()?;
+    let one = Arc::new(Mutex::new(Replica::new(DiskArchive::open(
+        &temp.path().join("one"),
+    )?)));
+    let two = Arc::new(Mutex::new(Replica::new(DiskArchive::open(
+        &temp.path().join("two"),
+    )?)));
+    let receiver = Network::relay(one, None, &address).map_err(|_| "receiver")?;
+    std::thread::sleep(Duration::from_millis(600));
+    let server = Peer::launch("--relay", &root, bind, &[])?;
+    assert_eq!(server.address, address);
+    let route = reservation(&receiver)?;
+    let sender = Network::relay(two, None, &address).map_err(|_| "sender")?;
+    reservation(&sender)?;
+    assert!(sender.dial(&format!("{route}/p2p-circuit"), true).is_err());
+    let wrong = route.replacen("/tcp/", "/tcp/1/p2p/", 1);
+    assert!(sender.dial(&wrong, false).is_err());
+    sender.dial(&route, true).map_err(|_| "dial")?;
+    server.until("circuit")?;
+    server.stop()?;
+    for _ in 0..100 {
+        if !receiver
+            .status()
+            .map_err(|_| "status")?
+            .addresses
+            .iter()
+            .any(|a| a.contains("/p2p-circuit/"))
+        {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(
+        receiver
+            .status()
+            .map_err(|_| "status")?
+            .addresses
+            .iter()
+            .all(|a| !a.contains("/p2p-circuit/"))
+    );
+    let restarted = Peer::launch("--relay", &root, bind, &[])?;
+    assert_eq!(reservation(&receiver)?, route);
+    restarted.stop()?;
+    assert!(receiver.status().map_err(|_| "stopped")?.running);
+    Ok(())
 }
 
 /// Require a stable transport ID, automatic bootstrap and fail-closed key loading.

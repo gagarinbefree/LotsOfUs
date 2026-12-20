@@ -141,6 +141,11 @@ abstract class Enrollment implements RustOpaqueInterface {
     required String number,
   });
 
+  /// Bind `listen` and request relay service at pinned `address`.
+  /// Return the local snapshot or a fixed failure without secret diagnostics.
+  /// Network operations use only the public session API.
+  Future<NetworkView> relay({String? listen, required String address});
+
   /// Persist this confirmed device in `slot`. Return false if the OS or API refuses.
   /// Expose public identifiers and restrict backup access to the review step.
   Future<bool> rememberDevice({required String slot});

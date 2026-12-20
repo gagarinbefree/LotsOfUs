@@ -5,7 +5,20 @@ import 'package:lotsofus/network.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Simulate a listener without real network access.
-final class _Session implements BootstrapSession {
+final class _Session implements RelaySession {
+  /// Last explicit reservation target.
+  String? via;
+
+  /// Record [address] and bind the test listener at [listen]. Return its state.
+  @override
+  Future<NetworkSnapshot> relay({
+    required String? listen,
+    required String address,
+  }) {
+    via = address;
+    return startNetwork(listen: listen);
+  }
+
   /// Last explicit discovery choice.
   bool advertised = false;
 
@@ -132,5 +145,14 @@ void main() {
     expect(session.seeds, ['first', 'second']);
     await _press(tester, 'Stop network');
     expect(session.running, isFalse);
+    await tester.enterText(find.byKey(const ValueKey('relay')), 'endpoint');
+    final seeds = find.byKey(const ValueKey('bootstrap'));
+    await tester.enterText(seeds, 'seed');
+    await _press(tester, 'Start network');
+    expect(session.running, isFalse);
+    await tester.enterText(seeds, '');
+    await _press(tester, 'Start network');
+    expect(session.running, isTrue);
+    expect(session.via, 'endpoint');
   });
 }

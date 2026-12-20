@@ -1,4 +1,6 @@
 //! Opt-in libp2p adapter shared by the console's local and LAN modes.
+/// Independent Circuit Relay v2 process.
+pub mod circuit;
 /// Lifecycle for clients sharing a locked archive with the swarm.
 pub mod embedded;
 /// Explicit opt-in to a stable transport identity and local bootstrap configuration.
@@ -43,7 +45,9 @@ struct Options {
 /// Return the parsed peer address from `value` or reject an absent or invalid peer identifier.
 fn remote(value: &str) -> Result<Multiaddr, Failure> {
     let addr: Multiaddr = value.parse()?;
-    if !matches!(addr.iter().last(), Some(Protocol::P2p(_))) {
+    if addr.iter().any(|p| p == Protocol::P2pCircuit)
+        || !matches!(addr.iter().last(), Some(Protocol::P2p(_)))
+    {
         return Err("missing peer id".into());
     }
     Ok(addr)
@@ -85,6 +89,9 @@ fn options(args: &[OsString]) -> Result<Options, Failure> {
 /// Combine bounded request-response, live announcements and optional multicast discovery.
 #[derive(NetworkBehaviour)]
 struct Behaviour {
+    routes: libp2p::relay::client::Behaviour,
+    identify: Toggle<libp2p::identify::Behaviour>,
+    upgrade: Toggle<libp2p::dcutr::Behaviour>,
     sync: rr::Behaviour<Codec>,
     live: gossip::Behaviour,
     discovery: Toggle<mdns::tokio::Behaviour>,
@@ -94,14 +101,20 @@ struct Behaviour {
 /// Generate a new transport identity per start, independent of message signing keys.
 /// Use `discover` to enable local discovery. Return the configured swarm or a setup error.
 fn build(discover: bool) -> Result<Swarm<Behaviour>, Failure> {
-    build_with(discover, libp2p::identity::Keypair::generate_ed25519())
+    build_with(
+        discover,
+        libp2p::identity::Keypair::generate_ed25519(),
+        false,
+    )
 }
 
 /// Bind transport credentials from `identity` and enable mDNS only for `discover`.
+/// Enable Identify and DCUtR only with explicit `traversal` consent.
 /// Return an idle swarm or a transport initialization failure.
 fn build_with(
     discover: bool,
     identity: libp2p::identity::Keypair,
+    traversal: bool,
 ) -> Result<Swarm<Behaviour>, Failure> {
     let mut swarm = SwarmBuilder::with_existing_identity(identity)
         .with_tokio()
@@ -111,7 +124,8 @@ fn build_with(
             yamux::Config::default,
         )?
         .with_quic()
-        .with_behaviour(|key| -> Result<Behaviour, Failure> {
+        .with_relay_client(noise::Config::new, yamux::Config::default)?
+        .with_behaviour(|key, routes| -> Result<Behaviour, Failure> {
             let config = gossip::ConfigBuilder::default()
                 .validation_mode(gossip::ValidationMode::Anonymous)
                 .validate_messages()
@@ -137,9 +151,14 @@ fn build_with(
                 connection_limits::ConnectionLimits::default()
                     .with_max_established(Some(32))
                     .with_max_pending_incoming(Some(16))
-                    .with_max_established_per_peer(Some(1)),
+                    .with_max_established_per_peer(Some(if traversal { 2 } else { 1 })),
             );
             Ok(Behaviour {
+                routes,
+                identify: traversal.then(|| circuit::identification(key)).into(),
+                upgrade: traversal
+                    .then(|| libp2p::dcutr::Behaviour::new(key.public().to_peer_id()))
+                    .into(),
                 sync,
                 live,
                 discovery,
@@ -324,12 +343,20 @@ impl Server {
             } => {
                 self.active.remove(&peer_id);
             }
+            SwarmEvent::Behaviour(BehaviourEvent::Identify(event)) => drop(event),
+            SwarmEvent::Behaviour(BehaviourEvent::Routes(event)) => {
+                let _ = event;
+            }
+            SwarmEvent::Behaviour(BehaviourEvent::Upgrade(event)) => {
+                let _ = event;
+            }
             SwarmEvent::Behaviour(BehaviourEvent::Sync(event)) => self.exchange(replica, event),
             SwarmEvent::Behaviour(BehaviourEvent::Live(event)) => self.live(replica, event),
             SwarmEvent::Behaviour(BehaviourEvent::Discovery(mdns::Event::Discovered(peers))) => {
                 for (id, address) in peers {
                     // Simultaneous TCP dials may lose both connections to the one-per-peer limit.
-                    if self.swarm.local_peer_id() < &id
+                    if !address.iter().any(|p| p == Protocol::P2pCircuit)
+                        && self.swarm.local_peer_id() < &id
                         && (self.nearby.len() < 32 || self.nearby.contains_key(&id))
                         && let Ok(addr) = address.with_p2p(id)
                     {
@@ -444,7 +471,7 @@ pub async fn serve(root: &Path, args: &[OsString]) -> Result<(), Failure> {
         eprintln!("archive needs inspection");
     }
     let mut swarm = if opts.persistent {
-        build_with(opts.discover, profile::identity(root)?)?
+        build_with(opts.discover, profile::identity(root)?, false)?
     } else {
         build(opts.discover)?
     };

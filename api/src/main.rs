@@ -25,6 +25,7 @@ const METHODS: &[&str] = &[
     "account.forgetDevice",
     "network.start",
     "network.bootstrap",
+    "network.relay",
     "network.dial",
     "network.connect",
     "network.status",
@@ -252,8 +253,8 @@ fn dispatch(session: &mut Option<Session>, method: &str, params: Value) -> Resul
             Ok(json!({"name":draft.name,"tooLong":draft.too_long}))
         }
         "messages.verifiedNickname" => inspect(&argument(params, "block")?),
-        "network.bootstrap" | "network.start" | "network.connect" | "network.dial"
-        | "network.status" | "network.stop" => {
+        "network.relay" | "network.bootstrap" | "network.start" | "network.connect"
+        | "network.dial" | "network.status" | "network.stop" => {
             networking(session.as_mut().ok_or(EMPTY)?, method, params)
         }
         "history.get" | "history.set" | "history.maintain" => {
@@ -429,6 +430,12 @@ fn networking(session: &mut Session, method: &str, mut params: Value) -> Result<
             .dial(&argument(params, "address")?)
             .map(|()| Value::Bool(true)),
         "network.stop" if params == json!({}) => session.stop_network().map(|()| Value::Bool(true)),
+        "network.relay" => {
+            let listen = optional(&mut params, "listen")?;
+            session
+                .relay(listen.as_deref(), &argument(params, "address")?)
+                .map(|s| json!({"running":s.running,"addresses":s.addresses,"peers":s.peers}))
+        }
         "network.bootstrap" => {
             let listen = optional(&mut params, "listen")?;
             let fields = params.as_object_mut().ok_or(PARAMS)?;

@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.16.0. Circuit relay and direct upgrades
+
+- Added a dedicated optional Circuit Relay v2 process and Client API 1.7.0. Messenger can reserve a circuit through a chosen TCP endpoint, exchange encrypted records and attempt direct connection upgrades.
+- Relay mode discloses network addresses. Existing listeners stay direct. No change to keys, LOT v1, P2P synchronization v1 or signed records. This is a prototype with no guarantee of traversing a particular NAT.
+
 ## 0.15.0. Opt-in LAN discovery and startup peers
 
 - Added Client API 1.6.0 with `network.bootstrap`. Validate the complete list before creating a listener. No public directories or default seeds.

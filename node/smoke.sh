@@ -15,6 +15,10 @@ for pass in 1 2; do
     if [[ $pass = 1 ]]; then previous=$id; else test "$id" = "$previous"; fi
 done
 echo 'Docker restart verified'
+# The dedicated relay starts without joining an archive swarm.
+{ sleep 1; printf 'quit\n'; } | docker run --rm -i --network none "$tag" \
+    --relay /archive --listen /ip4/127.0.0.1/tcp/0 | grep '^stopped' >/dev/null
+echo 'Docker circuit service verified'
 
 # Verify discovery without sending announcements onto the host LAN.
 network=$(docker network create --internal "lots-lan-$$")

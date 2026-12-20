@@ -4,7 +4,7 @@ use lotsofus_node::{network, read_block};
 use std::{path::Path, process::ExitCode};
 
 /// Describe available commands without exposing arguments.
-const USAGE: &str = "Usage: lotsofus-node [--version | --self-test | --recovery-check | --archive-check DIR | --import-block DIR FILE | --serve DIR [--config FILE] [--listen ADDRESS] [--peer ADDRESS]... [--mdns] [--history DAYS|all] | --help]";
+const USAGE: &str = "Usage: lotsofus-node [--relay DIR --listen ADDRESS | --version | --self-test | --recovery-check | --archive-check DIR | --import-block DIR FILE | --serve DIR [--config FILE] [--listen ADDRESS] [--peer ADDRESS]... [--mdns] [--history DAYS|all] | --help]";
 
 /// Dispatch commands without logging file contents or account secrets.
 /// Read process arguments and return an exit code indicating success, invalid usage or command failure.
@@ -31,6 +31,12 @@ fn main() -> ExitCode {
                 return ExitCode::FAILURE;
             }
             println!("offline recovery: ok");
+        }
+        [arg, root, flag, listen] if arg == "--relay" && flag == "--listen" => {
+            if network::circuit::serve(Path::new(root), &listen.to_string_lossy()).is_err() {
+                eprintln!("unable to run circuit relay");
+                return ExitCode::FAILURE;
+            }
         }
         [arg, root, options @ ..] if arg == "--serve" => {
             if network::serve(Path::new(root), options).is_err() {

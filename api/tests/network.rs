@@ -66,6 +66,12 @@ fn two_peers() -> Result<(), E> {
     a.stop_network()?;
     a.stop_network()?;
     assert!(!a.network_status()?.running);
+    assert_eq!(b.relay(None, addr), Err(E::Running));
+    b.stop_network()?;
+    assert_eq!(b.relay(None, addr), Err(E::Address));
+    let endpoint = b.start_network(None)?.addresses.remove(0);
+    assert!(a.relay(None, &endpoint)?.running);
+    a.stop_network()?;
     b.close_archive().map_err(|_| E::Unavailable)?;
     assert_eq!(b.network_status(), Err(E::Closed));
     assert_eq!(

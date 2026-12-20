@@ -156,6 +156,16 @@ abstract interface class BootstrapSession implements ReconnectSession {
   });
 }
 
+/// Optional API 1.7 transport using a single approved Circuit Relay v2 endpoint.
+abstract interface class RelaySession implements BootstrapSession {
+  /// Start at [listen] and request a reservation from [address]. Return the
+  /// local snapshot. Poll status for a circuit address after the relay accepts.
+  Future<NetworkSnapshot> relay({
+    required String? listen,
+    required String address,
+  });
+}
+
 /// Public retention choice and counts for one local cleanup pass.
 typedef HistoryReport = ({String days, String removed, String preserved});
 

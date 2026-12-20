@@ -35,6 +35,9 @@ class _NetworkPageState extends State<NetworkPage> {
   /// Unsaved startup addresses, one per line.
   final _seeds = TextEditingController();
 
+  /// Pinned relay endpoint for this launch only.
+  final _relay = TextEditingController();
+
   /// Apply retry consent only to the next requested connection.
   bool _retry = false;
 
@@ -54,6 +57,7 @@ class _NetworkPageState extends State<NetworkPage> {
   /// Release the temporary address while leaving the session in control of the network.
   @override
   void dispose() {
+    _relay.dispose();
     _seeds.dispose();
     _address.dispose();
     super.dispose();
@@ -75,14 +79,19 @@ class _NetworkPageState extends State<NetworkPage> {
         _notice = notice;
         _external = false;
         _discover = false;
-        if (state.running) _seeds.clear();
+        if (state.running) {
+          _seeds.clear();
+          _relay.clear();
+        }
         _retry = false;
       });
     } on Object catch (error) {
       if (!mounted) return;
       final t = Strings.of(context);
       setState(() {
-        _notice = error is ArchiveException && error.code == 'INVALID_ADDRESS'
+        _notice = error is ArchiveException && error.code == 'RELAY_CONFLICT'
+            ? t.relayConflict
+            : error is ArchiveException && error.code == 'INVALID_ADDRESS'
             ? t.badAddress
             : t.netFailure;
       });
@@ -101,7 +110,12 @@ class _NetworkPageState extends State<NetworkPage> {
         .map((line) => line.trim())
         .where((line) => line.isNotEmpty)
         .toList();
-    if (session is BootstrapSession && (_discover || peers.isNotEmpty)) {
+    if (session is RelaySession && _relay.text.trim().isNotEmpty) {
+      if (_discover || peers.isNotEmpty) {
+        throw const ArchiveException('RELAY_CONFLICT');
+      }
+      await session.relay(listen: listen, address: _relay.text.trim());
+    } else if (session is BootstrapSession && (_discover || peers.isNotEmpty)) {
       await session.bootstrap(
         listen: listen,
         discover: _external && _discover,
@@ -211,6 +225,22 @@ class _NetworkPageState extends State<NetworkPage> {
                     labelText: t.bootstrapPeers,
                     helperText: t.bootstrapHint,
                     helperMaxLines: 3,
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (widget.session is RelaySession) ...[
+                TextField(
+                  key: const ValueKey('relay'),
+                  controller: _relay,
+                  enabled: !_busy,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  decoration: InputDecoration(
+                    labelText: t.relayEndpoint,
+                    helperText: t.relayNotice,
+                    helperMaxLines: 7,
                     border: const OutlineInputBorder(),
                   ),
                 ),

@@ -1,6 +1,6 @@
-# LotsOfUs Client API 1.6.0
+# LotsOfUs Client API 1.7.0
 
-LotsOfUs 0.15.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
+LotsOfUs 0.16.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
 
 ## Choose an adapter
 
@@ -25,7 +25,7 @@ Send exactly `jsonrpc` with value `"2.0"`, `id` as an unsigned 64-bit integer, `
 
 ```json
 {"jsonrpc":"2.0","id":1,"method":"core.getVersion"}
-{"jsonrpc":"2.0","id":1,"result":{"apiVersion":"1.6.0"}}
+{"jsonrpc":"2.0","id":1,"result":{"apiVersion":"1.7.0"}}
 {"jsonrpc":"2.0","id":2,"method":"account.getProfile"}
 {"jsonrpc":"2.0","id":2,"error":{"code":-32001,"message":"NO_SESSION"}}
 ```
@@ -61,6 +61,7 @@ Both public identifiers encode 32 bytes as 64 lowercase hexadecimal characters. 
 | `messages.list` | `accountId`, optional `before` and `limit` | Array of messages, newest first | `list_messages` |
 | `conversations.list` | None | Local contacts and readable threads in activity order | `conversations` |
 | `network.start` | Optional `listen` | Listener snapshot after binding | `start_network` |
+| `network.relay` | Pinned TCP relay `address`, optional `listen` | Local listener snapshot | `relay` |
 | `network.bootstrap` | Optional `listen`, required `discover` and `peers` | Listener snapshot | `bootstrap` |
 | `network.status` | None | `running`, `addresses` and `peers` | `network_status` |
 | `network.dial` | `address` with peer ID | `true` when scheduled | `dial` |
@@ -207,6 +208,17 @@ For manual exchange between two archives transfer only the signed bytes from `ar
 
 ## Peer network
 
+Client API 1.7.0 adds `network.relay` and the optional Dart `RelaySession`. Require informed consent to reveal network endpoints for [Circuit Relay v2 and direct upgrades](P2P.md#circuit-relay-v2). Start only when stopped. Pass a pinned direct TCP `address` for the relay plus optional local `listen` using the rules of `network.start`. No discovery or startup list is implied. Local success has the same result as `network.start`. A reservation is asynchronous. Poll `network.status` for a circuit endpoint. A lost reservation is retried on the ten-second timer until stop. Counts include relay connections and do not indicate delivery.
+
+Only a relay-enabled listener accepts a circuit through its own selected endpoint in `network.dial` or `network.connect`. Use the exact returned route, including both IDs. A malformed address, wrong relay or nested circuit yields `INVALID_ADDRESS`. Unknown fields yield `INVALID_PARAMS`. Clients on earlier API versions can keep using direct connections. Example negative vector for a stopped session with an open archive follows.
+
+```json
+{"jsonrpc":"2.0","id":66,"method":"network.relay","params":{"address":"/ip4/127.0.0.1/tcp/4101"}}
+{"jsonrpc":"2.0","id":66,"error":{"code":-32024,"message":"INVALID_ADDRESS"}}
+```
+
+See the [independent caller](../interop/client-api.test.mjs) for dynamic addresses, two-way replication and an exchange after relay termination.
+
 Client API 1.6.0 adds `network.bootstrap` and the optional Dart `BootstrapSession`. Pass a JSON boolean `discover` and an array `peers` of 0 to 32 pinned address strings. The optional `listen` follows `network.start`. Check the advertised capability before calling. Earlier clients continue to work unchanged.
 
 With `discover: true`, require explicit user consent, bind IPv4 0.0.0.0, announce via mDNS and dial discovered peers. This can expose your presence and archive across connected interfaces. No discovered endpoint becomes a saved contact. A missing or wrongly typed parameter or extra field returns `INVALID_PARAMS`. An unsupported address, excessive list or discovery on a restricted binding returns `INVALID_ADDRESS` before startup. The entire list is validated first. Pinned retry behavior is identical to `network.connect`. A successful snapshot confirms listener startup only. Stopping forgets all targets. Example vectors follow.
@@ -228,7 +240,7 @@ Client API 1.4.0 introduced four optional methods. Version 1.5.0 adds `network.c
 | **`network.dial`** | Pass one `address` string. A `true` result means a single connection attempt was queued. A failed handshake or unreachable peer can leave the count unchanged. Retry explicitly. |
 | **`network.stop`** | Shut down the worker and all connections. Return `true` even when already stopped. Closing the archive, logging out or ending the process also stops it. |
 
-Use `/ip4/<IPv4>/tcp/<port>` for Noise and Yamux or `/ip4/<IPv4>/udp/<port>/quic-v1` for QUIC. Append `/p2p/<PeerId>` only when dialing. Use a nonzero destination port and a concrete address. Endpoints are limited to 256 UTF-8 bytes. DNS names, relays, additional protocols, multicast and limited broadcast are rejected. Only use the wildcard bind `0.0.0.0` with explicit consent. Loopback restricts incoming connections, while explicit outbound dials can reach other hosts.
+Use `/ip4/<IPv4>/tcp/<port>` for Noise and Yamux or `/ip4/<IPv4>/udp/<port>/quic-v1` for QUIC. Append `/p2p/<PeerId>` only when dialing. Use a nonzero destination port and a concrete address. Endpoints are limited to 256 UTF-8 bytes. DNS names, unselected relays, additional protocols, multicast and limited broadcast are rejected. Only use the wildcard bind `0.0.0.0` with explicit consent. Loopback restricts incoming connections, while explicit outbound dials can reach other hosts.
 
 A snapshot contains `running` (boolean), `addresses` (array of local strings with the current transport ID) and `peers` (integer count of connected peers). Refresh after a wildcard bind as interfaces can appear later. A transport ID changes with each start. It does not verify a contact card. The default has no mDNS, peer directory, persisted endpoints or automatic redial.
 

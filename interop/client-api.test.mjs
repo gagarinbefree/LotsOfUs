@@ -54,7 +54,7 @@ test('Client API v1 rejects malformed input and authenticates a published record
   assert.equal((await raw('{')).error.code, -32700);
   assert.equal((await raw('x'.repeat(140000))).error.code, -32600);
   assert.equal((await raw('{"jsonrpc":"1.0","id":0,"method":"account.logout"}')).error.code, -32600);
-  assert.equal((await call('core.getVersion')).apiVersion, '1.6.0');
+  assert.equal((await call('core.getVersion')).apiVersion, '1.7.0');
   assert.ok((await call('core.getCapabilities')).methods.includes('account.restore'));
   assert.equal(await call('invalid.method'), 'METHOD_NOT_FOUND');
   assert.equal(await call('account.register', { name: 'wrong field' }), 'INVALID_PARAMS');
@@ -265,6 +265,56 @@ test('An obsolete process cannot fork a saved journal', {skip: process.platform 
     await writer.call('account.forgetDevice',{slot});
   }
 });
+/** Validate pinned circuits, traffic in both directions and direct upgrades using context t. */
+test('Relay transports authenticated messages and upgrades the path', {timeout: 80000}, async t => {
+  const root = await mkdtemp(join(tmpdir(), 'lots-circuit-'));
+  const a = await connect(t), b = await connect(t);
+  const relay = spawn(binary.replace('lotsofus-api','lotsofus-node'),
+    ['--relay',join(root,'relay'),'--listen','/ip4/127.0.0.1/tcp/0'], {stdio:['pipe','pipe','pipe']});
+  const exit = once(relay,'exit');
+  const events = createInterface({input:relay.stdout})[Symbol.asyncIterator]();
+  try {
+    const first = await events.next();
+    assert.ok(!first.done && first.value.startsWith('listening '), 'No circuit relay available');
+    const address = first.value.slice('listening '.length);
+    const cards = [];
+    for (const [peer,name] of [[a,'a'],[b,'b']]) {
+      await peer.call('account.register',{nickname:name});
+      await peer.call('account.confirmRecoveryPhrase');
+      await peer.call('archive.open',{root:join(root,name)});
+      cards.push((await peer.call('account.getContactCard')).card);
+      assert.equal(await peer.call('network.relay',{address:'bad'}),'INVALID_ADDRESS');
+      assert.equal((await peer.call('network.relay',{address})).running,true);
+    }
+    let route;
+    await eventually(async () => {
+      route = (await a.call('network.status')).addresses.find(x=>x.includes('/p2p-circuit/'));
+      return route && (await b.call('network.status')).addresses.some(x=>x.includes('/p2p-circuit/'));
+    });
+    assert.ok(route.startsWith(address + '/p2p-circuit/p2p/'));
+    assert.equal(await b.call('network.connect',{address:route+'/p2p-circuit'}),'INVALID_ADDRESS');
+    await a.call('messages.send',{card:cards[1],text:'circuit'});
+    assert.equal(await b.call('network.connect',{address:route}),true);
+    await eventually(async () => (await b.call('archive.status')).indexed==='1');
+    await b.call('messages.send',{card:cards[0],text:'return'});
+    await eventually(async () => (await a.call('archive.status')).indexed==='2');
+    // Require a genuine circuit, then give simultaneous open time to complete.
+    const notification = await events.next();
+    assert.equal(notification.value,'circuit');
+    await new Promise(resolve => setTimeout(resolve,5000));
+    relay.kill();
+    await exit;
+    await a.call('messages.send',{card:cards[1],text:'direct'});
+    await eventually(async () => (await b.call('archive.status')).indexed==='3');
+  } finally {
+    await a.call('account.logout');
+    await b.call('account.logout');
+    if (relay.exitCode===null && relay.signalCode===null) relay.kill();
+    await exit;
+    await rm(root,{force:true,recursive:true});
+  }
+});
+
 /** Wait for the asynchronous condition probe and fail without logging peer data. */
 async function eventually(probe) {
   for (let attempt = 0; attempt < 300; attempt++) {

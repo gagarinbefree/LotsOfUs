@@ -34,6 +34,23 @@ impl Session {
         Ok(status)
     }
 
+    /// Bind `listen` locally and request a circuit reservation from `address`.
+    /// Return the initial snapshot. Poll status for the asynchronous reservation.
+    pub fn relay(
+        &mut self,
+        listen: Option<&str>,
+        address: &str,
+    ) -> Result<NetworkStatus, NetworkError> {
+        let live = self.archive.as_mut().ok_or(NetworkError::Closed)?;
+        if live.network.is_some() {
+            return Err(NetworkError::Running);
+        }
+        let network = Network::relay(live.replica.clone(), listen, address)?;
+        let status = network.status()?;
+        live.network = Some(network);
+        Ok(status)
+    }
+
     /// Return bound addresses and connected peer count or a closed or unavailable error.
     pub fn network_status(&self) -> Result<NetworkStatus, NetworkError> {
         let live = self.archive.as_ref().ok_or(NetworkError::Closed)?;

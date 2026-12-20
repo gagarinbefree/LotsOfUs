@@ -71,6 +71,7 @@ jobs:
           ./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'core/src/sync.rs' -Minimum 95
           ./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'node/src/network.rs' -Minimum 85
           ./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'node/src/network/profile.rs' -Minimum 85
+          ./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'node/src/network/circuit.rs' -Minimum 85
           ./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'node/src/network/embedded.rs' -Minimum 85
           ./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'node/src/codec.rs' -Minimum 85
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

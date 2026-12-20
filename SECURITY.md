@@ -58,6 +58,10 @@ Enabling mDNS advertises presence and can connect unknown devices on the local n
 
 When opting into retries, the same endpoint can observe periodic connection attempts while unreachable. Stop the listener to cancel every target. An address or peer ID change requires fresh consent.
 
+## Optional relay mode
+
+The configured relay and the destination learn transport metadata. Identify and direct upgrades can expose IP addresses even if the upgrade fails. A relay ID authenticates the endpoint, not a contact. Public relays can be abused or exhaust bandwidth. Use a private test network. Do not rely on relay mode for anonymity or availability.
+
 ## Local pruning
 
 Messenger enforces a saved finite window when attaching an archive, including a preference written by the console. Inspect backups before upgrading. A trusted expired tip can anchor the next send when no local records survive. Expanding the window may require fetching earlier records before the next write. See [ADR 0017](docs/adr/0017-foreground-sync.md).

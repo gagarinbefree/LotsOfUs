@@ -69,8 +69,38 @@ fn address(input: &str, remote: bool) -> Result<Multiaddr, NetworkError> {
     Ok(addr)
 }
 
+/// Validate a direct TCP relay endpoint in `input` for reservation.
+/// Return the pinned transport address or a fixed address error.
+fn relay_address(input: &str) -> Result<Multiaddr, NetworkError> {
+    let addr = address(input, true)?;
+    if !matches!(addr.iter().nth(1), Some(Protocol::Tcp(_))) {
+        return Err(NetworkError::Address);
+    }
+    Ok(addr)
+}
+
+/// Parse `input` as a direct target or one circuit through the selected
+/// `relay`. Return only a complete route that pins both transport IDs.
+fn target(input: &str, relay: Option<&Multiaddr>) -> Result<Multiaddr, NetworkError> {
+    if let Some((prefix, suffix)) = input.split_once("/p2p-circuit/") {
+        if input.len() > 256 || Some(&relay_address(prefix)?) != relay {
+            return Err(NetworkError::Address);
+        }
+        let endpoint: Multiaddr = format!("/{suffix}")
+            .parse()
+            .map_err(|_| NetworkError::Address)?;
+        if !matches!(endpoint.iter().next(), Some(Protocol::P2p(_))) || endpoint.iter().count() != 1
+        {
+            return Err(NetworkError::Address);
+        }
+        return input.parse().map_err(|_| NetworkError::Address);
+    }
+    address(input, true)
+}
+
 /// Snapshot of the worker owned by a single open archive. Dropping it joins the worker.
 pub struct Network {
+    relay: Option<Multiaddr>,
     sender: Option<mpsc::Sender<Command>>,
     thread: Option<JoinHandle<()>>,
 }
@@ -103,6 +133,29 @@ impl Network {
         discover: bool,
         peers: &[String],
     ) -> Result<Self, NetworkError> {
+        Self::launch(replica, listen, discover, peers, None)
+    }
+
+    /// Reserve a circuit at pinned `endpoint` for the shared `replica` on
+    /// optional `listen`. Return a worker handle or a startup failure.
+    pub fn relay(
+        replica: Arc<Mutex<Replica>>,
+        listen: Option<&str>,
+        endpoint: &str,
+    ) -> Result<Self, NetworkError> {
+        Self::launch(replica, listen, false, &[], Some(relay_address(endpoint)?))
+    }
+
+    /// Start a worker for `replica` at `listen` using optional `discover`,
+    /// retry `peers` and an explicitly requested `relay`. Return the handle
+    /// after binding locally or fail before leaving a worker attached.
+    fn launch(
+        replica: Arc<Mutex<Replica>>,
+        listen: Option<&str>,
+        discover: bool,
+        peers: &[String],
+        relay: Option<Multiaddr>,
+    ) -> Result<Self, NetworkError> {
         let addr = address(listen.unwrap_or("/ip4/127.0.0.1/tcp/0"), false)?;
         if peers.len() > 32
             || (discover
@@ -116,6 +169,7 @@ impl Network {
             .collect::<Result<Vec<_>, _>>()?;
         let (sender, commands) = mpsc::channel(32);
         let (tx, rx) = reply::channel();
+        let via = relay.clone();
         let worker = thread::Builder::new()
             .name("lots-peer".into())
             .spawn(move || {
@@ -123,11 +177,13 @@ impl Network {
                     .enable_all()
                     .build()
                 {
-                    let _ = runtime.block_on(run(replica, addr, commands, tx, discover, seeds));
+                    let _ =
+                        runtime.block_on(run(replica, addr, commands, tx, discover, seeds, via));
                 }
             })
             .map_err(|_| NetworkError::Unavailable)?;
         let handle = Self {
+            relay,
             sender: Some(sender),
             thread: Some(worker),
         };
@@ -157,7 +213,11 @@ impl Network {
     /// Return scheduling success or a fixed address or worker error.
     pub fn dial(&self, endpoint: &str, retry: bool) -> Result<(), NetworkError> {
         let (tx, rx) = reply::channel();
-        self.send(Command::Dial(address(endpoint, true)?, retry, tx))?;
+        self.send(Command::Dial(
+            target(endpoint, self.relay.as_ref())?,
+            retry,
+            tx,
+        ))?;
         match rx.recv_timeout(Duration::from_secs(5)) {
             Ok(true) => Ok(()),
             _ => Err(NetworkError::Unavailable),
@@ -195,6 +255,7 @@ fn pin(server: &mut Server, pins: &mut Vec<Multiaddr>, addr: Multiaddr) -> bool 
 
 /// Drive `commands` and authenticated traffic for shared `replica`. Bind `addr` and
 /// use `discover` for local discovery, retry `seeds` and signal `ready` after the first listener event. Return on shutdown or a fatal fault.
+/// Request a circuit via `relay` only for an explicitly selected endpoint.
 async fn run(
     replica: Arc<Mutex<Replica>>,
     addr: Multiaddr,
@@ -202,14 +263,23 @@ async fn run(
     ready: reply::Sender<()>,
     discover: bool,
     seeds: Vec<Multiaddr>,
+    relay: Option<Multiaddr>,
 ) -> Result<(), Failure> {
     let mut server = Server {
-        swarm: build(discover)?,
+        swarm: if relay.is_some() {
+            super::build_with(false, libp2p::identity::Keypair::generate_ed25519(), true)?
+        } else {
+            build(discover)?
+        },
         console: false,
         nearby: HashMap::new(),
         active: HashMap::new(),
     };
-    server.swarm.listen_on(addr)?;
+    let local = server.swarm.listen_on(addr)?;
+    if let Some(via) = relay.clone() {
+        server.swarm.listen_on(via.with(Protocol::P2pCircuit))?;
+    }
+    let mut retry_reservation = false;
     let mut window = None;
     let mut pins: Vec<Multiaddr> = Vec::new();
     for seed in seeds {
@@ -226,7 +296,10 @@ async fn run(
                 None=>return Ok(()),
                 Some(Command::Status(tx))=>{
                     let swarm=&server.swarm;
-                    let addresses=swarm.listeners().map(|addr|format!("{addr}/p2p/{}",swarm.local_peer_id())).collect();
+                    let addresses=swarm.listeners().filter_map(|addr|{
+                        let full=addr.clone().with_p2p(*swarm.local_peer_id()).ok()?.to_string();
+                        target(&full,relay.as_ref()).ok().map(|_|full)
+                    }).collect();
                     let _=tx.send(NetworkStatus{running:true,addresses,peers:swarm.connected_peers().count() as u32});
                 }
                 Some(Command::Dial(addr, retry, tx)) => {
@@ -240,7 +313,11 @@ async fn run(
                 Some(Command::Publish(block))=>{let _=server.swarm.behaviour_mut().live.publish(gossip::IdentTopic::new(TOPIC),block);}
             },
             event=server.swarm.select_next_some()=>{
-                if matches!(event,SwarmEvent::NewListenAddr{..}) && let Some(tx)=ready.take(){let _=tx.send(());}
+                if matches!(event,SwarmEvent::NewListenAddr{listener_id,..} if listener_id==local) && let Some(tx)=ready.take(){let _=tx.send(());}
+                if matches!(event,SwarmEvent::ListenerClosed{listener_id,..} if listener_id!=local){
+                    retry_reservation=true;
+                    continue;
+                }
                 let mut disk=replica.lock().map_err(|_|"archive unavailable")?;
                 let time = now();
                 disk.refresh_window(time);
@@ -252,7 +329,12 @@ async fn run(
                 }
                 server.event(&mut disk,event)?;
             }
-            _ = timer.tick() => server.tick(&pins),
+            _ = timer.tick() => {
+                if retry_reservation && let Some(via)=relay.clone(){
+                    retry_reservation=server.swarm.listen_on(via.with(Protocol::P2pCircuit)).is_err();
+                }
+                server.tick(&pins);
+            },
         }
     }
 }

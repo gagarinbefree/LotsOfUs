@@ -18,6 +18,12 @@ A configured launch creates a separate unencrypted libp2p key in `my-archive/tra
 
 Type `stats` to see connected peers, indexed records and history. Configured nodes also emit these counters every ten seconds. These counts cannot prove completeness. Use `quit` or Ctrl+C to stop. Without `--config` the old ephemeral behavior remains available. No archive migration is needed. Stop any previous writer before reusing a directory.
 
+### Circuit relay
+
+Use a separate private directory and run `lotsofus-node --relay relay-state --listen /ip4/127.0.0.1/tcp/4101`. Copy the printed address to each client. Loopback works only on the same host. For other machines choose a specific reachable interface and a fixed port. Prefer a private network. Keep the key and port for restarts. On Docker use the same image and a separate volume, overriding the command with `--relay /archive --listen /ip4/127.0.0.1/tcp/4101`.
+
+This mode runs a transport service without archive replication or Messenger credentials. Anyone with access can request service. Reservations and concurrent circuits are each limited to 32. The library imposes additional quotas. No operator authentication or billing is included. Restrict network exposure. Use Ctrl+C or `quit` to stop.
+
 ## Developers
 
 Build from the repository root with `cargo build -p lotsofus-node --locked`. Test with `cargo test -p lotsofus-node --locked`. Docker on Linux can use the host network for a loopback-only listener.

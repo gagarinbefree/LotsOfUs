@@ -94,7 +94,7 @@ final class _NativeSession
         ArchiveSession,
         MessagingSession,
         HistorySession,
-        BootstrapSession {
+        RelaySession {
   /// Take ownership of the native [_session] until this route is disposed.
   const _NativeSession(this._session);
 
@@ -227,6 +227,16 @@ final class _NativeSession
     await _archive(
       _session.bootstrap(listen: listen, discover: discover, peers: peers),
     ),
+  );
+
+  /// Bind [listen] and request a reservation at [address]. Complete with
+  /// local endpoints or propagate a public network error.
+  @override
+  Future<NetworkSnapshot> relay({
+    required String? listen,
+    required String address,
+  }) async => _network(
+    await _archive(_session.relay(listen: listen, address: address)),
   );
 
   /// Return the latest listener and transport state.

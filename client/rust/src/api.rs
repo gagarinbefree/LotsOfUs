@@ -386,6 +386,19 @@ impl Enrollment {
             .map_err(network_error)
     }
 
+    /// Bind `listen` and request relay service at pinned `address`.
+    /// Return the local snapshot or a fixed failure without secret diagnostics.
+    pub fn relay(
+        &mut self,
+        listen: Option<String>,
+        address: String,
+    ) -> Result<NetworkView, String> {
+        self.session
+            .relay(listen.as_deref(), &address)
+            .map(network_view)
+            .map_err(network_error)
+    }
+
     /// Bind `listen`, enable mDNS with `discover` and retry pinned `peers`.
     /// Return the initial snapshot or a fixed failure.
     pub fn bootstrap(
