@@ -72,11 +72,20 @@ Gradle generates JNI libraries for the requested Flutter targets and uses the An
 
 ### Device smoke test
 
-Run `flutter devices`, then use a Windows desktop or a connected Android test device. Replace DEVICE_ID with its identifier.
+Use a Windows desktop, an Android Emulator or a dedicated Android test device. For the emulator, select an existing Android Virtual Device (AVD) with a supported ABI and no personal data. With the Android SDK emulator and platform tools on PATH, run the following in a separate terminal. Replace AVD_NAME with a name from the list.
+
+```sh
+emulator -list-avds
+emulator -avd AVD_NAME -read-only -no-snapshot -no-window -no-audio
+```
+
+Wait for Android to finish booting. Run `flutter devices` from `client/` and replace DEVICE_ID below with the target identifier. Use a disposable target because Flutter installs a test build under the regular application ID.
 
 ```sh
 flutter test integration_test/bridge_test.dart -d DEVICE_ID
 ```
+
+After the Android test, stop only the emulator you started with `adb -s DEVICE_ID emu kill`. Rebuild the universal APK before distributing it. The integration build uses a different entry point and can target just the emulator ABI.
 
 If Flutter cannot detect an installed Visual Studio toolchain on Windows, run the prebuilt test app through Flutter Driver from PowerShell. Restore the ordinary application after the test.
 
@@ -87,7 +96,7 @@ flutter drive --no-pub -d windows --driver=test_driver/integration_test.dart --t
 ../tools/build-windows.ps1
 ```
 
-This test uses the application's own library loader. It rejects a long draft, registers a multilingual name, exercises inactive and resumed states, acknowledges the backup, remembers the test device in an isolated slot, recreates the application widget, checks both IDs and forgets the device. It then rejects an invalid checksum, restores the temporary account and compares both public IDs. Use a private test display. Do not record the screen or dump the widget tree. An APK inspection alone cannot establish that the Android runtime loaded the library.
+This test uses the application's own library loader. It rejects a long draft, registers a multilingual name, exercises inactive and resumed states, acknowledges the backup, remembers the test device in an isolated slot, recreates the application widget, checks both IDs, reopens a temporary archive and forgets the device. It then rejects an invalid checksum, restores the temporary account and compares both public IDs. Use a private test display. Do not record the screen or dump the widget tree. An APK inspection alone cannot establish that the Android runtime loaded the library.
 
 ## Change the native API
 

@@ -37,7 +37,7 @@ flutter analyze --fatal-infos --fatal-warnings
 flutter test --coverage
 ```
 
-On Windows repeat tests with `LOTSOFUS_TEST_LIBRARY` pointing to the distribution DLL. Check the universal APK using `tools/check-apk.ps1`. On a test device run `flutter test integration_test/bridge_test.dart -d DEVICE_ID`. Check APK contents and Android execution separately. See the [client instructions](client/README.md).
+On Windows repeat tests with `LOTSOFUS_TEST_LIBRARY` pointing to the distribution DLL. Check the universal APK using `tools/check-apk.ps1`. On the local Android Emulator or a dedicated test device run `flutter test integration_test/bridge_test.dart -d DEVICE_ID`. Check APK contents and Android execution separately. Report the Android API level, ABI and whether the target was virtual or physical. See the [client instructions](client/README.md).
 
 flutter_rust_bridge 2.13.0 generates FFI unwrap calls, an unimplemented inbound StreamSink encoder, Dart constructors without documentation and a RustArcStaticData instance without an explicit type argument. Keep exceptions for `unwrap_used`, `unimplemented`, `inference_failure_on_instance_creation` and `public_member_api_docs` confined to generated code. Include the handwritten adapter in coverage. Revisit exceptions when upgrading. Use `flutter_lints` and these analysis settings.
 
@@ -87,7 +87,7 @@ Use [disposable credentials](docs/adr/0013-device-storage.md) only. Never open t
 
 - Reject premature saves and invalid slot names. Separate absence, unsupported platforms, conflicts and corrupt records. Confirm that another journal cannot replace or remove the saved one.
 - Check both public IDs after closing the original session. Verify actual decryption with the reopened device. Never restore phrase display. Recovery still creates a fresh journal.
-- Test confirmation and cancellation, temporary access, retries, failed removal and delayed handles. Use the actual Windows credential store and run Android tests on a test device when available. Check the Android initializer symbol for every packaged ABI.
+- Test confirmation and cancellation, temporary access, retries, failed removal and delayed handles. Use the actual Windows credential store and run Android tests with the installed emulator. Repeat on physical hardware when available. Check the Android initializer symbol for every packaged ABI.
 - Exercise the API through independent processes using `node --test interop/client-api.test.mjs` after building the stdio feature. A host without a protected backend must reject storage without writing plaintext.
 
 ## Archive session acceptance tests

@@ -18,7 +18,7 @@ Synthetic tests cover registration, identity recovery and reading recent incomin
 | 7.1. Registration, in memory | [Local session](docs/adr/0010-registration.md), warning, separate 24-word display, hiding on blur and public identity after confirmation. |
 | 7.2. Recovery, in memory | [24-word recovery](docs/adr/0011-recovery-ui.md) retains the account ID and creates a fresh journal without a network or nickname. |
 | Client API, implemented in 0.8.0 | [Public boundary](docs/adr/0012-client-api.md) for existing client operations, typed Messenger adapter and contract tests with other languages. |
-| Device continuity, implemented in 0.9.0 | [Protected local storage](docs/adr/0013-device-storage.md) after confirmation or recovery. Test saving, reopening both identifiers, conflicts, corruption and explicit removal. Android runtime validation on hardware is pending. |
+| Device continuity, implemented in 0.9.0 | [Protected local storage](docs/adr/0013-device-storage.md) after confirmation or recovery. Test saving, reopening both identifiers, conflicts, corruption and explicit removal. The registration, save, reopen, forget and recovery flow passed on the Android 15 emulator (API 35, x86_64) in 0.10.0. Physical-device validation is pending. |
 | Archive sessions, implemented in 0.10.0 | [Verify the device chain](docs/adr/0014-archive-session.md) after reopening. Test lock contention, partial history, conflicts, older copies, retention and signed block exchange across clients. |
 | Next client work | Safe local message creation, contacts, conversations and history settings through the API. Test accessibility, themes, background behavior, restarts and reading position. |
 | 8. Standalone node | Full archive support on Linux, Windows and Docker. |
