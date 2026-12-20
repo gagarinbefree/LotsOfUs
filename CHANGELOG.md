@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.19.0. Blocked paths and partitions
+
+- Added a three-process regression with an unavailable direct TCP path, two independent writers and a third archive. Check both recovery cycles and ensure the archive cannot read the conversation.
+- Added a fixed Docker resilience run with permanent separation, total loss and three recovery sizes. No format, migration or API changes.
+
 ## 0.18.0. Recover available history from peers
 
 - Added a guided history download after offline account restoration. Choose a retention window and a pinned peer. The screen reports verified blocks and readable conversations separately.

@@ -121,6 +121,12 @@ void main() {
     await tester.enterText(field, endpoint);
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
+    // A compact keyboard viewport can leave later ListView rows unbuilt.
+    await tester.scrollUntilVisible(
+      find.text('Connect'),
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
     await _press(tester, 'Connect');
     final handshake = Stopwatch()..start();
     while ((await network.networkStatus()).peers == 0 &&

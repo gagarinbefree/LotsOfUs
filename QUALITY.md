@@ -133,6 +133,8 @@ Run `cargo test --locked --workspace --exclude lotsofus-simulator --test sync --
 
 Build and run simulators only in Docker on Linux. On the owner's workstation use the Linux host in local Git configuration. Other developers use [their own Linux machine](simulator/README.md).
 
+Use `bash simulator/run.sh --resilience` to check both isolation controls and all three recovery sizes. Separately run the blocked-path case in `interop/client-api.test.mjs` against independent stdio processes. Verify writes on both sides of the partition, two reunions and no readable history at the third archive.
+
 Run `bash simulator/run.sh --suite --seed 42 --loss 20 --rounds 48` from the Linux checkout. Require zero missing and unexpected records after reunion at each size and no transfer between isolated groups before reunion.
 
 The builder runs rustfmt, Clippy with warnings denied, CLI integration tests and separate LLVM coverage checks. Two identical configurations must reproduce identical bytes. Permanent isolation and total loss must exit with 1. Invalid arguments must exit with 2.

@@ -1,12 +1,12 @@
-# LotsOfUs 0.18.0
+# LotsOfUs 0.19.0
 
 ## Users
 
 LotsOfUs is a prototype messenger for communities that want to keep a shared encrypted history available through outages. Each participating device can retain all journals for a chosen period or keep a complete archive. No mining or transaction fees are involved.
 
-Messenger 0.18.0 can retrieve surviving conversations on a replacement device. **Starting the network or starting history recovery requires your explicit action.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
+Messenger 0.19.0 supports offline conversations, synchronization through other archives and history recovery on replacement devices. **Starting the network or starting history recovery requires your explicit action.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
 
-**Upgrading.** You can reopen saved devices from 0.9.0 through 0.17.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
+**Upgrading.** You can reopen saved devices from 0.9.0 through 0.18.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
 
 ### Find nearby nodes
 
@@ -36,6 +36,10 @@ Turn off the switch to end the service, or use **Stop network** to close connect
 4. Open **Conversations** as messages arrive. The block count covers all journals. The conversation count covers readable threads with messages. Neither count proves that the history is complete. Try another archive peer if records are missing. Obtain a public contact card again to reply.
 
 Closing the page leaves synchronization running. Choose **Stop network** to disconnect. The phrase stays local. A peer can only provide records it still holds.
+
+### When a connection fails
+
+You can keep writing while disconnected. A local send confirms storage only. If a direct address is unreachable, use **Peer network** to connect both devices to a reachable archive node. Its operator can see public metadata. The archive can exchange encrypted records without being a participant. If no path is available, the copies stay separate. Check a conversation again when connectivity returns.
 
 ### Create a test account
 
@@ -239,9 +243,12 @@ Client API 1.6.0 adds [opt-in startup](docs/API.md#peer-network). Check capabili
 Use Bash and Docker Engine with Buildx. You do not need access to the project owner's server, a LotsOfUs account or a host installation of Rust. The first run downloads build dependencies. The scenario itself runs in a container with networking disabled.
 
 ```bash
+bash simulator/run.sh --resilience
 bash simulator/run.sh --nodes 10 --seed 42 --loss 20
 bash simulator/run.sh --suite --seed 42 --loss 20 --rounds 48
 ```
+
+The fixed `--resilience` run checks permanent isolation and total loss before running the standard suite. Expect two deliberate divergences, three convergences and `resilience=passed`. Separately, after building the stdio API, run `node --test --test-name-pattern="Blocked direct path" interop/client-api.test.mjs` to test a refused TCP connection and two reunions across real processes on loopback. Neither test represents a particular ISP or filtering system.
 
 The suite runs 10, 100 and 1000 virtual nodes. The reference run converged in 20, 21 and 25 rounds respectively. Look for `missing=0 unexpected=0` and `result=converged` for each size. Add `--trace` to replay packet decisions. For a negative control, run `bash simulator/run.sh --keep-partition --loss 0 --rounds 2`. Expect `result=diverged` and exit code 1.
 
@@ -251,6 +258,7 @@ On Windows, use PowerShell 7, Git, OpenSSH and tar to run the same suite over SS
 git config --local lotsofus.simulatorHost HOST
 ./tools/simulator.ps1 -Login LOGIN -Nodes 10 -Seed 42 -Loss 20
 ./tools/simulator.ps1 -Login LOGIN -Suite
+./tools/simulator.ps1 -Login LOGIN -Resilience
 ```
 
 Use `-IdentityFile PATH` for a specific key. The server address stays in local Git configuration. The launcher sends an allowlist of build inputs from the working tree. See the [simulator guide](simulator/README.md) for all parameters, isolation, exit codes and trace verification. These tests run real archive and sync code over a virtual transport in one process. Real libp2p tests are separate.

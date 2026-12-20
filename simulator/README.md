@@ -43,7 +43,11 @@ The launcher sends an allowlist of Rust sources, manifests, Cargo.lock, fixtures
 | `--trace` | `-Trace` | Print virtual deadlines, delivery decisions and node IDs |
 | `--keep-partition` | `-KeepPartition` | Restore local connectivity but leave the bridge disconnected |
 
-## Reference results for 0.14.0
+## Repeat the isolation checks
+
+Run `bash simulator/run.sh --resilience` or `./tools/simulator.ps1 -Login LOGIN -Resilience` without other scenario options. The command builds once and starts a fresh container per trial. Permanent separation at zero loss and total packet loss must each exit with 1, report divergence and show a nonempty gap without leaks. Docker or argument errors fail the check. The next three trials restore the bridge and allow recovery. A successful run ends with `resilience=passed`.
+
+## Reference results for 0.19.0
 
 On Linux x86-64, `bash simulator/run.sh --suite --seed 42 --loss 20 --rounds 48` produced these results. No block crossed the bridge during isolation and every node matched its own expected set after recovery.
 

@@ -2141,7 +2141,7 @@ dependencies = [
 
 [[package]]
 name = "lotsofus-core"
-version = "0.18.0"
+version = "0.19.0"
 dependencies = [
  "android-native-keyring-store",
  "bip39",
@@ -2163,7 +2163,7 @@ dependencies = [
 
 [[package]]
 name = "lotsofus-node"
-version = "0.18.0"
+version = "0.19.0"
 dependencies = [
  "async-trait",
  "blake3",
@@ -2176,7 +2176,7 @@ dependencies = [
 
 [[package]]
 name = "lotsofus_bridge"
-version = "0.18.0"
+version = "0.19.0"
 dependencies = [
  "flutter_rust_bridge",
  "lotsofus-api",

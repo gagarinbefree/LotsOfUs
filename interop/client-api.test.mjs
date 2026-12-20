@@ -411,6 +411,68 @@ test('Network exchanges offline and live records between API processes', {timeou
   }
 });
 
+/** Keep the direct link blocked while two isolated writers use a third archive.
+ * The test context t owns three API processes. Complete after verifying each
+ * participant's history, opaque replication and a second independent outage.
+ */
+test('Blocked direct path permits catch-up through another pinned archive', {timeout: 110000}, async t => {
+  const root = await mkdtemp(join(tmpdir(), 'lots-islands-'));
+  const a = await connect(t), b = await connect(t), hub = await connect(t);
+  let rejected = 0;
+  const filter = createServer(socket => {
+    rejected++;
+    socket.destroy();
+  });
+  try {
+    filter.listen(0, '127.0.0.1');
+    await once(filter, 'listening');
+    for (const [peer, name] of [[a, 'a'], [b, 'b'], [hub, 'third']]) {
+      await peer.call('account.register', {nickname:name});
+      await peer.call('account.confirmRecoveryPhrase');
+      assert.equal((await peer.call('archive.open', {root:join(root, name)})).indexed, '0');
+    }
+    const cardA = await a.call('account.getContactCard');
+    const cardB = await b.call('account.getContactCard');
+    const origin = (await a.call('network.start')).addresses[0];
+    const blocked = origin.replace(/\/tcp\/\d+\//, '/tcp/' + filter.address().port + '/');
+    const spare = (await hub.call('network.start')).addresses[0];
+    await b.call('network.bootstrap', {discover:false, peers:[blocked, spare]});
+    await eventually(async () => rejected > 0 && (await b.call('network.status')).peers === 1);
+    /** Send a distinct pair for round and check the isolated and merged inventories.
+     * Resolve only when every archive holds each record exactly once.
+     */
+    async function exchange(round) {
+      const left = await a.call('messages.send', {...cardB, text:'left-' + round});
+      const right = await b.call('messages.send', {...cardA, text:'right-' + round});
+      const partial = String(2 * round - 1);
+      await eventually(async () => (await hub.call('archive.status')).indexed === partial);
+      assert.equal((await a.call('archive.status')).indexed, partial);
+      assert.equal((await b.call('archive.status')).indexed, partial);
+      assert.equal((await a.call('network.status')).peers, 0);
+      assert.equal(await a.call('network.dial', {address:spare}), true);
+      for (const peer of [a, b, hub]) {
+        await eventually(async () => (await peer.call('archive.status')).indexed === String(2 * round));
+        for (const {journalId, number} of [left, right]) {
+          const message = await peer.call('messages.read', {journalId, number});
+          if (peer === hub) assert.ok(message === null);
+          else assert.ok(message?.text === (journalId === left.journalId ? 'left-' : 'right-') + round);
+        }
+      }
+      assert.equal((await hub.call('network.status')).peers, 2);
+      assert.deepEqual(await hub.call('conversations.list'), []);
+    }
+    await exchange(1);
+    await a.call('network.stop');
+    await eventually(async () => (await hub.call('network.status')).peers === 1);
+    await a.call('network.start');
+    await exchange(2);
+  } finally {
+    filter.close();
+    for (const peer of [a, b, hub]) await peer.call('account.logout');
+    await rm(root, {recursive:true, force:true});
+  }
+});
+
 /** Break a real TCP stream without changing the remote transport identity. */
 test('Pinned reconnect repairs a dropped stream without another dial', {timeout: 65000}, async t => {
   const root = await mkdtemp(join(tmpdir(), 'lots-retry-'));
