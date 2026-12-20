@@ -1,8 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'background.dart';
 import 'client_api.dart';
 import 'chat.dart';
 import 'network.dart';
@@ -39,10 +42,30 @@ class _ArchivePanelState extends State<ArchivePanel> {
   /// Distinguish lock contention from other access failures.
   bool _busy = false;
 
+  /// Optional service belongs to the archive, not the network settings route.
+  BackgroundSync? _background;
+
+  /// Cancel the Android service before releasing the owning panel.
+  @override
+  void dispose() {
+    _background?.dispose();
+    super.dispose();
+  }
+
   /// Start the first replay after attaching the account widget.
   @override
   void initState() {
     super.initState();
+    final session = widget.session;
+    if (defaultTargetPlatform == TargetPlatform.android &&
+        session is MessagingSession &&
+        session is NetworkSession) {
+      _background = BackgroundSync(
+        session,
+        session as MessagingSession,
+        session as NetworkSession,
+      );
+    }
     unawaited(_scan());
   }
 
@@ -120,7 +143,9 @@ class _ArchivePanelState extends State<ArchivePanel> {
   /// Open listener settings for [session] and finish after refreshing the archive card.
   Future<void> _network(NetworkSession session) async {
     await Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => NetworkPage(session: session)),
+      MaterialPageRoute(
+        builder: (_) => NetworkPage(session: session, background: _background),
+      ),
     );
     await _refresh();
   }

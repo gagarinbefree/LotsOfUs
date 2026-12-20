@@ -1,0 +1,134 @@
+import 'dart:ui' show AppLifecycleState;
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lotsofus/background.dart';
+import 'package:lotsofus/client_api.dart';
+
+/// Exercise background polling with the same archive and message ports as the app.
+final class _Inbox extends Fake
+    implements MessagingSession, ArchiveSession, NetworkSession {
+  int number = 1;
+  bool running = true;
+  bool closed = false;
+  bool outgoing = false;
+
+  /// Return a synthetic connection snapshot, rejecting a detached account.
+  @override
+  Future<NetworkSnapshot> networkStatus() async {
+    if (closed) throw const ArchiveException('ARCHIVE_CLOSED');
+    return (running: running, addresses: <String>[], peers: 1);
+  }
+
+  /// Return only public counters for the current synthetic activity.
+  @override
+  Future<ArchiveSnapshot> archiveStatus() async => (
+    indexed: '$number',
+    rejected: '0',
+    incomplete: '0',
+    duplicates: '0',
+    conflicts: '0',
+    chain: 'verified',
+    tipNumber: null,
+    tipHash: null,
+    tipTimestamp: null,
+  );
+
+  /// Return one active contact and one without messages.
+  @override
+  Future<List<ChatPeer>> conversations() async => [
+    (accountId: 'contact', card: null, nickname: null, timestamp: number),
+    (accountId: 'empty', card: null, nickname: null, timestamp: null),
+  ];
+
+  /// Return one synthetic row for [account], requiring [limit] one and no [before] cursor.
+  @override
+  Future<List<ChatMessage>> listMessages(
+    String account, {
+    String? before,
+    int limit = 20,
+  }) async {
+    if (before != null || limit != 1) throw StateError('pagination');
+    return [
+      (
+        accountId: account,
+        journalId: 'test',
+        nickname: 'test',
+        text: 'fixture',
+        timestamp: number,
+        number: '$number',
+        cursor: '$number',
+        outgoing: outgoing,
+      ),
+    ];
+  }
+}
+
+/// Exercise permission changes, cancellation and synthetic application lifecycle.
+void main() {
+  // Drive the service clock with tester and check that all platform calls are payload-free.
+  testWidgets(
+    'Only incoming activity while minimized triggers one private notification',
+    (tester) async {
+      const channel = MethodChannel('org.lotsofus/sync');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final calls = <String>[];
+      var active = true;
+      final arguments = <Object?>[];
+      messenger.setMockMethodCallHandler(channel, (request) async {
+        arguments.add(request.arguments);
+        calls.add(request.method);
+        if (request.method == 'active' && !active) {
+          throw PlatformException(code: 'TIMEOUT');
+        }
+        return true;
+      });
+      final inbox = _Inbox();
+      final sync = BackgroundSync(inbox, inbox, inbox);
+      addTearDown(() {
+        sync.dispose();
+        messenger.setMockMethodCallHandler(channel, null);
+      });
+      const tick = Duration(seconds: 5);
+      inbox.running = false;
+      expect(await sync.start(), isFalse);
+      inbox.running = true;
+      expect(await sync.start(), isTrue);
+      expect(await sync.start(), isTrue);
+      inbox.number++;
+      await tester.pump(tick);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      inbox.outgoing = true;
+      inbox.number++;
+      await tester.pump(tick);
+      expect(calls, isNot(contains('alert')));
+      inbox.outgoing = false;
+      inbox.number++;
+      await tester.pump(tick);
+      await tester.pump(tick);
+      expect(sync.enabled, isTrue, reason: calls.toString());
+      expect(
+        tester.binding.lifecycleState,
+        AppLifecycleState.paused,
+        reason: calls.toString(),
+      );
+      expect(
+        calls.where((e) => e == 'alert').length,
+        1,
+        reason: calls.toString(),
+      );
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      active = false;
+      await tester.pump(tick);
+      expect(sync.enabled, isFalse);
+      active = true;
+      expect(await sync.start(), isTrue);
+      inbox.closed = true;
+      await tester.pump(tick);
+      expect(sync.enabled, isFalse);
+      expect(await sync.start(), isFalse);
+      expect(arguments, everyElement(isNull));
+    },
+  );
+}

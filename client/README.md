@@ -1,4 +1,4 @@
-# LotsOfUs client 0.16.0
+# LotsOfUs client 0.17.0
 
 ## Public API
 
@@ -89,6 +89,18 @@ flutter build apk --debug --no-pub
 On Windows, `../tools/build-android.ps1` runs the universal debug build and packaging checks. The optional Git setting `lotsofus.windowsTools` points to a local tools directory with Cargo utilities under `bin` and an isolated Rust 1.99.0 toolchain under `rustup`. Omit this setting to use your normal PATH and Rust installation.
 
 Gradle generates JNI libraries for the requested Flutter targets and uses the Android variant API to package them. Run `../tools/check-apk.ps1` in PowerShell 7 to verify the universal APK at `build/app/outputs/flutter-apk/app-debug.apk`. This checks for matching Flutter engines, ELF architectures and bridge symbols. The application ID is `org.lotsofus.lotsofus`. Debug signing is for development only.
+
+### Background service test
+
+Start the network and enable **Background sync** from the visible app. Permission denial leaves the service off. System notifications are generic. Android manages runtime and battery limits. Turn off the switch to end the service. Use **Stop network** to also stop the Rust listener.
+
+On a disposable Android 15 emulator only, after the device smoke test below, use the optional third argument of the host harness. Run from the repository root with the stdio API already built. Replace DEVICE with the emulator serial and ADB_PATH with the local adb executable.
+
+```sh
+python -B examples/python/check_peer.py target/debug/lotsofus-api DEVICE ADB_PATH
+```
+
+Append .exe on Windows. The harness grants notification permission to the fresh test installation, sends the emulator to Home, exchanges signed messages, checks for a generic notification and brings the app back. It never prints Android notification contents. Keep test credentials isolated. Rebuild the ordinary APK after the test.
 
 ### Device smoke test
 

@@ -1,12 +1,12 @@
-# LotsOfUs 0.16.0
+# LotsOfUs 0.17.0
 
 ## Users
 
 LotsOfUs is a prototype messenger for communities that want to keep a shared encrypted history available through outages. Each participating device can retain all journals for a chosen period or keep a complete archive. No mining or transaction fees are involved.
 
-Messenger 0.16.0 can reconnect to a selected peer, update an open conversation and keep a chosen number of days of local history. **Networking starts only when you choose Start network.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
+Messenger 0.17.0 can reconnect to a selected peer, update an open conversation and keep a chosen number of days of local history. **Networking starts only when you choose Start network.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
 
-**Upgrading.** You can reopen saved devices from 0.9.0 through 0.15.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
+**Upgrading.** You can reopen saved devices from 0.9.0 through 0.16.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
 
 ### Find nearby nodes
 
@@ -21,6 +21,12 @@ If a direct connection fails, both clients can use the same trusted [relay](node
 1. Stop the network on both devices. Leave discovery off and the startup list empty. Enter the full TCP relay address including its peer ID in **Relay address**.
 2. Start the network and choose **Refresh** until an address containing `/p2p-circuit/` appears. The local listener alone does not confirm a reservation.
 3. Copy that entire circuit address to the other participant. Enter it as the peer address and select **Connect**. Stop the network to cancel. A direct upgrade is attempted automatically. Some firewalls or NATs prevent upgrades and the circuit has time and traffic limits.
+
+### Keep syncing on Android
+
+Start **Peer network** and turn on **Background sync** while the app is visible. Allow notifications when prompted. A persistent notification indicates an active service. While minimized, the app checks for new conversation activity about every five seconds. The generic alert contains no name or text. Open the app to read messages. Android can delay or stop work. A recent incoming message may be historical, and multiple arrivals can produce one alert.
+
+Turn off the switch to end the service, or use **Stop network** to close connections too. Closing the task or restarting the device ends the service. It never starts at boot. Keep the app open on Windows.
 
 ### Create a test account
 
@@ -81,7 +87,7 @@ If a write is uncertain, reopen the archive and check history before trying agai
 5. Return to **Conversations** and send a test message. The active conversation list and open thread check for updates every two seconds. New activity waits while you read above the latest message. Return to the bottom or choose **Refresh**. Your unsent draft stays in place. Peers exchange available signed records from **every journal** within the chosen period.
 6. To cancel all retries and disconnect, open **Network active** and choose **Stop network**. While enabled, retries run about every ten seconds for the same peer ID. If the other listener restarts, ask for a new address. Messenger forgets addresses on stop or exit.
 
-There is no public discovery service, background service or delivery receipt. A firewall or a network that isolates devices may prevent a connection. A reachable peer may have only part of the history.
+There is no public discovery service or delivery receipt. A firewall or a network that isolates devices may prevent a connection. A reachable peer may have only part of the history.
 
 ### Control local history
 
@@ -127,6 +133,8 @@ Existing retention settings still apply. The block, LOT file and P2P formats are
 ## Developers
 
 Build the standalone node with `cargo build -p lotsofus-node --locked` or `docker build -f node/Dockerfile -t lotsofus-node .`. Test with `bash node/smoke.sh` on Linux. See [ADR 0018](docs/adr/0018-node.md).
+
+For Android service testing see the [emulator instructions](client/README.md#background-service-test) and [lifecycle decision](docs/adr/0021-android-sync.md). The same public network and message operations are available on every client.
 
 Clone the project and run commands from its root unless a section says otherwise. The reference toolchain uses Rust 1.99.0, Node.js 24, Flutter 3.50.1 with Dart 3.14 and JDK 17 for Android.
 

@@ -1,10 +1,10 @@
 # LotsOfUs roadmap
 
-LotsOfUs 0.16.0 adds optional relays and DCUtR to direct connections, discovery and startup peers. Messenger supports session retries, live conversation updates and local history settings through [Client API 1.7.0](docs/API.md).
+LotsOfUs 0.17.0 adds Android background sync and private activity notices. Messenger supports session retries, live conversation updates and local history settings through [Client API 1.7.0](docs/API.md).
 
 ## First checkpoint
 
-Synthetic tests cover registration, identity recovery and reading recent incoming and outgoing records on a clean instance. The archive stores bytes without participant private keys. Checks cover independent devices, a different phrase, modified signed fields, two-way exchange and an [independent implementation](docs/CLIENTS.md). Physical device trials, filtering tests and background operation remain open.
+Synthetic tests cover registration, identity recovery and reading recent incoming and outgoing records on a clean instance. The archive stores bytes without participant private keys. Checks cover independent devices, a different phrase, modified signed fields, two-way exchange and an [independent implementation](docs/CLIENTS.md). Physical device trials, filtering tests and long-duration battery testing remain open.
 
 ## Milestones
 
@@ -27,7 +27,7 @@ Synthetic tests cover registration, identity recovery and reading recent incomin
 | 8. Standalone node, 0.14.0 | [Configured node](node/README.md) for Linux, Windows and Docker with restart checks. |
 | 0.15.0, implemented | Opt-in LAN discovery and bootstrap. |
 | 0.16.0, implemented | Relay circuits, NAT traversal and direct connection upgrades. |
-| 0.17.0 | Android foreground service and notifications. |
+| 0.17.0, implemented | Android foreground service and notifications. |
 | 0.18.0 | Network history retrieval after phrase recovery. |
 | 0.19.0 | Blocked paths and partition tests. |
 | 0.20.0 | Messenger navigation, conversations, contacts and settings. |

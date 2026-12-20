@@ -62,6 +62,10 @@ When opting into retries, the same endpoint can observe periodic connection atte
 
 The configured relay and the destination learn transport metadata. Identify and direct upgrades can expose IP addresses even if the upgrade fails. A relay ID authenticates the endpoint, not a contact. Public relays can be abused or exhaust bandwidth. Use a private test network. Do not rely on relay mode for anonymity or availability.
 
+## Background notifications
+
+An enabled Android foreground service can reveal app use and activity timing. A generic message notification never includes sender, nickname, address or message content. Notification access, battery management and OS scheduling affect whether activity appears. Only a visible, already running session can request service. Turning off background sync alone does not disconnect peers.
+
 ## Local pruning
 
 Messenger enforces a saved finite window when attaching an archive, including a preference written by the console. Inspect backups before upgrading. A trusted expired tip can anchor the next send when no local records survive. Expanding the window may require fetching earlier records before the next write. See [ADR 0017](docs/adr/0017-foreground-sync.md).

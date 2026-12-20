@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:lotsofus/background.dart';
 import 'package:lotsofus/client_api.dart';
 import 'package:lotsofus/native_core.dart';
 
@@ -30,6 +31,14 @@ void main() {
     final host = await chat.verifyCard(card);
     await network.startNetwork();
     await chat.sendMessage(card, await chat.contactCard());
+    const background = bool.fromEnvironment('TEST_BACKGROUND');
+    final sync = BackgroundSync(archive, chat, network);
+    addTearDown(sync.dispose);
+    if (background) {
+      // Let the host grant notification permission to this temporary install.
+      await Future<void>.delayed(const Duration(seconds: 5));
+      expect(await sync.start(), isTrue);
+    }
     await network.dial(endpoint);
     final clock = Stopwatch()..start();
     var received = false;
@@ -37,6 +46,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
       final rows = await chat.listMessages(host);
       received = rows.any((m) => !m.outgoing && m.text == 'received');
+    }
+    if (background) {
+      // Keep the worker alive for the host to verify the notification and resume.
+      await Future<void>.delayed(const Duration(seconds: 16));
+      expect(sync.enabled, isTrue);
+      await sync.stop();
     }
     await network.stopNetwork();
     await archive.closeArchive();

@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.17.0. Android background sync
+
+- Added an opt-in Android foreground service for a running peer session. Message activity notifications contain no sender, endpoint or message data. The service ends with the task and does not auto-start.
+- Added Android permission, lifecycle, timeout and incoming activity checks. Client API 1.7.0 and all stored formats are unchanged.
+
 ## 0.16.0. Circuit relay and direct upgrades
 
 - Added a dedicated optional Circuit Relay v2 process and Client API 1.7.0. Messenger can reserve a circuit through a chosen TCP endpoint, exchange encrypted records and attempt direct connection upgrades.

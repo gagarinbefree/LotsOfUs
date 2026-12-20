@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lotsofus/archive_panel.dart';
 import 'package:lotsofus/client_api.dart';
@@ -142,6 +141,32 @@ void main() {
     await tester.tap(find.text('Network active'));
     await tester.pumpAndSettle();
     expect(find.text('Connected peers: 1'), findsOneWidget);
+    const channel = MethodChannel('org.lotsofus/sync');
+    final events = <String>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    var allowed = false;
+    messenger.setMockMethodCallHandler(channel, (request) async {
+      expect(request.arguments, isNull);
+      events.add(request.method);
+      return allowed;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final toggle = find.text('Background sync');
+    expect(toggle, findsOneWidget);
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(events, ['start']);
+    expect(find.textContaining('permission'), findsOneWidget);
+    allowed = true;
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 6));
+    expect(events, contains('active'));
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(events.last, 'stop');
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Refresh'));
