@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.20.0. Messenger destinations and local search
+
+- Saved devices open Chats. Use Contacts to manage verified public cards and Settings to control recovery, local history and networking. A side rail replaces bottom navigation on wide displays.
+- Added local search by public nickname or account ID, including unsaved threads. The account and archive remain attached across destinations. Client API 1.7.0 and all stored formats are unchanged.
+
 ## 0.19.0. Blocked paths and partitions
 
 - Added a three-process regression with an unavailable direct TCP path, two independent writers and a third archive. Check both recovery cycles and ensure the archive cannot read the conversation.

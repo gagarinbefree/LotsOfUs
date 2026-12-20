@@ -1,12 +1,12 @@
-# LotsOfUs 0.19.0
+# LotsOfUs 0.20.0
 
 ## Users
 
 LotsOfUs is a prototype messenger for communities that want to keep a shared encrypted history available through outages. Each participating device can retain all journals for a chosen period or keep a complete archive. No mining or transaction fees are involved.
 
-Messenger 0.19.0 supports offline conversations, synchronization through other archives and history recovery on replacement devices. **Starting the network or starting history recovery requires your explicit action.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
+Messenger 0.20.0 opens saved accounts in **Chats**. Use **Contacts** for public cards and **Settings** for network and archive controls. **Starting the network or starting history recovery requires your explicit action.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
 
-**Upgrading.** You can reopen saved devices from 0.9.0 through 0.18.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
+**Upgrading.** You can reopen saved devices from 0.9.0 through 0.19.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
 
 ### Find nearby nodes
 
@@ -31,7 +31,7 @@ Turn off the switch to end the service, or use **Stop network** to close connect
 ### Recover messages on a replacement device
 
 1. Choose **Restore account** and enter the 24 words privately. Check the original account ID, then choose **Remember this device**. The new journal ID will differ.
-2. Open **Recover history**. Set **History settings** before connecting if you only want recent days. The default keeps everything available.
+2. Open **Settings**, then **Recover history**. Set **History settings** before connecting if you only want recent days. The default keeps everything available.
 3. Enter a peer's full reachable address, including its peer ID. Choose **Start recovery**. This starts a loopback listener if necessary and requests a connection without enabling discovery.
 4. Open **Conversations** as messages arrive. The block count covers all journals. The conversation count covers readable threads with messages. Neither count proves that the history is complete. Try another archive peer if records are missing. Obtain a public contact card again to reply.
 
@@ -40,6 +40,16 @@ Closing the page leaves synchronization running. Choose **Stop network** to disc
 ### When a connection fails
 
 You can keep writing while disconnected. A local send confirms storage only. If a direct address is unreachable, use **Peer network** to connect both devices to a reachable archive node. Its operator can see public metadata. The archive can exchange encrypted records without being a participant. If no path is available, the copies stay separate. Check a conversation again when connectivity returns.
+
+### Find your way around Messenger
+
+After you save a device, the navigation bar appears at the bottom of the phone screen or on the left of a wide window.
+
+- **Chats** shows recent conversations, including messages from people whose cards you have not saved. Choose **New chat** to pick a contact.
+- **Contacts** shows saved cards, including people you have never messaged. Use **My card** to share your public card and **Add contact** to verify someone else's.
+- **Settings** shows account and journal IDs, network controls, history limits, recovery and the option to forget this device. If the archive cannot open, the device page shows a retry action first.
+
+In either list, select **Search** and type part of a public nickname or account ID. Search stays on this device. Closing search or switching lists clears the query.
 
 ### Create a test account
 
@@ -65,7 +75,7 @@ A rejected phrase leaves you on the form with an empty field. A different valid 
 
 ### Remember or forget a device
 
-After confirming your backup or checking a recovered account ID, choose **Remember this device**. Wait for **Saved device**. Close and reopen Messenger to see the same account and journal IDs without entering words. Saving never stores the 24 words. Keep your written copy.
+After confirming your backup or checking a recovered account ID, choose **Remember this device**. Wait for **Chats**. Choose **Settings** to check the saved device. Close and reopen Messenger to see the same account and journal IDs without entering words. Saving never stores the 24 words. Keep your written copy.
 
 Windows uses Credential Manager for the signed-in user. Android uses encrypted app storage backed by Android Keystore. The app opens automatically without an additional PIN or biometric prompt. Anyone with access to the unlocked app can use the account. Use only a disposable account on a trusted test device.
 
@@ -75,7 +85,7 @@ If the saved keys cannot be opened, choose **Try again** or **Continue without s
 
 ### Check the local archive
 
-Look for **Local archive** under **Saved device**. Messenger uses its own application data directory. A temporary session leaves it closed.
+Open **Settings** and find **Local archive** under **Saved device**. Messenger uses its own application data directory. A temporary session leaves it closed.
 
 - **Verified blocks across all journals** counts unique signed records, including other people's encrypted messages. A new device can have zero blocks of its own even in a large archive.
 - **Last trusted block on this device** is the last position Core could confirm in this device's chain. A gap, conflict, damaged file or older copy leaves that position unchanged.
@@ -83,11 +93,11 @@ Look for **Local archive** under **Saved device**. Messenger uses its own applic
 
 ### Write and reopen a conversation
 
-1. Choose **Remember this device** on a trusted test installation. Open **Conversations** under **Local archive**.
+1. Choose **Remember this device** on a trusted test installation. Open **Contacts**.
 2. Select the badge icon **My card** and **Copy card** to share your public contact details. The clipboard contains your public card. Never paste recovery words into a contact field.
 3. Choose **Add contact**, paste a public card and select **Verify**. Compare the full account ID with the intended person through a trusted channel before choosing **Save contact**. To try the flow on one device, use your own card.
 4. Open the contact. Enter up to 1024 UTF-8 bytes and press **Send**. A recovered account may ask for a new public nickname on the first send. A successful send confirms local storage only.
-5. Reopen Messenger and choose **Conversations** again. The newest page appears first, with recent text at the bottom. Scroll up and choose **Load older** to read earlier pages. Incoming and outgoing messages from the same account share one thread across devices.
+5. Reopen Messenger and select the thread in **Chats**. The newest page appears first, with recent text at the bottom. Scroll up and choose **Load older** to read earlier pages. Incoming and outgoing messages from the same account share one thread across devices.
 
 If a write is uncertain, reopen the archive and check history before trying again. A repeated send creates a new message. Keep the original data when continuity warnings appear. **Forget this device** removes the credential, including any unfinished write. It leaves local public contact cards and LOT files in place.
 
@@ -97,7 +107,7 @@ If a write is uncertain, reopen the archive and check history before trying agai
 2. On the first device open **Peer network** under **Local archive**. For two clients on the same computer, keep the default. For another device on a trusted network, enable **Allow connections on all interfaces**. This can expose the listener on public interfaces too. Choose **Start network**.
 3. Select and copy the full reachable address, including the final `/p2p/` and peer ID. A `127.0.0.1` address only works on the same device. Share the address privately. It changes on restart.
 4. On the other device choose **Peer network** and **Start network**. Paste the complete address. Select **Reconnect until stopped** for retries after a break or leave it unchecked for one attempt. Choose **Connect**. Use **Refresh** to check the peer count.
-5. Return to **Conversations** and send a test message. The active conversation list and open thread check for updates every two seconds. New activity waits while you read above the latest message. Return to the bottom or choose **Refresh**. Your unsent draft stays in place. Peers exchange available signed records from **every journal** within the chosen period.
+5. Return to **Chats** or select a contact in **Contacts** and send a test message. The active conversation list and open thread check for updates every two seconds. New activity waits while you read above the latest message. Return to the bottom or choose **Refresh**. Your unsent draft stays in place. Peers exchange available signed records from **every journal** within the chosen period.
 6. To cancel all retries and disconnect, open **Network active** and choose **Stop network**. While enabled, retries run about every ten seconds for the same peer ID. If the other listener restarts, ask for a new address. Messenger forgets addresses on stop or exit.
 
 There is no public discovery service or delivery receipt. A firewall or a network that isolates devices may prevent a connection. A reachable peer may have only part of the history.
@@ -265,7 +275,7 @@ Use `-IdentityFile PATH` for a specific key. The server address stays in local G
 
 ### Build Flutter with Rust
 
-The [native adapter](client/rust/src/api.rs) uses flutter_rust_bridge 2.13.0. Generated bindings are checked in. The [Dart interface](client/lib/client_api.dart) validates names and requests registration or recovery on a Rust worker. An opaque handle keeps the device in Rust. Flutter requests a temporary display copy of the words, then receives the public account ID on confirmation. The saved-device screen opens the local archive through `ArchiveSession` and displays the scan result. [MessagingSession](client/lib/client_api.dart) provides the six local communication operations. The bridge can also verify signed binary records and stream public names in tests. See [session lifetime](docs/adr/0010-registration.md) and [offline recovery](docs/adr/0011-recovery-ui.md).
+The [native adapter](client/rust/src/api.rs) uses flutter_rust_bridge 2.13.0. Generated bindings are checked in. The [Dart interface](client/lib/client_api.dart) validates names and requests registration or recovery on a Rust worker. An opaque handle keeps the device in Rust. Flutter requests a temporary display copy of the words, then receives the public account ID on confirmation. The [navigation shell](client/lib/messenger.dart) shares one attached `ArchiveSession` across its three destinations. Filter `conversations.list` by non-null `timestamp` for chats or non-null `card` for contacts. These lists can overlap. [MessagingSession](client/lib/client_api.dart) provides the six local communication operations. The bridge can also verify signed binary records and stream public names in tests. See [session lifetime](docs/adr/0010-registration.md) and [offline recovery](docs/adr/0011-recovery-ui.md).
 
 ```sh
 cd client

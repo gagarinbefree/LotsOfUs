@@ -162,6 +162,8 @@ Use shared ThemeData, ColorScheme and TextTheme for light, dark and system theme
 
 Use widget tests for actions and validation. Compare goldens on a fixed platform with stable fonts. Review diffs before updating. Check semantic labels, contrast, target sizes and keyboard navigation. Block whitespace-only names and allow valid names. Preserve reading position during history backfill.
 
+Test navigation from a saved account in light and dark modes. Include a narrow display with larger text, a wide display, recovery from archive contention and separate lists for unsaved senders and contacts with no messages. Check local search, a single archive attachment across destinations and a minimum 95% line coverage for the navigation shell.
+
 For recovery compare both IDs across sessions. Require a stable account and fresh journal. Cover invalid checksums, clearing input, repeated submissions and disposal on exit. Each registration and recovery screen must reach 95% line coverage.
 
 For registration cover repeated taps, backgrounding, incomplete word lists, session closure and late results. Through the actual adapter compare the generated and recovered identity without printing words. Use synthetic widget labels. Never capture the screen or dump the widget tree while words are visible.

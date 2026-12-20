@@ -136,7 +136,6 @@ class _DeviceHomeState extends State<DeviceHome> {
   /// Return an English, scrollable account or recovery view for [context].
   @override
   Widget build(BuildContext context) {
-    final text = Strings.of(context);
     final device = _session;
     if (_busy) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
@@ -146,6 +145,24 @@ class _DeviceHomeState extends State<DeviceHome> {
         _temporary ? null : (slot: widget.slot, reload: _open),
       );
     }
+    if (device is ArchiveSession) {
+      return ArchivePanel(
+        session: device,
+        root: widget.archiveRoot,
+        settings: (panel) => _settings(context, device, panel),
+      );
+    }
+    return _settings(context, device, null);
+  }
+
+  /// Build the account view for [device] in [context] with its optional [panel].
+  /// Return storage recovery actions when access failed before a device opened.
+  Widget _settings(
+    BuildContext context,
+    AccountSession? device,
+    Widget? panel,
+  ) {
+    final text = Strings.of(context);
     final theme = Theme.of(context);
     return Scaffold(
       body: SafeArea(
@@ -185,10 +202,7 @@ class _DeviceHomeState extends State<DeviceHome> {
                   ] else ...[
                     Text(text.rememberedInfo),
                     const SizedBox(height: 24),
-                    if (device is ArchiveSession) ...[
-                      ArchivePanel(session: device, root: widget.archiveRoot),
-                      const SizedBox(height: 20),
-                    ],
+                    if (panel != null) ...[panel, const SizedBox(height: 20)],
                     PublicIdentifiers(
                       accountId: device.accountId,
                       journalId: device.journalId,

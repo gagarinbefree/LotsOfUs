@@ -60,10 +60,34 @@ mixin _LiveArchive<T extends StatefulWidget> on State<T> {
   }
 }
 
+/// Choose whether to show the full recovery list, recent threads or saved cards.
+enum PeerView {
+  /// Display both recovered threads and contacts without activity.
+  all,
+
+  /// Include readable history even when the sender has no saved card.
+  chats,
+
+  /// Include only explicitly saved public cards, regardless of activity.
+  contacts,
+}
+
 /// Display local peer activity independently from whether a card has been saved.
 class ConversationsPage extends StatefulWidget {
-  /// Use [session] for all private and public operations. Identify this route by [key].
-  const ConversationsPage({required this.session, super.key});
+  /// Load [view] through [session]. Call [onNewChat] to choose a saved contact.
+  /// Use [key] to scope transient search input to the current destination.
+  const ConversationsPage({
+    required this.session,
+    this.view = PeerView.all,
+    this.onNewChat,
+    super.key,
+  });
+
+  /// Peer subset for this destination.
+  final PeerView view;
+
+  /// Switch to the address book when starting a chat.
+  final VoidCallback? onNewChat;
 
   /// Live session owned by the saved-device screen.
   final MessagingSession session;
@@ -78,6 +102,21 @@ class _ConversationsState extends State<ConversationsPage>
     with _LiveArchive<ConversationsPage> {
   /// Current asynchronous read, replaced after edits and retries.
   late Future<List<ChatPeer>> _peers;
+  String? _query;
+
+  /// Return whether [peer] belongs to this view and matches the local search.
+  /// Match copies of public fields without changing stored names or cards.
+  bool _matches(ChatPeer peer) {
+    final included = switch (widget.view) {
+      PeerView.all => true,
+      PeerView.chats => peer.timestamp != null,
+      PeerView.contacts => peer.card != null,
+    };
+    final query = _query?.trim().toLowerCase() ?? '';
+    return included &&
+        (peer.accountId.contains(query) ||
+            (peer.nickname?.toLowerCase().contains(query) ?? false));
+  }
 
   /// Start the first authenticated read.
   @override
@@ -175,28 +214,56 @@ class _ConversationsState extends State<ConversationsPage>
   Widget build(BuildContext context) {
     final t = Strings.of(context);
     final theme = Theme.of(context);
+    final contacts = widget.view == PeerView.contacts;
+    final chats = widget.view == PeerView.chats;
+    final searching = _query != null;
     return Scaffold(
       appBar: AppBar(
-        title: Text(t.conversations),
+        title: searching
+            ? TextField(
+                autofocus: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                decoration: InputDecoration(
+                  hintText: t.search,
+                  border: InputBorder.none,
+                ),
+                onChanged: (value) => setState(() => _query = value),
+              )
+            : Text(
+                contacts ? t.addressBook : t.conversations,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
         actions: [
-          IconButton(
-            tooltip: t.refresh,
-            onPressed: _reload,
-            icon: const Icon(Icons.refresh),
-          ),
-          IconButton(
-            tooltip: t.myCard,
-            onPressed: _share,
-            icon: const Icon(Icons.badge_outlined),
-          ),
-          const SizedBox(width: 8),
+          if (widget.view != PeerView.all)
+            IconButton(
+              tooltip: searching ? t.closeSearch : t.search,
+              onPressed: () => setState(() => _query = searching ? null : ''),
+              icon: Icon(searching ? Icons.close : Icons.search),
+            ),
+          if (!searching) ...[
+            IconButton(
+              tooltip: t.refresh,
+              onPressed: _reload,
+              icon: const Icon(Icons.refresh),
+            ),
+            IconButton(
+              tooltip: t.myCard,
+              onPressed: _share,
+              icon: const Icon(Icons.badge_outlined),
+            ),
+            const SizedBox(width: 8),
+          ],
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _add,
-        icon: const Icon(Icons.person_add_alt),
-        label: Text(t.addContact),
-      ),
+      floatingActionButton: searching
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: chats ? widget.onNewChat : _add,
+              icon: Icon(chats ? Icons.edit_outlined : Icons.person_add_alt),
+              label: Text(chats ? t.newChat : t.addContact),
+            ),
       body: SafeArea(
         child: Align(
           alignment: Alignment.topCenter,
@@ -206,9 +273,14 @@ class _ConversationsState extends State<ConversationsPage>
               future: _peers,
               builder: (context, snapshot) {
                 if (snapshot.hasError) return Center(child: _Retry(_reload));
-                final peers = snapshot.data;
+                final peers = snapshot.data
+                    ?.where(_matches)
+                    .toList(growable: false);
                 if (peers == null) {
                   return const Center(child: CircularProgressIndicator());
+                }
+                if (peers.isEmpty && (_query?.trim().isNotEmpty ?? false)) {
+                  return Center(child: Text(t.noMatches));
                 }
                 if (peers.isEmpty) {
                   return Center(
@@ -217,18 +289,23 @@ class _ConversationsState extends State<ConversationsPage>
                       child: Column(
                         children: [
                           Icon(
-                            Icons.forum_outlined,
+                            contacts
+                                ? Icons.people_outline
+                                : Icons.forum_outlined,
                             color: theme.colorScheme.primary,
                             size: 64,
                           ),
                           const SizedBox(height: 20),
                           Text(
-                            t.noChats,
+                            contacts ? t.noContacts : t.noChats,
                             style: theme.textTheme.headlineSmall,
                             textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 8),
-                          Text(t.noChatsBody, textAlign: TextAlign.center),
+                          Text(
+                            chats ? t.newChatHint : t.noChatsBody,
+                            textAlign: TextAlign.center,
+                          ),
                         ],
                       ),
                     ),

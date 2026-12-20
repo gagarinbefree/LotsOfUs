@@ -34,6 +34,8 @@ Before enabling input the app loads the [bridge](docs/adr/0009-bridge.md) and ch
 
 [ArchivePanel](client/lib/archive_panel.dart) requests an [archive session](docs/adr/0014-archive-session.md) for a saved device. The client supplies a private directory. The API owns the lock, history policy and scan results. The engine verifies the device journal against its checkpoint. Clients see counters, a continuity state and the last trusted position. They can import and read signed bytes through the same public API. The session optionally starts a [private libp2p worker](docs/adr/0016-session-network.md) on the same locked replica. The console remains a separate application and must use its own directory.
 
+[Messenger navigation](docs/adr/0022-messenger.md) keeps the attached session above Chats, Contacts and Settings. Public names and account IDs are filtered in memory. [History retrieval](client/lib/retrieve.dart) reuses the saved session, selected history policy and pinned network endpoints. Restoring an account never starts a listener by itself.
+
 The optional `ReconnectSession` schedules pinned retries through Rust. `HistorySession` reads and applies the archive policy. Visible conversation routes poll the archive snapshot and reload only on change. See [ADR 0017](docs/adr/0017-foreground-sync.md).
 
 ## Message lifecycle

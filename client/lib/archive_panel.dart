@@ -9,14 +9,24 @@ import 'background.dart';
 import 'client_api.dart';
 import 'chat.dart';
 import 'network.dart';
+import 'messenger.dart';
 import 'history.dart';
 import 'retrieve.dart';
 import 'l10n/generated/strings.dart';
 
 /// Show public archive counters separately from the active signing journal.
 class ArchivePanel extends StatefulWidget {
-  /// Use [session] to check [root] or the app support directory. Identify the panel by [key].
-  const ArchivePanel({required this.session, this.root, super.key});
+  /// Attach [session] at [root] or the app support directory. Use [settings] to
+  /// wrap the panel for saved accounts. Identify this archive owner by [key].
+  const ArchivePanel({
+    required this.session,
+    this.root,
+    this.settings,
+    super.key,
+  });
+
+  /// Wrap the card in a device page without replacing this state on tab changes.
+  final Widget Function(Widget panel)? settings;
 
   /// The account owns the native handle and releases its lock on disposal.
   final ArchiveSession session;
@@ -186,7 +196,7 @@ class _ArchivePanelState extends State<ArchivePanel> {
     final color = healthy || _loading
         ? theme.colorScheme.primary
         : theme.colorScheme.error;
-    return Card.filled(
+    final card = Card.filled(
       margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -225,7 +235,9 @@ class _ArchivePanelState extends State<ArchivePanel> {
                   _busy ? text.archiveBusy : text.archiveUnavailable,
                   style: TextStyle(color: color),
                 ),
-              if (report != null && widget.session is MessagingSession) ...[
+              if (report != null &&
+                  widget.settings == null &&
+                  widget.session is MessagingSession) ...[
                 const SizedBox(height: 12),
                 FilledButton.icon(
                   onPressed: () => _chats(widget.session as MessagingSession),
@@ -271,6 +283,16 @@ class _ArchivePanelState extends State<ArchivePanel> {
           ],
         ),
       ),
+    );
+    final wrap = widget.settings;
+    if (wrap == null) return card;
+    final settings = wrap(card);
+    final session = widget.session;
+    if (session is! MessagingSession || report == null) return settings;
+    return MessengerHome(
+      session: session as MessagingSession,
+      settings: settings,
+      onSettings: _refresh,
     );
   }
 }

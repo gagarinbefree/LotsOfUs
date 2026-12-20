@@ -1,6 +1,6 @@
 # LotsOfUs roadmap
 
-LotsOfUs 0.19.0 checks recovery through another archive when a direct TCP path fails. Messenger supports session retries, live conversation updates and local history settings through [Client API 1.7.0](docs/API.md).
+LotsOfUs 0.20.0 adds responsive navigation and local search for conversations and saved contacts. Messenger supports session retries, live conversation updates and local history settings through [Client API 1.7.0](docs/API.md).
 
 ## First checkpoint
 
@@ -23,14 +23,14 @@ Synthetic tests cover registration, identity recovery and reading recent incomin
 | Local messaging, implemented in 0.11.0 | Verify contact cards, store signed text, reopen participant history and request earlier pages. Test duplicate recovery, stale writers and two-way exchange with the JavaScript codec. |
 | Direct peers, implemented in 0.12.0 | Start, inspect, dial and stop a [session listener](docs/adr/0016-session-network.md). Test bidirectional exchange between separate processes and catch-up on reconnect. |
 | Session controls, implemented in 0.13.0 | [Retry pinned peers, refresh active views and set local history](docs/adr/0017-foreground-sync.md). Verify real stream interruption, a protected expired checkpoint and restoration from a complete peer. |
-| Next client work | Test network changes and safe recovery on physical devices. Test accessibility, themes, background behavior, restarts and reading position. |
-| 8. Standalone node, 0.14.0 | [Configured node](node/README.md) for Linux, Windows and Docker with restart checks. |
+| Next client work | Test network changes and safe recovery on physical devices. Expand screen reader, battery, long-running background and reading position tests on physical devices. |
+| 8. Standalone node, implemented in 0.14.0 | [Configured node](node/README.md) for Linux, Windows and Docker with restart checks. |
 | 0.15.0, implemented | Opt-in LAN discovery and bootstrap. |
 | 0.16.0, implemented | Relay circuits, NAT traversal and direct connection upgrades. |
 | 0.17.0, implemented | Android foreground service and notifications. |
 | 0.18.0, implemented | Network history retrieval after phrase recovery. |
 | 0.19.0, implemented | Blocked paths and partition tests. |
-| 0.20.0 | Messenger navigation, conversations, contacts and settings. |
+| 0.20.0, implemented | [Messenger navigation](docs/adr/0022-messenger.md), conversations, contacts and settings. |
 | 9. Resilience | Test startup without default peers, LAN connectivity, relays, disk failures, interoperability and simulations at 10, 100 and 1000 peers. Repeat critical flows on real devices. |
 
 Develop the console archive node, simulator and nightly checks alongside the corresponding components. See [platform plans](TECH_STACK.md).

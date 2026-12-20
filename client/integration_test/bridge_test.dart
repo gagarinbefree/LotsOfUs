@@ -89,6 +89,7 @@ void main() {
     expect(account?.length, 64);
     expect(journal?.length, 64);
     await _press(tester, 'Remember this device');
+    await _press(tester, 'Settings');
     await _waitFor(tester, find.text('Local archive'));
     expect(find.text('No blocks from this device yet.'), findsOneWidget);
     final peer = await core.register('Test recipient');
@@ -138,7 +139,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     await _waitFor(tester, find.text('Network active'));
-    await _press(tester, 'Conversations');
+    await _press(tester, 'Contacts');
     await tester.tap(find.byTooltip('My card'));
     await tester.pumpAndSettle();
     await _waitFor(tester, ids);
@@ -207,12 +208,13 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await _press(tester, 'Settings');
     await _waitFor(tester, find.text('Saved device'));
     expect(find.text('Device journal verified.'), findsOneWidget);
     expect(find.text('Last trusted block on this device: 1'), findsOneWidget);
-    await _press(tester, 'Conversations');
-    expect(find.textContaining(peerId.substring(0, 8)), findsOneWidget);
+    await _press(tester, 'Chats');
     await _waitFor(tester, find.byType(ListTile));
+    expect(find.textContaining(peerId.substring(0, 8)), findsOneWidget);
     await tester.tap(find.byType(ListTile).first);
     await tester.pumpAndSettle();
     await _waitFor(
@@ -224,8 +226,7 @@ void main() {
     expect(find.text('Synthetic local message'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.pageBack();
-    await tester.pumpAndSettle();
+    await _press(tester, 'Settings');
     expect(tester.widget<SelectableText>(ids.first).data == account, isTrue);
     expect(tester.widget<SelectableText>(ids.last).data == journal, isTrue);
     await _press(tester, 'Forget this device');
@@ -264,6 +265,7 @@ void main() {
     await tester.pumpAndSettle();
     await _press(tester, 'Restore');
     await _press(tester, 'Remember this device');
+    await _press(tester, 'Settings');
     await _press(tester, 'Recover history');
     await _waitFor(tester, find.text('Verified blocks across all journals: 0'));
     await tester.enterText(

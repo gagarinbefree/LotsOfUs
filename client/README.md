@@ -1,4 +1,4 @@
-# LotsOfUs client 0.19.0
+# LotsOfUs client 0.20.0
 
 ## Public API
 
@@ -12,7 +12,7 @@ The application loads the packaged library, checks the generated bridge and requ
 
 ## What works
 
-The app first checks its protected credential. A saved device opens automatically without another password. **Forget this device** requires confirmation and removes only the local credential. Keep your written backup. If access fails, retry or continue temporarily without overwriting the record. See [ADR 0013](../docs/adr/0013-device-storage.md).
+The app first checks its protected credential. A saved device opens **Chats** automatically without another password. Use the bottom bar or the side rail to open **Contacts** and **Settings**. Search in either list filters public nicknames and account IDs locally. **Forget this device** requires confirmation and removes only the local credential. Keep your written backup. If access fails, retry or continue temporarily without overwriting the record. See [ADR 0013](../docs/adr/0013-device-storage.md).
 
 A saved device opens **Local archive** under the application support directory. The [archive panel](lib/archive_panel.dart) resolves the `archive` subdirectory with `path_provider` and calls `ArchiveSession`. Core checks the LOT files. **Rescan** releases and reacquires the lock. Temporary sessions leave the directory closed. When connected, use **Refresh** to update counters without reopening the archive. See [the archive API](../docs/API.md#local-archives) for importing and reading signed records from other clients.
 
@@ -22,11 +22,11 @@ With an empty store, the Windows and Android apps show an English nickname edito
 
 **Restore account** opens a separate form on the first screen. No nickname or password is required. Enter the 24 English words from a disposable LotsOfUs backup. The editor masks the input, counts words and clears on focus loss or submission. Rust accepts extra whitespace, rejects inputs beyond 1024 UTF-8 bytes and validates the phrase. A rejected request creates no account.
 
-Compare the displayed public account ID with the original. Every restoration gets a different journal ID. A different valid phrase opens a different identity. Restoring an identity alone does not fetch a nickname or messages. Use **Remember this device** to keep both IDs across restarts or **End session** for temporary use. Anyone who obtains the words can restore the account and read surviving history. Never use real credentials or sensitive data in this prototype. Choose **Recover history** on a saved device. Check the retention window before entering a peer address and selecting **Start recovery**. Open **Conversations** to read available threads. The total includes encrypted records for other accounts. Use **Stop network** to disconnect.
+Compare the displayed public account ID with the original. Every restoration gets a different journal ID. A different valid phrase opens a different identity. Restoring an identity alone does not fetch a nickname or messages. Use **Remember this device** to keep both IDs across restarts or **End session** for temporary use. Anyone who obtains the words can restore the account and read surviving history. Never use real credentials or sensitive data in this prototype. Open **Settings** and choose **Recover history** on a saved device. Check the retention window before entering a peer address and selecting **Start recovery**. Open **Conversations** to read available threads. The total includes encrypted records for other accounts. Use **Stop network** to disconnect.
 
 ## Local messaging
 
-Choose **Conversations** after saving a device. Use **My card** to copy only the public binding. Use **Add contact**, **Verify**, compare the full account ID, then select **Save contact**. A confirmed public card is stored separately from LOT. Select a contact and send a local message. After reopening, select the same conversation and use **Load older** for earlier messages. Restored accounts choose a public nickname on first send. Warnings can block writes while readable messages stay available.
+Choose **Contacts** or **New chat** after saving a device. Use **My card** to copy only the public binding. Use **Add contact**, **Verify**, compare the full account ID, then select **Save contact**. A confirmed public card is stored separately from LOT. Select a contact and send a local message. After reopening, select the same conversation in **Chats** and use **Load older** for earlier messages. Restored accounts choose a public nickname on first send. Warnings can block writes while readable messages stay available.
 
 The [chat screens](lib/chat.dart) use `MessagingSession` for every operation. They have no direct archive or credential access. API pages contain up to 20 items by default, newest first. The view reverses their visual order. A successful send confirms local storage only. A failed write keeps the draft on screen and an uncertain result requires a history check. See [the public API](../docs/API.md#local-messaging).
 

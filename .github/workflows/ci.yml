@@ -141,6 +141,7 @@ jobs:
           ../tools/check-coverage.ps1 -Report coverage/lcov.info -Source 'lib/network.dart' -Minimum 95
           ../tools/check-coverage.ps1 -Report coverage/lcov.info -Source 'lib/background.dart' -Minimum 95
           ../tools/check-coverage.ps1 -Report coverage/lcov.info -Source 'lib/retrieve.dart' -Minimum 95
+          ../tools/check-coverage.ps1 -Report coverage/lcov.info -Source 'lib/messenger.dart' -Minimum 95
           ../tools/check-coverage.ps1 -Report coverage/lcov.info -Source 'lib/history.dart' -Minimum 95
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
