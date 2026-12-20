@@ -93,7 +93,8 @@ final class _NativeSession
         DeviceSession,
         ArchiveSession,
         MessagingSession,
-        NetworkSession {
+        HistorySession,
+        ReconnectSession {
   /// Take ownership of the native [_session] until this route is disposed.
   const _NativeSession(this._session);
 
@@ -188,6 +189,24 @@ final class _NativeSession
   @override
   Future<void> closeArchive() => _archive(_session.closeArchive());
 
+  /// Return the local choice without changing the saved preference.
+  @override
+  Future<String> historyDays() => _archive(_session.historyDays());
+
+  /// Convert [view] into a public report with exact decimal counters.
+  HistoryReport _history(api.HistoryView view) =>
+      (days: view.days, removed: view.removed, preserved: view.preserved);
+
+  /// Apply confirmed [days] and return the resulting local cleanup counts.
+  @override
+  Future<HistoryReport> setHistory(String days) async =>
+      _history(await _archive(_session.setHistory(days: days)));
+
+  /// Apply the saved policy and return this pass's cleanup counts.
+  @override
+  Future<HistoryReport> maintainHistory() async =>
+      _history(await _archive(_session.maintainHistory()));
+
   /// Map public [view] into a network snapshot independent of the bindings.
   NetworkSnapshot _network(api.NetworkView view) =>
       (running: view.running, addresses: view.addresses, peers: view.peers);
@@ -206,6 +225,11 @@ final class _NativeSession
   @override
   Future<void> dial(String address) =>
       _archive(_session.dial(address: address));
+
+  /// Retain the pinned [address] until shutdown and complete after scheduling.
+  @override
+  Future<void> connect(String address) =>
+      _archive(_session.connect(address: address));
 
   /// Wait for shutdown before the user can start a different listener.
   @override

@@ -28,13 +28,23 @@ impl Session {
 
     /// Queue a dial to pinned `address`. Return success on scheduling or a fixed failure.
     pub fn dial(&self, address: &str) -> Result<(), NetworkError> {
+        self.schedule(address, false)
+    }
+
+    /// Keep a pinned `address` until stop. Return success on scheduling or a fixed failure.
+    pub fn connect(&self, address: &str) -> Result<(), NetworkError> {
+        self.schedule(address, true)
+    }
+
+    /// Schedule `address` with optional `retry` and return the worker acknowledgement.
+    fn schedule(&self, address: &str, retry: bool) -> Result<(), NetworkError> {
         self.archive
             .as_ref()
             .ok_or(NetworkError::Closed)?
             .network
             .as_ref()
             .ok_or(NetworkError::Stopped)?
-            .dial(address)
+            .dial(address, retry)
     }
 
     /// Wait for transport shutdown, retaining the archive. Fail only when detached.

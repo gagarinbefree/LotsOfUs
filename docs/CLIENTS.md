@@ -148,16 +148,18 @@ For immediate publication use GossipSub as specified. [network.test.mjs](../inte
 
 ## 9. Limit history
 
+Clients using [history settings](API.md#history-settings) can call `history.get`, `history.set` and `history.maintain`. Use `network.connect` to retry one pinned transport while the listener remains active. Existing one-shot dials remain valid and the wire protocol is unchanged.
+
 Apply [UTC calendar days](adr/0007-history.md) independently on each side without adding request fields. Take a consistent snapshot of local time. Include blocks from midnight UTC on the first retained day. On a page crossing the cutoff, fetch only eligible records and stop pagination. Recheck GossipSub and in-flight responses.
 
 Run `node --test network.test.mjs` in interop with Cargo installed. With a one-day window the 2023 fixture archive returns `02` for the first page and `04` for a direct old-block request. Restore unlimited history and verify an independent source repopulates disk.
 
 ## 10. Scope
 
-For the optional [Client API 1.4.0](API.md#local-messaging) text profile, use one raw UTF-8 message per block. The local composer accepts 1 to 1024 bytes with at least one non-whitespace character. The binary wire limit has not changed. The [independent exchange test](../interop/client-api.test.mjs) imports JavaScript records into the API and reads a new API record with the JavaScript codec. Local address books, recovery reservations and pagination cursors never enter a signed block.
+For the optional [Client API 1.5.0](API.md#local-messaging) text profile, use one raw UTF-8 message per block. The local composer accepts 1 to 1024 bytes with at least one non-whitespace character. The binary wire limit has not changed. The [independent exchange test](../interop/client-api.test.mjs) imports JavaScript records into the API and reads a new API record with the JavaScript codec. Local address books, recovery reservations and pagination cursors never enter a signed block.
 
 The [JavaScript reference](../interop/reference.mjs) uses two public identities, creates the first block and reads individual records. Positive and corruption tests do not constitute an audit or certification.
 
 Full `npm test` in interop requires Cargo. It passes a JavaScript record to Rust and checks two Rust records in reverse order. Four length bytes before the first [test adapter](../core/examples/interop.rs) reply only delimit stdout. The [LOT adapter](../core/examples/lot_exchange.rs) imports a JavaScript segment, opens the archive, verifies and reads a message, appends a reply and returns it to JavaScript. The ten tests include network exchange.
 
-Version incompatible changes under [ADR 0003](adr/0003-independent-clients.md). Application 0.12.0, Client API 1.4.0, block 0x02, binding 0x01 and segment 0x01 evolve separately. Use test data only. Possession of the phrase gives access to available history.
+Version incompatible changes under [ADR 0003](adr/0003-independent-clients.md). Application 0.13.0, Client API 1.5.0, block 0x02, binding 0x01 and segment 0x01 evolve separately. Use test data only. Possession of the phrase gives access to available history.

@@ -102,10 +102,25 @@ void main() {
     await (peer as ArchiveSession).openArchive(other.path);
     final network = peer as NetworkSession;
     final endpoint = (await network.startNetwork()).addresses.first;
+    await _press(tester, 'History settings');
+    await _press(tester, 'Keep all history');
+    await tester.enterText(field, '30');
+    await _press(tester, 'Apply');
+    await _press(tester, 'Confirm');
+    await _waitFor(tester, find.textContaining('Files removed: 0'));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await _press(tester, 'Peer network');
     await _press(tester, 'Start network');
     await _waitFor(tester, field);
+    await _press(tester, 'Reconnect until stopped');
+    expect(
+      tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+      isTrue,
+    );
     await tester.enterText(field, endpoint);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
     await _press(tester, 'Connect');
     final handshake = Stopwatch()..start();
     while ((await network.networkStatus()).peers == 0 &&
@@ -118,6 +133,11 @@ void main() {
     await tester.pumpAndSettle();
     await _waitFor(tester, find.text('Network active'));
     await _press(tester, 'Conversations');
+    await tester.tap(find.byTooltip('My card'));
+    await tester.pumpAndSettle();
+    await _waitFor(tester, ids);
+    final senderCard = tester.widget<SelectableText>(ids).data!;
+    await _press(tester, 'Cancel');
     await _press(tester, 'Add contact');
     await tester.enterText(field, card);
     await tester.pumpAndSettle();
@@ -149,6 +169,26 @@ void main() {
     expect(inbox.length, 1);
     expect(
       !inbox.single.outgoing && inbox.single.text == 'Synthetic local message',
+      isTrue,
+    );
+    // After sending, the editor has just switched out of read-only mode.
+    // Reattach the test keyboard and verify input before exercising live updates.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await tester.tap(field);
+    await tester.pumpAndSettle();
+    await tester.enterText(field, 'unsent draft');
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(field).controller!.text == 'unsent draft',
+      isTrue,
+      reason: 'Draft was not entered',
+    );
+    await recipient.sendMessage(senderCard, 'Synthetic reply');
+    await _waitFor(tester, find.text('Synthetic reply'));
+    expect(
+      tester.widget<TextField>(field).controller!.text == 'unsent draft',
       isTrue,
     );
     await tester.pumpWidget(const SizedBox());

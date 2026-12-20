@@ -35,7 +35,9 @@ fn two_peers() -> Result<(), E> {
         .map_err(|_| E::Unavailable)?;
     b.start_network(None)?;
     assert_eq!(b.dial("/ip4/127.0.0.1/tcp/1"), Err(E::Address));
-    b.dial(addr)?;
+    assert_eq!(a.connect(addr), Err(E::Unavailable));
+    b.connect(addr)?;
+    b.connect(addr)?;
     for expected in [1, 2] {
         if expected == 2 {
             a.send_message(&card, "online", None)

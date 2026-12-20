@@ -29,6 +29,9 @@ class _NetworkPageState extends State<NetworkPage> {
   /// Require fresh consent for every non-loopback listener.
   bool _external = false;
 
+  /// Apply retry consent only to the next requested connection.
+  bool _retry = false;
+
   /// Avoid overlapping lifecycle requests.
   bool _busy = false;
 
@@ -64,6 +67,7 @@ class _NetworkPageState extends State<NetworkPage> {
         _state = state;
         _notice = notice;
         _external = false;
+        _retry = false;
       });
     } on Object catch (error) {
       if (!mounted) return;
@@ -113,12 +117,25 @@ class _NetworkPageState extends State<NetworkPage> {
                   border: const OutlineInputBorder(),
                 ),
               ),
+              if (widget.session is ReconnectSession)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(t.reconnect),
+                  value: _retry,
+                  onChanged: _busy
+                      ? null
+                      : (value) => setState(() => _retry = value ?? false),
+                ),
               FilledButton(
                 onPressed: _busy
                     ? null
                     : () => _run(
-                        action: () => widget.session.dial(_address.text.trim()),
-                        notice: t.dialQueued,
+                        action: () => _retry
+                            ? (widget.session as ReconnectSession).connect(
+                                _address.text.trim(),
+                              )
+                            : widget.session.dial(_address.text.trim()),
+                        notice: _retry ? t.retryQueued : t.dialQueued,
                       ),
                 child: Text(t.connectPeer),
               ),

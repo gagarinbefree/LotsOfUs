@@ -1,12 +1,12 @@
-# LotsOfUs 0.12.0
+# LotsOfUs 0.13.0
 
 ## Users
 
 LotsOfUs is a prototype messenger for communities that want to keep a shared encrypted history available through outages. Each participating device can retain all journals for a chosen period or keep a complete archive. No mining or transaction fees are involved.
 
-Messenger 0.12.0 lets two Windows or Android installations exchange encrypted messages over a direct connection. **Networking starts only when you choose Start network.** Both sides can still write and read local history while disconnected. Use disposable accounts and synthetic messages for testing.
+Messenger 0.13.0 can reconnect to a selected peer, update an open conversation and keep a chosen number of days of local history. **Networking starts only when you choose Start network.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
 
-**Upgrading.** You can reopen saved devices from 0.9.0 through 0.11.0 and keep your LOT files, contacts and history settings. No conversion is needed. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
+**Upgrading.** You can reopen saved devices from 0.9.0 through 0.12.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
 
 ### Create a test account
 
@@ -63,13 +63,20 @@ If a write is uncertain, reopen the archive and check history before trying agai
 1. Save a test device on each installation and exchange public contact cards as described above. A contact card identifies an account. A peer address tells the app where to connect.
 2. On the first device open **Peer network** under **Local archive**. For two clients on the same computer, keep the default. For another device on a trusted network, enable **Allow connections on all interfaces**. This can expose the listener on public interfaces too. Choose **Start network**.
 3. Select and copy the full reachable address, including the final `/p2p/` and peer ID. A `127.0.0.1` address only works on the same device. Share the address privately. It changes on restart.
-4. On the other device choose **Peer network**, then **Start network**. Paste the first device's address and choose **Connect**. Use **Refresh** to check the connected peer count. A dial request alone does not establish a connection.
-5. Return to **Conversations**. Send a test message and use **Refresh** on the receiving device to see new activity or update an open thread. Each connection exchanges available signed records from **every journal** in the local history window. Only participants can open the message text.
-6. Choose **Network active**, then **Stop network** to disconnect. To catch up after a break, reconnect with a current address. Leaving the settings page keeps networking active. Restarting Messenger leaves it off.
+4. On the other device choose **Peer network** and **Start network**. Paste the complete address. Select **Reconnect until stopped** for retries after a break or leave it unchecked for one attempt. Choose **Connect**. Use **Refresh** to check the peer count.
+5. Return to **Conversations** and send a test message. The active conversation list and open thread check for updates every two seconds. New activity waits while you read above the latest message. Return to the bottom or choose **Refresh**. Your unsent draft stays in place. Peers exchange available signed records from **every journal** within the chosen period.
+6. To cancel all retries and disconnect, open **Network active** and choose **Stop network**. While enabled, retries run about every ten seconds for the same peer ID. If the other listener restarts, ask for a new address. Messenger forgets addresses on stop or exit.
 
 There is no automatic peer discovery, background service, NAT traversal or delivery receipt. A firewall or a network that isolates devices may prevent a connection. A reachable peer may have only part of the history.
 
 ### Control local history
+
+1. Open **History settings** under **Local archive**. The default **Keep all history** helps other people recover records.
+2. To limit local storage, turn the switch off and enter the number of UTC calendar days to keep, including today. For example, 30 includes today and the previous 29 dates.
+3. Check the device clock and back up any history you need. **Apply** opens a warning for a finite window. **Cancel** leaves the old preference unchanged. **Confirm** saves the choice and removes older verified local files. Damaged segments stay available for diagnosis.
+4. Messenger checks the saved preference on attachment and while running. Other devices keep their own copies. To request earlier records again, increase the period or choose **Keep all history**, apply it and connect to a peer that has those records.
+
+### Control a separate console archive
 
 Start the compiled node with `lotsofus-node --serve DIRECTORY` in a new directory. It listens on this computer by default. Enter the following commands in its console.
 
@@ -102,7 +109,7 @@ git clone https://github.com/gagarinbefree/LotsOfUs.git
 cd LotsOfUs
 ```
 
-### Client API 1.4.0
+### Client API 1.5.0
 
 LotsOfUs Core and LotsOfUs Messenger live in **one repository**. Use [the public API](docs/API.md) to build your own client without implementing the protocol. The Flutter app in [client/](client/README.md) uses this same API through a typed native adapter. Its screens never access engine keys, archives or generated bindings directly.
 
@@ -151,6 +158,10 @@ Each process owns at most one live session. Calls use a request-only JSON-RPC 2.
 | `network.status` | None | `running`, `addresses` and `peers` |
 | `network.dial` | `address` with peer ID | `true` when scheduled |
 | `network.stop` | None | `true` after shutdown. Archive remains open |
+| `network.connect` | `address` with peer ID | `true` when scheduled with retry until stop |
+| `history.get` | None | Local `days` as a string |
+| `history.set` | `days` as a string | Saved `days`, files `removed` and `preserved` |
+| `history.maintain` | None | Cleanup counts for the saved window and `days` |
 
 For example, write this line to the child process.
 
@@ -172,7 +183,9 @@ For persistence, use a unique application slot of 1 to 48 lowercase ASCII letter
 
 Confirm the backup, restore an account or resume a device. Call `archive.open` with an absolute, private directory. Import one signed format 0.2 block as hex. Read it with the 64-character hexadecimal journal ID and one-based decimal sequence string such as `"1"`. Use `archive.close` before switching directories. Logout releases the lock too.
 
-The [archive contract and runnable Python example](docs/API.md#local-archives) explain the counters, `chain` status, trusted `tip` and errors. Use the [local messaging contract](docs/API.md#local-messaging) to verify cards, write a message, read participant text and continue a page with the last `cursor`. A saved contact is a local public card. Use the [network contract and Python example](docs/API.md#peer-network) to attach a listener to the same locked archive. Discover all four methods with `core.getCapabilities`. Start with `network.start` and empty parameters for loopback. Call `network.dial` with a complete address from another process. Poll `network.status` and reload `conversations.list` or `messages.list`. Stop with `network.stop`. API 1.3 and earlier clients may continue working offline. To implement the wire protocol independently, follow [the client profile](docs/CLIENTS.md).
+The [archive contract and runnable Python example](docs/API.md#local-archives) explain the counters, `chain` status, trusted `tip` and errors. Use the [local messaging contract](docs/API.md#local-messaging) to verify cards, write a message, read participant text and continue a page with the last `cursor`. A saved contact is a local public card. Use the [network contract and Python example](docs/API.md#peer-network) to attach a listener to the same locked archive. Discover supported methods with `core.getCapabilities`. Start with `network.start` and empty parameters for loopback. Call `network.dial` with a complete address from another process. Use `network.connect` with explicit retry consent. Poll `network.status` and reload `conversations.list` or `messages.list`. Stop with `network.stop`. API 1.3 and earlier clients may continue working offline. To implement the wire protocol independently, follow [the client profile](docs/CLIENTS.md).
+
+Client API 1.5.0 adds `network.connect` and [local retention controls](docs/API.md#history-settings). Read `history.get` first. After confirmation call `history.set` with `{"days":"30"}` or `{"days":"all"}`. Call `history.maintain` to enforce an existing preference. The [Android to host test](client/README.md#android-to-host-round-trip) shows how a Python client exchanges private messages with Messenger.
 
 ### Run a simulation on your own Linux machine
 

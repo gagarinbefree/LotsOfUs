@@ -399,8 +399,66 @@ impl Enrollment {
         self.session.dial(&address).map_err(network_error)
     }
 
+    /// Retry the pinned `address` until shutdown. Return success after scheduling.
+    pub fn connect(&self, address: String) -> Result<(), String> {
+        self.session.connect(&address).map_err(network_error)
+    }
+
     /// Join the active listener and return success or a closed archive error.
     pub fn stop_network(&mut self) -> Result<(), String> {
         self.session.stop_network().map_err(network_error)
+    }
+}
+
+/// Canonical policy and whole-file cleanup counts for Dart.
+pub struct HistoryView {
+    /// Decimal day count or all.
+    pub days: String,
+    /// Number of verified segments removed.
+    pub removed: String,
+    /// Number of damaged or unknown expired segments retained.
+    pub preserved: String,
+}
+
+/// Return the canonical Dart snapshot for a successful cleanup `report`.
+fn history_view(report: v1::HistoryReport) -> HistoryView {
+    HistoryView {
+        days: report.days,
+        removed: report.removed.to_string(),
+        preserved: report.preserved.to_string(),
+    }
+}
+
+/// Map `error` to the same fixed classification as the local process.
+fn history_error(error: v1::HistoryError) -> String {
+    match error {
+        v1::HistoryError::Closed => "ARCHIVE_CLOSED",
+        v1::HistoryError::InvalidDays => "INVALID_PARAMS",
+        v1::HistoryError::Unavailable => "ARCHIVE_UNAVAILABLE",
+    }
+    .to_owned()
+}
+
+/// Retention belongs to the archive and never changes remote preferences.
+impl Enrollment {
+    /// Return the current history choice or a fixed failure without pruning.
+    pub fn history_days(&self) -> Result<String, String> {
+        self.session.history().map_err(history_error)
+    }
+
+    /// Apply confirmed `days` locally. Return cleanup counts or a fixed validation or storage error.
+    pub fn set_history(&mut self, days: String) -> Result<HistoryView, String> {
+        self.session
+            .set_history(&days)
+            .map(history_view)
+            .map_err(history_error)
+    }
+
+    /// Enforce the saved selection and return this pass's counts or a fixed failure.
+    pub fn maintain_history(&mut self) -> Result<HistoryView, String> {
+        self.session
+            .maintain_history()
+            .map(history_view)
+            .map_err(history_error)
     }
 }

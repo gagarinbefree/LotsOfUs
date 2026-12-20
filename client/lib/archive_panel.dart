@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'client_api.dart';
 import 'chat.dart';
 import 'network.dart';
+import 'history.dart';
 import 'l10n/generated/strings.dart';
 
 /// Show public archive counters separately from the active signing journal.
@@ -194,6 +195,11 @@ class _ArchivePanelState extends State<ArchivePanel> {
                   onPressed: () => _network(widget.session as NetworkSession),
                   icon: const Icon(Icons.hub_outlined),
                   label: Text(_running ? text.networkActive : text.network),
+                ),
+              if (report != null && widget.session is HistorySession)
+                HistoryButton(
+                  session: widget.session as HistorySession,
+                  onChanged: _refresh,
                 ),
               Align(
                 alignment: AlignmentDirectional.centerStart,

@@ -12,7 +12,7 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `archive_error`, `archive_view`, `chat_error`, `chat_item`, `network_error`, `network_view`
+// These functions are ignored because they are not marked as `pub`: `archive_error`, `archive_view`, `chat_error`, `chat_item`, `history_error`, `history_view`, `network_error`, `network_view`
 
 /// Return the version of the shared client contract for compatibility checks.
 String apiVersion() => RustLib.instance.api.crateApiApiVersion();
@@ -65,6 +65,10 @@ abstract class Enrollment implements RustOpaqueInterface {
   /// Expose public identifiers and restrict backup access to the review step.
   Uint8List? confirm();
 
+  /// Retry the pinned `address` until shutdown. Return success after scheduling.
+  /// Network operations use only the public session API.
+  Future<void> connect({required String address});
+
   /// Return the public contact card for deliberate sharing.
   /// Expose participant operations on the same opaque client session.
   Future<String> contactCard();
@@ -81,6 +85,10 @@ abstract class Enrollment implements RustOpaqueInterface {
   /// Expose public identifiers and restrict backup access to the review step.
   Future<bool> forgetDevice({required String slot});
 
+  /// Return the current history choice or a fixed failure without pruning.
+  /// Retention belongs to the archive and never changes remote preferences.
+  Future<String> historyDays();
+
   /// Store authenticated `block` and return stored, duplicate or a fixed failure.
   /// Expose public identifiers and restrict backup access to the review step.
   Future<String> importBlock({required List<int> block});
@@ -96,6 +104,10 @@ abstract class Enrollment implements RustOpaqueInterface {
     String? before,
     required int limit,
   });
+
+  /// Enforce the saved selection and return this pass's counts or a fixed failure.
+  /// Retention belongs to the archive and never changes remote preferences.
+  Future<HistoryView> maintainHistory();
 
   /// Return listener state and connected count, or a fixed failure.
   /// Network operations use only the public session API.
@@ -137,6 +149,10 @@ abstract class Enrollment implements RustOpaqueInterface {
     required String text,
     String? nickname,
   });
+
+  /// Apply confirmed `days` locally. Return cleanup counts or a fixed validation or storage error.
+  /// Retention belongs to the archive and never changes remote preferences.
+  Future<HistoryView> setHistory({required String days});
 
   /// Start listening on optional `listen`. Return bound endpoints or a fixed failure.
   /// Network operations use only the public session API.
@@ -320,6 +336,36 @@ class ChatPeer {
           card == other.card &&
           nickname == other.nickname &&
           timestamp == other.timestamp;
+}
+
+/// Canonical policy and whole-file cleanup counts for Dart.
+class HistoryView {
+  /// Decimal day count or all.
+  final String days;
+
+  /// Number of verified segments removed.
+  final String removed;
+
+  /// Number of damaged or unknown expired segments retained.
+  final String preserved;
+
+  const HistoryView({
+    required this.days,
+    required this.removed,
+    required this.preserved,
+  });
+
+  @override
+  int get hashCode => days.hashCode ^ removed.hashCode ^ preserved.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is HistoryView &&
+          runtimeType == other.runtimeType &&
+          days == other.days &&
+          removed == other.removed &&
+          preserved == other.preserved;
 }
 
 /// Local listener state without disclosing remote peer addresses.

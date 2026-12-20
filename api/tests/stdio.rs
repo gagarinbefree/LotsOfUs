@@ -25,7 +25,7 @@ fn process_contract() -> Result<(), Box<dyn std::error::Error>> {
     };
     assert_eq!(
         call("core.getVersion", json!({}))?["result"]["apiVersion"],
-        "1.4.0"
+        "1.5.0"
     );
     assert!(call("core.getCapabilities", json!({}))?["result"]["methods"].is_array());
     assert_eq!(call("invalid", json!({}))?["error"]["code"], -32601);
@@ -116,6 +116,27 @@ fn process_contract() -> Result<(), Box<dyn std::error::Error>> {
         -32024
     );
     assert_eq!(call("network.stop", json!({}))?["result"], true);
+    assert_eq!(
+        call("network.connect", json!({"address":"bad"}))?["error"]["code"],
+        -32023
+    );
+    assert_eq!(call("history.get", json!({}))?["result"]["days"], "all");
+    assert_eq!(
+        call("history.set", json!({"days":"00"}))?["error"]["code"],
+        -32602
+    );
+    assert_eq!(
+        call("history.set", json!({"days":"7"}))?["result"]["days"],
+        "7"
+    );
+    assert_eq!(
+        call("history.maintain", json!({}))?["result"]["removed"],
+        "0"
+    );
+    assert_eq!(
+        call("history.set", json!({"days":"all"}))?["result"]["days"],
+        "all"
+    );
     let vectors: Value = serde_json::from_str(include_str!("../../interop/vectors.json"))?;
     let hex = vectors["bobToAliceHex"].as_str().ok_or("fixture")?;
     let address = json!({"journalId": &hex[2..66],"number":"1"});

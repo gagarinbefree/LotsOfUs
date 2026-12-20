@@ -1,10 +1,10 @@
 # LotsOfUs roadmap
 
-Messenger 0.12.0 supports direct peer exchange through [Client API 1.4.0](docs/API.md#peer-network). Startup, dialing and UI refresh are explicit.
+Messenger 0.13.0 supports session retries, live conversation updates and local history settings through [Client API 1.5.0](docs/API.md).
 
 ## First checkpoint
 
-Synthetic tests cover registration, identity recovery and reading recent incoming and outgoing records on a clean instance. The archive stores bytes without participant private keys. Checks cover independent devices, a different phrase, modified signed fields, two-way exchange and an [independent implementation](docs/CLIENTS.md). Physical device trials, filtering tests and unattended reconnection remain open.
+Synthetic tests cover registration, identity recovery and reading recent incoming and outgoing records on a clean instance. The archive stores bytes without participant private keys. Checks cover independent devices, a different phrase, modified signed fields, two-way exchange and an [independent implementation](docs/CLIENTS.md). Physical device trials, filtering tests and background operation remain open.
 
 ## Milestones
 
@@ -12,7 +12,7 @@ Synthetic tests cover registration, identity recovery and reading recent incomin
 |---|---|
 | 3. Storage, complete | Reopen intact [LOT v1](docs/LOT.md) records, skip a torn tail and rebuild offsets in memory. Run shared contracts in memory and on disk. |
 | 4. P2P, local | Three loopback processes passed [profile v1](docs/P2P.md). A receiver fetched missing data from a third node while the sender was offline. Rejoined partitions converged. QUIC and GossipSub passed separate checks. |
-| 5. History, local | A [90-day scenario](docs/adr/0007-history.md) fetched 7 records, then another 23 and 60. Shortening kept 7 days locally and 90 at the archive source. Client settings remain planned. |
+| 5. History, local | A [90-day scenario](docs/adr/0007-history.md) fetched 7 records, then another 23 and 60. Shortening kept 7 days locally and 90 at the archive source. Messenger exposes the same preference in 0.13.0. |
 | 6. Simulator, complete | The [Linux Docker scenario](simulator/README.md) covers UTC rollover, partitions, reordering and loss. With seed 42 and 20% loss, 10, 100 and 1000 nodes converged in 20, 21 and 25 rounds. The negative control detected permanent isolation. |
 | 7.0. Bridge, complete | [Windows and Android bridge](docs/adr/0009-bridge.md), native nickname validation, binary data and error tests. |
 | 7.1. Registration, in memory | [Local session](docs/adr/0010-registration.md), warning, separate 24-word display, hiding on blur and public identity after confirmation. |
@@ -22,7 +22,8 @@ Synthetic tests cover registration, identity recovery and reading recent incomin
 | Archive sessions, implemented in 0.10.0 | [Verify the device chain](docs/adr/0014-archive-session.md) after reopening. Test lock contention, partial history, conflicts, older copies, retention and signed block exchange across clients. |
 | Local messaging, implemented in 0.11.0 | Verify contact cards, store signed text, reopen participant history and request earlier pages. Test duplicate recovery, stale writers and two-way exchange with the JavaScript codec. |
 | Direct peers, implemented in 0.12.0 | Start, inspect, dial and stop a [session listener](docs/adr/0016-session-network.md). Test bidirectional exchange between separate processes and catch-up on reconnect. |
-| Next client work | Automate reconnection and view updates with user consent. Add history settings. Test accessibility, themes, background behavior, restarts and reading position. |
+| Session controls, implemented in 0.13.0 | [Retry pinned peers, refresh active views and set local history](docs/adr/0017-foreground-sync.md). Verify real stream interruption, a protected expired checkpoint and restoration from a complete peer. |
+| Next client work | Test network changes and safe recovery on physical devices. Test accessibility, themes, background behavior, restarts and reading position. |
 | 8. Standalone node | Full archive support on Linux, Windows and Docker. |
 | 9. Resilience | Test startup without default peers, LAN connectivity, relays, disk failures, interoperability and simulations at 10, 100 and 1000 peers. Repeat critical flows on real devices. |
 

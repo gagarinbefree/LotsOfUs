@@ -35,7 +35,7 @@ pub struct NetworkStatus {
 /// Only complete signed messages and control requests enter the background task.
 enum Command {
     Status(reply::Sender<NetworkStatus>),
-    Dial(Multiaddr, reply::Sender<bool>),
+    Dial(Multiaddr, bool, reply::Sender<bool>),
     Publish(Vec<u8>),
 }
 
@@ -131,10 +131,11 @@ impl Network {
             .map_err(|_| NetworkError::Unavailable)
     }
 
-    /// Schedule one connection to `endpoint`. Success only acknowledges scheduling.
-    pub fn dial(&self, endpoint: &str) -> Result<(), NetworkError> {
+    /// Schedule a connection to `endpoint`. With `retry`, keep this pin until stop.
+    /// Return scheduling success or a fixed address or worker error.
+    pub fn dial(&self, endpoint: &str, retry: bool) -> Result<(), NetworkError> {
         let (tx, rx) = reply::channel();
-        self.send(Command::Dial(address(endpoint, true)?, tx))?;
+        self.send(Command::Dial(address(endpoint, true)?, retry, tx))?;
         match rx.recv_timeout(Duration::from_secs(5)) {
             Ok(true) => Ok(()),
             _ => Err(NetworkError::Unavailable),
@@ -145,6 +146,31 @@ impl Network {
     pub fn publish(&self, block: Vec<u8>) {
         let _ = self.send(Command::Publish(block));
     }
+}
+
+/// Remember one validated `addr` per transport ID in `pins` for this `server`.
+/// Return false for self or a full list. A failed initial dial remains retryable.
+fn pin(server: &mut Server, pins: &mut Vec<Multiaddr>, addr: Multiaddr) -> bool {
+    let Some(Protocol::P2p(id)) = addr.iter().last() else {
+        return false;
+    };
+    if &id == server.swarm.local_peer_id() {
+        return false;
+    }
+    if let Some(slot) = pins
+        .iter_mut()
+        .find(|p| p.iter().last() == Some(Protocol::P2p(id)))
+    {
+        *slot = addr.clone();
+    } else if pins.len() < 32 {
+        pins.push(addr.clone());
+    } else {
+        return false;
+    }
+    if !server.swarm.is_connected(&id) {
+        let _ = server.swarm.dial(addr);
+    }
+    true
 }
 
 /// Drive `commands` and authenticated traffic for shared `replica`. Bind `addr` and
@@ -161,6 +187,8 @@ async fn run(
         active: HashMap::new(),
     };
     server.swarm.listen_on(addr)?;
+    let mut window = None;
+    let mut pins: Vec<Multiaddr> = Vec::new();
     let mut ready = Some(ready);
     let mut timer = tokio::time::interval(Duration::from_secs(10));
     timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -173,16 +201,30 @@ async fn run(
                     let addresses=swarm.listeners().map(|addr|format!("{addr}/p2p/{}",swarm.local_peer_id())).collect();
                     let _=tx.send(NetworkStatus{running:true,addresses,peers:swarm.connected_peers().count() as u32});
                 }
-                Some(Command::Dial(addr,tx))=>{let _=tx.send(server.swarm.dial(addr).is_ok());}
+                Some(Command::Dial(addr, retry, tx)) => {
+                    let scheduled = if retry {
+                        pin(&mut server, &mut pins, addr)
+                    } else {
+                        server.swarm.dial(addr).is_ok()
+                    };
+                    let _ = tx.send(scheduled);
+                }
                 Some(Command::Publish(block))=>{let _=server.swarm.behaviour_mut().live.publish(gossip::IdentTopic::new(TOPIC),block);}
             },
             event=server.swarm.select_next_some()=>{
                 if matches!(event,SwarmEvent::NewListenAddr{..}) && let Some(tx)=ready.take(){let _=tx.send(());}
                 let mut disk=replica.lock().map_err(|_|"archive unavailable")?;
-                disk.refresh_window(now());
+                let time = now();
+                disk.refresh_window(time);
+                let current = disk.history().cutoff(time);
+                if window.replace(current).is_some_and(|previous| previous != current) {
+                    // Ignore replies for the old window. Restart all connected cursors.
+                    server.active.clear();
+                    server.tick(&[]);
+                }
                 server.event(&mut disk,event)?;
             }
-            _=timer.tick()=>server.tick(&[]),
+            _ = timer.tick() => server.tick(&pins),
         }
     }
 }

@@ -86,7 +86,8 @@ pub(super) struct Attachment {
     pub(super) contacts: std::path::PathBuf,
     pub(super) network: Option<Network>,
     pub(super) replica: Arc<Mutex<Replica>>,
-    policy: Retention,
+    pub(super) policy: Retention,
+    pub(super) cleaned: u64,
     pub(super) state: ChainState,
 }
 
@@ -127,6 +128,7 @@ impl Session {
         self.archive = Some(Attachment {
             contacts: root.join(format!("contacts-{}.cards", super::hex(self.account_id()))),
             policy: replica.history(),
+            cleaned: 0,
             network: None,
             replica: Arc::new(Mutex::new(replica)),
             state,

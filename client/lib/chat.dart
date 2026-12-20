@@ -17,6 +17,49 @@ String _when(BuildContext context, int seconds) {
   return '${labels.formatMediumDate(local)} • ${labels.formatTimeOfDay(TimeOfDay.fromDateTime(local))}';
 }
 
+/// Observe archive counters only on the visible route while the app is in use.
+mixin _LiveArchive<T extends StatefulWidget> on State<T> {
+  /// Cadence for lightweight snapshot reads. No plaintext is cached here.
+  Timer? _timer;
+
+  /// Return whether the route can still consume an asynchronous response.
+  bool get _visible =>
+      mounted &&
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+      ModalRoute.of(context)?.isCurrent == true;
+
+  /// Watch [session] if it exposes archive counters. Call [refresh] after activity
+  /// and acknowledge changes only when the current view accepted the new page.
+  void _watch(MessagingSession session, Future<bool> Function() refresh) {
+    if (session is! ArchiveSession) return;
+    final archive = session as ArchiveSession;
+    String? seen;
+    var reading = false;
+    _timer = Timer.periodic(const Duration(seconds: 2), (_) async {
+      if (reading || !_visible) return;
+      reading = true;
+      try {
+        final status = await archive.archiveStatus();
+        final revision =
+            '${status.indexed}/${DateTime.now().millisecondsSinceEpoch ~/ Duration.millisecondsPerDay}';
+        if (_visible && revision != seen && await refresh()) seen = revision;
+      } on Exception {
+        // Keep the last good view and retry transient failures on the next tick.
+        seen = null;
+      } finally {
+        reading = false;
+      }
+    });
+  }
+
+  /// Stop polling before releasing this route and its session references.
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+}
+
 /// Display local peer activity independently from whether a card has been saved.
 class ConversationsPage extends StatefulWidget {
   /// Use [session] for all private and public operations. Identify this route by [key].
@@ -31,7 +74,8 @@ class ConversationsPage extends StatefulWidget {
 }
 
 /// Load local threads only while their account is active.
-class _ConversationsState extends State<ConversationsPage> {
+class _ConversationsState extends State<ConversationsPage>
+    with _LiveArchive<ConversationsPage> {
   /// Current asynchronous read, replaced after edits and retries.
   late Future<List<ChatPeer>> _peers;
 
@@ -40,6 +84,19 @@ class _ConversationsState extends State<ConversationsPage> {
   void initState() {
     super.initState();
     _peers = widget.session.conversations();
+    _watch(widget.session, _updatePeers);
+  }
+
+  /// Replace the visible list after a successful read unless a newer action took over.
+  /// Return false when the next timer tick should try again.
+  Future<bool> _updatePeers() async {
+    final previous = _peers;
+    final rows = await widget.session.conversations();
+    if (!_visible || previous != _peers) return false;
+    setState(() {
+      _peers = Future.value(rows);
+    });
+    return true;
   }
 
   /// Request a fresh list after a successful change or manual retry.
@@ -375,7 +432,7 @@ class _Thread extends StatefulWidget {
 }
 
 /// Keep newest items at index zero and display them at the bottom of the viewport.
-class _ThreadState extends State<_Thread> {
+class _ThreadState extends State<_Thread> with _LiveArchive<_Thread> {
   /// Decrypted text only for the open conversation.
   final _rows = <ChatMessage>[];
 
@@ -411,6 +468,28 @@ class _ThreadState extends State<_Thread> {
   void initState() {
     super.initState();
     unawaited(_older());
+    _watch(widget.session, _updateThread);
+  }
+
+  /// Defer changes while paging, sending or reading above the newest message.
+  bool get _following =>
+      _visible && !_busy && (!_scroll.hasClients || _scroll.offset <= 0);
+
+  /// Read the newest page silently. Return false on navigation or overlapping
+  /// activity so the next tick retries without moving the reader or changing drafts.
+  Future<bool> _updateThread() async {
+    if (!_following) return false;
+    final before = _rows.firstOrNull?.cursor;
+    final items = await widget.session.listMessages(widget.peer.accountId);
+    if (!_following || _rows.firstOrNull?.cursor != before) return false;
+    setState(() {
+      _rows
+        ..clear()
+        ..addAll(items);
+      _more = items.length == 20;
+      _readFailed = false;
+    });
+    return true;
   }
 
   /// Release draft, nickname and scroll controllers with this route.

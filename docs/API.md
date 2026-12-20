@@ -1,6 +1,6 @@
-# LotsOfUs Client API 1.4.0
+# LotsOfUs Client API 1.5.0
 
-LotsOfUs 0.12.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text and explicit peer connections. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
+LotsOfUs 0.13.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
 
 ## Choose an adapter
 
@@ -25,7 +25,7 @@ Send exactly `jsonrpc` with value `"2.0"`, `id` as an unsigned 64-bit integer, `
 
 ```json
 {"jsonrpc":"2.0","id":1,"method":"core.getVersion"}
-{"jsonrpc":"2.0","id":1,"result":{"apiVersion":"1.4.0"}}
+{"jsonrpc":"2.0","id":1,"result":{"apiVersion":"1.5.0"}}
 {"jsonrpc":"2.0","id":2,"method":"account.getProfile"}
 {"jsonrpc":"2.0","id":2,"error":{"code":-32001,"message":"NO_SESSION"}}
 ```
@@ -64,6 +64,10 @@ Both public identifiers encode 32 bytes as 64 lowercase hexadecimal characters. 
 | `network.status` | None | `running`, `addresses` and `peers` | `network_status` |
 | `network.dial` | `address` with peer ID | `true` when scheduled | `dial` |
 | `network.stop` | None | `true` after shutdown. Archive remains open | `stop_network` |
+| `network.connect` | `address` with peer ID | `true` when scheduled with retry until stop | `connect` |
+| `history.get` | None | Local `days` as a string | `history` |
+| `history.set` | `days` as a string | Saved `days`, files `removed` and `preserved` | `set_history` |
+| `history.maintain` | None | Cleanup counts for the saved window and `days` | `maintain_history` |
 
 ### Account lifecycle
 
@@ -202,7 +206,7 @@ For manual exchange between two archives transfer only the signed bytes from `ar
 
 ## Peer network
 
-Client API 1.4.0 adds four optional methods. Require an active account and open archive. Check `core.getCapabilities` first and keep offline features available with older servers. Dart clients use `NetworkSession`. The Rust session owns the listener. It never gives peers access to the API pipes.
+Client API 1.4.0 introduced four optional methods. Version 1.5.0 adds `network.connect` without changing `network.dial`. Require an active account and open archive. Check `core.getCapabilities` first. Dart clients use `NetworkSession` and optional `ReconnectSession`. The Rust session owns the listener. It never gives peers access to the API pipes.
 
 | Operation | Contract |
 |---|---|
@@ -215,7 +219,11 @@ Use `/ip4/<IPv4>/tcp/<port>` for Noise and Yamux or `/ip4/<IPv4>/udp/<port>/quic
 
 A snapshot contains `running` (boolean), `addresses` (array of local strings with the current transport ID) and `peers` (integer count of connected peers). Refresh after a wildcard bind as interfaces can appear later. A transport ID changes with each start. It does not verify a contact card. The default has no mDNS, peer directory, persisted endpoints or automatic redial.
 
+With explicit permission use `network.connect` and the same `address` syntax as `network.dial`. Success means a retry target was accepted. The worker stores up to 32 distinct remote IDs in memory. A new endpoint replaces the old address for the same ID. It attempts promptly and retries disconnected targets on the ten-second comparison timer. A self target or full list returns `NETWORK_UNAVAILABLE`. A one-shot dial does not alter existing retry targets. Stop the listener to cancel all retries. A restarted remote has a different identity and needs a new, independently obtained address.
+
 [Profile v1](P2P.md) compares inventories on connect and every ten seconds while connected. Peers fetch missing signed blocks newest first across all journals. Live announcements after durable sends are best effort. A connection or a local commit cannot prove recipient delivery. No new JSON notifications are emitted. Refresh archive counters and participant lists explicitly. Chain and tip describe the last local journal check. A local send rechecks continuity before signing. An incoming record never advances a signing checkpoint in the transport worker.
+
+Messenger polls counters every two seconds on visible, resumed conversation routes. It refreshes on count or UTC day changes and defers thread replacement while scrolling back, paging or sending. Manual refresh remains available. No protocol events or delivery confirmations are implied.
 
 ### Two local processes
 
@@ -247,6 +255,31 @@ with TemporaryDirectory() as root, Client(binary) as a, Client(binary) as b:
     assert b.call("network.status")["peers"] == 1
     b.call("network.stop")
     a.call("network.stop")
+```
+
+## History settings
+
+Version 1.5.0 adds three optional methods for an open archive. Use `HistorySession` in Dart. The value of `days` is a JSON string containing `all` or a positive decimal integer from 1 to 4294967295, with no signs, spaces or leading zeros. Invalid or extra fields yield `INVALID_PARAMS`. The period applies to every journal and includes the current UTC day. See [retention rules](adr/0007-history.md).
+
+- `history.get` takes no parameters and returns the saved choice, for example `{"days":"all"}`. It never removes files.
+- `history.set` takes only `days`. Require deliberate consent in your client before submitting a finite value. It saves the local preference, verifies old segments, removes eligible ones, updates the shared inventory and reconciles the device checkpoint. The result has decimal string counters for whole files, for example `{"days":"7","removed":"1","preserved":"0"}`. Preserved expired segments stay off the network.
+- `history.maintain` takes no parameters and returns the same result shape. It applies the existing preference on the first check after attachment and when the UTC cutoff changes. Repeated checks in the same window return zero counts. Messenger invokes it after opening the archive and once a minute while active. Other clients can choose when to invoke it. `archive.open` itself remains non-destructive.
+
+Use an absolute, isolated temporary directory for tests. A storage failure may leave the new preference saved and a partial cleanup. The API detaches the archive on such failures. Correct the storage issue and reopen before retrying. Cleanup cannot erase peer copies. An expanded window can fetch missing signed records on subsequent comparisons only if another peer retained them. The protocol and LOT format are unchanged. See [the decision](adr/0017-foreground-sync.md).
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from examples.python.lotsofus import Client
+
+with TemporaryDirectory() as root, Client(Path("target/debug/lotsofus-api")) as api:
+    api.call("account.register", nickname="Sample")
+    api.call("account.confirmRecoveryPhrase")
+    api.call("archive.open", root=str(Path(root).resolve()))
+    assert api.call("history.get") == {"days": "all"}
+    assert api.call("history.set", days="30")["days"] == "30"
+    assert api.call("history.maintain")["removed"] == "0"
+    assert api.call("history.set", days="all")["days"] == "all"
 ```
 
 ## Failures

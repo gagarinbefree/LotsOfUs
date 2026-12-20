@@ -139,7 +139,11 @@ The builder runs rustfmt, Clippy with warnings denied, CLI integration tests and
 
 Exclude the simulator from public GitHub Actions builds and tests. For simulator or replication changes attach the command, version and summary lines from a separate run. Dedicated nightly Linux checks require separate setup.
 
+Use a loopback TCP proxy in the [process tests](interop/client-api.test.mjs) to interrupt an authenticated connection without replacing its peer ID. Verify automatic catch-up and explicit cancellation. In Flutter verify an incoming reply, an unsent draft and the reading position on an older page.
+
 ## History depth and local cleanup
+
+Test confirmed and cancelled changes, invalid values, expiry of the last trusted block, continued signing and a missing recent checkpoint. Expand a shortened archive against a second process and verify the peer retained its records. Require 95% line coverage separately for the [history API](api/src/v1/history.rs) and [history settings](client/lib/history.dart).
 
 Use isolated synthetic archives. Run `cargo test --locked -p lotsofus-core --test history` and `cargo test --locked -p lotsofus-node --test network`. Follow [ADR 0007](docs/adr/0007-history.md) with a controlled clock over 90 days.
 

@@ -8,7 +8,20 @@ import 'package:material_ui/material_ui.dart';
 
 /// Control the adapter outcome without a live device or filesystem.
 final class _Session extends Fake
-    implements ArchiveSession, MessagingSession, NetworkSession {
+    implements
+        ArchiveSession,
+        MessagingSession,
+        NetworkSession,
+        HistorySession {
+  /// Return the default policy for this synthetic archive.
+  @override
+  Future<String> historyDays() async => 'all';
+
+  /// Report no cleanup during attachment.
+  @override
+  Future<HistoryReport> maintainHistory() async =>
+      (days: 'all', removed: '0', preserved: '0');
+
   /// Simulate a live listener during navigation.
   @override
   Future<NetworkSnapshot> networkStatus() async => state == "offline"
@@ -117,6 +130,12 @@ void main() {
     await tester.tap(find.text('Conversations'));
     await tester.pumpAndSettle();
     expect(find.text('Start a conversation'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(session.closes, 5);
+    await tester.tap(find.text('History settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Keep all history'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(session.closes, 5);

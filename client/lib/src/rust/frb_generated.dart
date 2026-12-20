@@ -72,7 +72,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 1812037258;
+  int get rustContentHash => -454427961;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -94,6 +94,11 @@ abstract class RustLibApi extends BaseApi {
 
   Uint8List? crateApiEnrollmentConfirm({required Enrollment that});
 
+  Future<void> crateApiEnrollmentConnect({
+    required Enrollment that,
+    required String address,
+  });
+
   Future<String> crateApiEnrollmentContactCard({required Enrollment that});
 
   Future<List<ChatPeer>> crateApiEnrollmentConversations({
@@ -110,6 +115,8 @@ abstract class RustLibApi extends BaseApi {
     required String slot,
   });
 
+  Future<String> crateApiEnrollmentHistoryDays({required Enrollment that});
+
   Future<String> crateApiEnrollmentImportBlock({
     required Enrollment that,
     required List<int> block,
@@ -122,6 +129,10 @@ abstract class RustLibApi extends BaseApi {
     required String account,
     String? before,
     required int limit,
+  });
+
+  Future<HistoryView> crateApiEnrollmentMaintainHistory({
+    required Enrollment that,
   });
 
   Future<NetworkView> crateApiEnrollmentNetworkStatus({
@@ -157,6 +168,11 @@ abstract class RustLibApi extends BaseApi {
     required String card,
     required String text,
     String? nickname,
+  });
+
+  Future<HistoryView> crateApiEnrollmentSetHistory({
+    required Enrollment that,
+    required String days,
   });
 
   Future<NetworkView> crateApiEnrollmentStartNetwork({
@@ -327,6 +343,43 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "Enrollment_confirm", argNames: ["that"]);
 
   @override
+  Future<void> crateApiEnrollmentConnect({
+    required Enrollment that,
+    required String address,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEnrollment(
+            that,
+            serializer,
+          );
+          sse_encode_String(address, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 5,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiEnrollmentConnectConstMeta,
+        argValues: [that, address],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiEnrollmentConnectConstMeta => const TaskConstMeta(
+    debugName: "Enrollment_connect",
+    argNames: ["that", "address"],
+  );
+
+  @override
   Future<String> crateApiEnrollmentContactCard({required Enrollment that}) {
     return handler.executeNormal(
       NormalTask(
@@ -339,7 +392,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 5,
+            funcId: 6,
             port: port_,
           );
         },
@@ -375,7 +428,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 6,
+            funcId: 7,
             port: port_,
           );
         },
@@ -413,7 +466,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 7,
+            funcId: 8,
             port: port_,
           );
         },
@@ -450,7 +503,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 8,
+            funcId: 9,
             port: port_,
           );
         },
@@ -472,6 +525,40 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<String> crateApiEnrollmentHistoryDays({required Enrollment that}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEnrollment(
+            that,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 10,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiEnrollmentHistoryDaysConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiEnrollmentHistoryDaysConstMeta =>
+      const TaskConstMeta(
+        debugName: "Enrollment_history_days",
+        argNames: ["that"],
+      );
+
+  @override
   Future<String> crateApiEnrollmentImportBlock({
     required Enrollment that,
     required List<int> block,
@@ -488,7 +575,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 9,
+            funcId: 11,
             port: port_,
           );
         },
@@ -519,7 +606,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             that,
             serializer,
           );
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 10)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 12)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_prim_u_8_strict,
@@ -559,7 +646,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 11,
+            funcId: 13,
             port: port_,
           );
         },
@@ -581,6 +668,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<HistoryView> crateApiEnrollmentMaintainHistory({
+    required Enrollment that,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEnrollment(
+            that,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 14,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_history_view,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiEnrollmentMaintainHistoryConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiEnrollmentMaintainHistoryConstMeta =>
+      const TaskConstMeta(
+        debugName: "Enrollment_maintain_history",
+        argNames: ["that"],
+      );
+
+  @override
   Future<NetworkView> crateApiEnrollmentNetworkStatus({
     required Enrollment that,
   }) {
@@ -595,7 +718,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 12,
+            funcId: 15,
             port: port_,
           );
         },
@@ -633,7 +756,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 13,
+            funcId: 16,
             port: port_,
           );
         },
@@ -673,7 +796,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 14,
+            funcId: 17,
             port: port_,
           );
         },
@@ -713,7 +836,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 15,
+            funcId: 18,
             port: port_,
           );
         },
@@ -751,7 +874,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 16,
+            funcId: 19,
             port: port_,
           );
         },
@@ -782,7 +905,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             that,
             serializer,
           );
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 17)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 20)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_String,
@@ -819,7 +942,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 18,
+            funcId: 21,
             port: port_,
           );
         },
@@ -841,6 +964,44 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<HistoryView> crateApiEnrollmentSetHistory({
+    required Enrollment that,
+    required String days,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEnrollment(
+            that,
+            serializer,
+          );
+          sse_encode_String(days, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 22,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_history_view,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiEnrollmentSetHistoryConstMeta,
+        argValues: [that, days],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiEnrollmentSetHistoryConstMeta =>
+      const TaskConstMeta(
+        debugName: "Enrollment_set_history",
+        argNames: ["that", "days"],
+      );
+
+  @override
   Future<NetworkView> crateApiEnrollmentStartNetwork({
     required Enrollment that,
     String? listen,
@@ -857,7 +1018,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 19,
+            funcId: 23,
             port: port_,
           );
         },
@@ -891,7 +1052,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 20,
+            funcId: 24,
             port: port_,
           );
         },
@@ -931,7 +1092,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 21,
+            funcId: 25,
             port: port_,
           );
         },
@@ -958,7 +1119,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 22)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 26)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -984,7 +1145,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 23,
+            funcId: 27,
             port: port_,
           );
         },
@@ -1010,7 +1171,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(input, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 24)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 28)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_nickname_preview,
@@ -1036,7 +1197,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 25,
+            funcId: 29,
             port: port_,
           );
         },
@@ -1065,7 +1226,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 26,
+            funcId: 30,
             port: port_,
           );
         },
@@ -1097,7 +1258,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 27,
+              funcId: 31,
               port: port_,
             );
           },
@@ -1258,6 +1419,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       card: dco_decode_opt_String(arr[1]),
       nickname: dco_decode_opt_String(arr[2]),
       timestamp: dco_decode_opt_box_autoadd_u_32(arr[3]),
+    );
+  }
+
+  @protected
+  HistoryView dco_decode_history_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return HistoryView(
+      days: dco_decode_String(arr[0]),
+      removed: dco_decode_String(arr[1]),
+      preserved: dco_decode_String(arr[2]),
     );
   }
 
@@ -1542,6 +1716,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       card: var_card,
       nickname: var_nickname,
       timestamp: var_timestamp,
+    );
+  }
+
+  @protected
+  HistoryView sse_decode_history_view(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    final var_days = sse_decode_String(deserializer);
+    final var_removed = sse_decode_String(deserializer);
+    final var_preserved = sse_decode_String(deserializer);
+    return HistoryView(
+      days: var_days,
+      removed: var_removed,
+      preserved: var_preserved,
     );
   }
 
@@ -1874,6 +2061,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_history_view(HistoryView self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.days, serializer);
+    sse_encode_String(self.removed, serializer);
+    sse_encode_String(self.preserved, serializer);
+  }
+
+  @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
@@ -2091,6 +2286,11 @@ class EnrollmentImpl extends RustOpaque implements Enrollment {
   Uint8List? confirm() =>
       RustLib.instance.api.crateApiEnrollmentConfirm(that: this);
 
+  /// Retry the pinned `address` until shutdown. Return success after scheduling.
+  /// Network operations use only the public session API.
+  Future<void> connect({required String address}) => RustLib.instance.api
+      .crateApiEnrollmentConnect(that: this, address: address);
+
   /// Return the public contact card for deliberate sharing.
   /// Expose participant operations on the same opaque client session.
   Future<String> contactCard() =>
@@ -2110,6 +2310,11 @@ class EnrollmentImpl extends RustOpaque implements Enrollment {
   /// Expose public identifiers and restrict backup access to the review step.
   Future<bool> forgetDevice({required String slot}) => RustLib.instance.api
       .crateApiEnrollmentForgetDevice(that: this, slot: slot);
+
+  /// Return the current history choice or a fixed failure without pruning.
+  /// Retention belongs to the archive and never changes remote preferences.
+  Future<String> historyDays() =>
+      RustLib.instance.api.crateApiEnrollmentHistoryDays(that: this);
 
   /// Store authenticated `block` and return stored, duplicate or a fixed failure.
   /// Expose public identifiers and restrict backup access to the review step.
@@ -2133,6 +2338,11 @@ class EnrollmentImpl extends RustOpaque implements Enrollment {
     before: before,
     limit: limit,
   );
+
+  /// Enforce the saved selection and return this pass's counts or a fixed failure.
+  /// Retention belongs to the archive and never changes remote preferences.
+  Future<HistoryView> maintainHistory() =>
+      RustLib.instance.api.crateApiEnrollmentMaintainHistory(that: this);
 
   /// Return listener state and connected count, or a fixed failure.
   /// Network operations use only the public session API.
@@ -2192,6 +2402,11 @@ class EnrollmentImpl extends RustOpaque implements Enrollment {
     text: text,
     nickname: nickname,
   );
+
+  /// Apply confirmed `days` locally. Return cleanup counts or a fixed validation or storage error.
+  /// Retention belongs to the archive and never changes remote preferences.
+  Future<HistoryView> setHistory({required String days}) =>
+      RustLib.instance.api.crateApiEnrollmentSetHistory(that: this, days: days);
 
   /// Start listening on optional `listen`. Return bound endpoints or a fixed failure.
   /// Network operations use only the public session API.

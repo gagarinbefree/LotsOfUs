@@ -25,8 +25,12 @@ const METHODS: &[&str] = &[
     "account.forgetDevice",
     "network.start",
     "network.dial",
+    "network.connect",
     "network.status",
     "network.stop",
+    "history.get",
+    "history.set",
+    "history.maintain",
     "archive.open",
     "archive.status",
     "archive.importBlock",
@@ -247,8 +251,10 @@ fn dispatch(session: &mut Option<Session>, method: &str, params: Value) -> Resul
             Ok(json!({"name":draft.name,"tooLong":draft.too_long}))
         }
         "messages.verifiedNickname" => inspect(&argument(params, "block")?),
-        "network.start" | "network.dial" | "network.status" | "network.stop" => {
-            networking(session.as_mut().ok_or(EMPTY)?, method, params)
+        "network.start" | "network.connect" | "network.dial" | "network.status"
+        | "network.stop" => networking(session.as_mut().ok_or(EMPTY)?, method, params),
+        "history.get" | "history.set" | "history.maintain" => {
+            history(session.as_mut().ok_or(EMPTY)?, method, params)
         }
         "archive.open" => {
             let root = argument(params, "root")?;
@@ -413,6 +419,9 @@ fn main() -> std::process::ExitCode {
 /// acknowledgement or fixed error without transport diagnostics.
 fn networking(session: &mut Session, method: &str, mut params: Value) -> Result<Value, Failure> {
     let outcome = match method {
+        "network.connect" => session
+            .connect(&argument(params, "address")?)
+            .map(|()| Value::Bool(true)),
         "network.dial" => session
             .dial(&argument(params, "address")?)
             .map(|()| Value::Bool(true)),
@@ -443,4 +452,26 @@ fn networking(session: &mut Session, method: &str, mut params: Value) -> Result<
         Address => (-32024, "INVALID_ADDRESS"),
         Unavailable => (-32025, "NETWORK_UNAVAILABLE"),
     })
+}
+
+/// Execute history `method` with strict `params` for `session`. Return the local choice
+/// and optional cleanup counts or a fixed validation or storage error.
+fn history(session: &mut Session, method: &str, params: Value) -> Result<Value, Failure> {
+    let classify = |err| match err {
+        v1::HistoryError::Closed => (-32012, "ARCHIVE_CLOSED"),
+        v1::HistoryError::InvalidDays => PARAMS,
+        v1::HistoryError::Unavailable => (-32015, "ARCHIVE_UNAVAILABLE"),
+    };
+    let report = match method {
+        "history.set" => session.set_history(&argument(params, "days")?),
+        "history.maintain" if params == json!({}) => session.maintain_history(),
+        "history.get" if params == json!({}) => {
+            return Ok(json!({"days":session.history().map_err(classify)?}));
+        }
+        _ => return Err(PARAMS),
+    }
+    .map_err(classify)?;
+    Ok(
+        json!({"days":report.days,"removed":report.removed.to_string(),"preserved":report.preserved.to_string()}),
+    )
 }

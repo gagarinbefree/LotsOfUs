@@ -137,3 +137,25 @@ abstract interface class NetworkSession {
   /// Finish when the listener and connections have closed, keeping local history open.
   Future<void> stopNetwork();
 }
+
+/// Optional Client API 1.5 capability for explicit session-scoped retries.
+abstract interface class ReconnectSession implements NetworkSession {
+  /// Schedule [address] and retry this transport ID until the listener stops.
+  /// Complete on acceptance or throw a fixed [ArchiveException].
+  Future<void> connect(String address);
+}
+
+/// Public retention choice and counts for one local cleanup pass.
+typedef HistoryReport = ({String days, String removed, String preserved});
+
+/// Optional Client API 1.5 controls for the local archive lifetime.
+abstract interface class HistorySession {
+  /// Return the current canonical day count or all without deleting files.
+  Future<String> historyDays();
+
+  /// Apply confirmed [days] and return cleanup counts or throw [ArchiveException].
+  Future<HistoryReport> setHistory(String days);
+
+  /// Enforce the persisted policy and return counts for this pass or throw [ArchiveException].
+  Future<HistoryReport> maintainHistory();
+}

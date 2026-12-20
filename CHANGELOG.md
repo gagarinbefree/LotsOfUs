@@ -1,5 +1,12 @@
 # LotsOfUs changelog
 
+## 0.13.0. Reconnect, live conversations and local history
+
+- Added optional pinned retries for the lifetime of the listener. One-shot dials keep their previous behavior.
+- Visible conversation views check for changes every two seconds. Drafts stay in place and updates wait while the reader is above the newest message.
+- Added [Client API 1.5.0](docs/API.md#history-settings) and Messenger settings for all history or a positive number of UTC days. A finite preference applies to every journal and can remove verified local files. Back up important records before using a previously limited archive in Messenger.
+- Preserved signing continuity after a trusted tip expires. Missing recent checkpoints still block writing. No migration of keys, LOT v1, P2P v1 or block 0.2 is required.
+
 ## 0.12.0. Direct peer exchange
 
 - Added [Client API 1.4.0](docs/API.md#peer-network) with explicit start, status, dial and stop operations for Rust, Flutter and private JSON-RPC clients.

@@ -34,6 +34,8 @@ Before enabling input the app loads the [bridge](docs/adr/0009-bridge.md) and ch
 
 [ArchivePanel](client/lib/archive_panel.dart) requests an [archive session](docs/adr/0014-archive-session.md) for a saved device. The client supplies a private directory. The API owns the lock, history policy and scan results. The engine verifies the device journal against its checkpoint. Clients see counters, a continuity state and the last trusted position. They can import and read signed bytes through the same public API. The session optionally starts a [private libp2p worker](docs/adr/0016-session-network.md) on the same locked replica. The console remains a separate application and must use its own directory.
 
+The optional `ReconnectSession` schedules pinned retries through Rust. `HistorySession` reads and applies the archive policy. Visible conversation routes poll the archive snapshot and reload only on change. See [ADR 0017](docs/adr/0017-foreground-sync.md).
+
 ## Message lifecycle
 
 [Local messaging](docs/adr/0015-local-messaging.md) implements creation, reading and history in Messenger. The [public API](api/src/v1/messages.rs) owns participant filtering and public address book access. Rust Core owns the signed write, checkpoint and storage. Flutter uses `MessagingSession`. The API and CLI reuse the [node transport library](node/src/lib.rs). The worker announces committed messages and handles peer inventory exchange without receiving device keys.
@@ -52,7 +54,7 @@ The [sync engine](core/src/sync.rs) consumes and emits packets independently of 
 
 Peers exchange paged inventories across journals, then request missing records. The engine checks signatures and links to available neighbors. Automatic transport selection and signed tip comparison remain planned. See [ADR 0006](docs/adr/0006-p2p.md).
 
-The console calls `Replica::resume` to restore the [local policy](docs/adr/0007-history.md). `Retention` computes a cutoff from the supplied local clock. `Pull` stops there, `Replica` limits incoming and outgoing records, and `DiskArchive` validates old segments before pruning. Embedded sessions use `Replica::attach` and refresh only the serving window. Diagnostic reads including `--archive-check` can still see retained damaged parts.
+The console calls `Replica::resume` to restore the [local policy](docs/adr/0007-history.md). `Retention` computes a cutoff from the supplied local clock. `Pull` stops there, `Replica` limits incoming and outgoing records, and `DiskArchive` validates old segments before pruning. Embedded sessions attach without deletion. The API handles [local maintenance](docs/adr/0017-foreground-sync.md) separately under the same lock. Messenger applies saved limits on attachment and checks once per minute. Connected sessions restart inventory comparisons when the cutoff changes. Diagnostic reads including `--archive-check` can still see retained damaged parts.
 
 ## Simulation and independent clients
 

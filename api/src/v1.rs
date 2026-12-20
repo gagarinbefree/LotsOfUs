@@ -1,6 +1,9 @@
 //! Client API v1. Dropping a session ends its local device lifetime.
 /// Exclusive LOT access and local journal continuity.
 mod archive;
+/// Local archive history controls and verified cleanup counts.
+mod history;
+pub use history::{HistoryError, HistoryReport};
 /// Signed contacts, local sends and participant history.
 mod messages;
 /// Opt-in networking over the attached session archive.

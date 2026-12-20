@@ -22,6 +22,17 @@ pub enum ChainState {
     Behind,
 }
 
+/// Return the current local retention boundary for `disk` or a settings error.
+/// A clock before the epoch leaves all history required.
+fn local_cutoff(disk: &DiskArchive) -> Result<u64, ArchiveError> {
+    Ok(disk.history_setting()?.cutoff(
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs(),
+    ))
+}
+
 /// Reconstruct state separately from contact recovery and message delivery.
 impl Device {
     /// Return the last trusted journal tip, including a protected checkpoint if present.
@@ -90,21 +101,22 @@ impl Device {
             }
         }
         let Some(next) = candidate else {
-            return Ok(if self.tip.is_some() {
-                ChainState::Behind
+            let Some((_, time, _)) = self.tip else {
+                return Ok(ChainState::Empty);
+            };
+            // A trusted expired tip anchors the next send even when this device was
+            // inactive for the entire local window. Never excuse a missing recent tip.
+            let cutoff = local_cutoff(disk)?;
+            return Ok(if u64::from(time) < cutoff && self.pending.is_none() {
+                ChainState::Verified
             } else {
-                ChainState::Empty
+                ChainState::Behind
             });
         };
         // A shorter retention window can remove a prefix. A saved matching link
         // is the only substitute for that missing prefix.
         if upper > 0 {
-            let cut = disk.history_setting()?.cutoff(
-                std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .unwrap_or_default()
-                    .as_secs(),
-            );
+            let cut = local_cutoff(disk)?;
             if cut == 0 || self.tip.is_none() {
                 return Ok(ChainState::Gap);
             }
@@ -164,6 +176,43 @@ mod tests {
         me.tip = first;
         assert_eq!(me.reconcile(&disk)?, ChainState::Verified);
         assert_eq!(me.journal_tip(), newest);
+        Ok(())
+    }
+
+    /// Confirm expiration retains a trusted signing anchor without masking a recent loss.
+    /// Return fixture errors without any account or record data.
+    #[test]
+    fn expired_tip_continues_without_a_local_segment() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
+        let (mut owner, _) = Device::register("A")?;
+        let to = owner.contact();
+        let mut disk = DiskArchive::open(dir.path())?;
+        let first = owner.append_text(&mut disk, &to, 1, "first", None)?;
+        let now = u32::try_from(
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)?
+                .as_secs(),
+        )?;
+        let mut replica = crate::sync::Replica::new(disk);
+        assert_eq!(
+            replica.set_history("1".parse()?, u64::from(now))?.removed,
+            1
+        );
+        assert_eq!(owner.reconcile(replica.archive())?, ChainState::Verified);
+        let next = replica.append_text(&mut owner, &to, now, "second", None)?;
+        assert_eq!(next.0, 2);
+        let block = replica
+            .archive()
+            .range(owner.journal(), 2..=2, 1)?
+            .pop()
+            .ok_or("missing")?;
+        assert_eq!(inspect(&block)?.previous, first.2);
+        let other = tempfile::tempdir()?;
+        fs::write(other.path().join("history-days"), "1\n")?;
+        assert_eq!(
+            owner.reconcile(&DiskArchive::open(other.path())?)?,
+            ChainState::Behind
+        );
         Ok(())
     }
 }

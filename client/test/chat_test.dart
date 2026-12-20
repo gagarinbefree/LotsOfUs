@@ -5,7 +5,7 @@ import 'package:lotsofus/l10n/generated/strings.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Simulate an isolated session with two pages and explicit storage consent.
-final class _Chat implements MessagingSession {
+final class _Chat extends Fake implements MessagingSession {
   /// One disposable public identifier shared by all message fixtures.
   final id = 'ab' * 32;
 
@@ -17,6 +17,9 @@ final class _Chat implements MessagingSession {
 
   /// Count native writes to detect repeated submission.
   int writes = 0;
+
+  /// Latest record available from the temporary archive.
+  int latest = 20;
 
   /// Fail local operations without exposing sensitive text.
   bool failed = false;
@@ -64,7 +67,7 @@ final class _Chat implements MessagingSession {
   }) async {
     if (failed) throw StateError('sensitive');
     if (before != null) return [_row(0, 'first')];
-    return [for (var i = limit; i > 0; i--) _row(i, 'entry $i')];
+    return [for (var i = latest; i > latest - limit; i--) _row(i, 'entry $i')];
   }
 
   /// Return an absent fixture at [journal] and [number].
@@ -104,8 +107,66 @@ Future<void> _start(WidgetTester tester, _Chat chat) async {
   await tester.pumpAndSettle();
 }
 
+/// Provide archive changes only to live-update scenarios.
+final class _WatchingChat extends _Chat implements ArchiveSession {
+  /// Return a cheap snapshot for the foreground refresh timer.
+  @override
+  Future<ArchiveSnapshot> archiveStatus() async {
+    if (failed) throw const ArchiveException('ARCHIVE_CLOSED');
+    return (
+      indexed: '$latest',
+      rejected: '0',
+      incomplete: '0',
+      duplicates: '0',
+      conflicts: '0',
+      chain: 'empty',
+      tipNumber: null,
+      tipTimestamp: null,
+      tipHash: null,
+    );
+  }
+}
+
 /// Register widget scenarios for consent, retry, paging and composing.
 void main() {
+  // Update visible conversations and the open thread without losing the live draft.
+  testWidgets(
+    'Incoming archive activity updates both routes without tapping refresh',
+    (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      final chat = _WatchingChat();
+      await _start(tester, chat);
+      expect(find.text('Start a conversation'), findsOneWidget);
+      chat.saved = true;
+      chat.latest++;
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(find.text('Robin'), findsOneWidget);
+      await _press(tester, 'Robin');
+      await tester.enterText(find.byType(TextField), 'draft');
+      chat.failed = true;
+      await tester.pump(const Duration(seconds: 3));
+      chat.failed = false;
+      chat.latest++;
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(find.text('entry 22'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Load older'),
+        320,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await _press(tester, 'Load older');
+      chat.latest++;
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(find.text('first'), findsOneWidget);
+      expect(find.text('draft'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
   // Exercise deliberate card sharing and confirmation before saving.
   testWidgets('Verify and add a peer, then page and compose', (tester) async {
     final chat = _Chat();

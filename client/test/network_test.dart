@@ -5,7 +5,7 @@ import 'package:lotsofus/network.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Simulate a listener without real network access.
-final class _Session implements NetworkSession {
+final class _Session implements ReconnectSession {
   /// Chosen interface, absent for local loopback.
   String? binding;
 
@@ -37,6 +37,16 @@ final class _Session implements NetworkSession {
     if (address == 'busy') throw const ArchiveException('NETWORK_UNAVAILABLE');
     if (address != 'peer') throw const ArchiveException('INVALID_ADDRESS');
     connected = true;
+  }
+
+  /// Capture consent to retry the next connection.
+  bool retry = false;
+
+  /// Keep retrying [address] until stopped, returning after the first scheduling.
+  @override
+  Future<void> connect(String address) async {
+    retry = true;
+    await dial(address);
   }
 
   /// Finish after clearing all simulated connections.
@@ -85,6 +95,10 @@ void main() {
         findsOneWidget,
       );
     }
+    expect(session.retry, isFalse);
+    await _press(tester, 'Reconnect until stopped');
+    await _press(tester, 'Connect');
+    expect(session.retry, isTrue);
     await _press(tester, 'Refresh');
     await _press(tester, 'Stop network');
     await _press(tester, 'Allow connections on all interfaces');

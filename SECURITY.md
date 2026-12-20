@@ -54,6 +54,10 @@ The [send reservation](docs/adr/0015-local-messaging.md) contains one encrypted 
 
 PeerId lasts until process restart and identifies a connection peer. Verify account keys separately. [Network profile v1](docs/P2P.md) limits packet sizes. Spam, disk exhaustion and complete isolation from honest peers remain possible.
 
+When opting into retries, the same endpoint can observe periodic connection attempts while unreachable. Stop the listener to cancel every target. An address or peer ID change requires fresh consent.
+
 ## Local pruning
+
+Messenger enforces a saved finite window when attaching an archive, including a preference written by the console. Inspect backups before upgrading. A trusted expired tip can anchor the next send when no local records survive. Expanding the window may require fetching earlier records before the next write. See [ADR 0017](docs/adr/0017-foreground-sync.md).
 
 Choosing a shorter period deletes older verified files locally, including from existing archives. Check the system clock first and keep a separate complete copy of important data. [Local pruning](docs/adr/0007-history.md) cannot revoke remote copies or guarantee secure erasure.

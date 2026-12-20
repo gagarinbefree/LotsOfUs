@@ -1,8 +1,8 @@
-# LotsOfUs client 0.12.0
+# LotsOfUs client 0.13.0
 
 ## Public API
 
-This Flutter app is the reference client of [LotsOfUs Client API 1.4.0](../README.md#client-api-140). The engine, API and app share one repository. The native bridge depends only on the public API crate and flutter_rust_bridge. The optional JSON process is for other clients and is never needed by Flutter.
+This Flutter app is the reference client of [LotsOfUs Client API 1.5.0](../README.md#client-api-150). The engine, API and app share one repository. The native bridge depends only on the public API crate and flutter_rust_bridge. The optional JSON process is for other clients and is never needed by Flutter.
 
 ```text
 Widgets -> AccountCore / ClientApi -> native_core.dart -> client/rust -> lotsofus-api -> lotsofus-core
@@ -34,7 +34,11 @@ The [chat screens](lib/chat.dart) use `MessagingSession` for every operation. Th
 
 Open **Peer network** after saving a device. Leave **Allow connections on all interfaces** off for local tests. Enable it on the receiving device only when you intend to expose signed history on every IPv4 interface. Start both listeners. Select and copy the first device's reachable address including its peer ID. Paste it on the second device, select **Connect** and use **Refresh** to check the count. Exchange public contact cards separately.
 
-Use **Refresh** in a thread or the conversation list to see received text. Open **Network active** and select **Stop network** to disconnect. Restarting requires fresh addresses and consent. The [network screen](lib/network.dart) uses `NetworkSession` exclusively. See [the contract](../docs/API.md#peer-network) for QUIC support and limitations.
+Before selecting **Connect**, check **Reconnect until stopped** to keep trying that address when disconnected. Each retry still requires the original peer ID. The visible conversation list and thread check every two seconds. Reading older messages defers updates until you return to the bottom. **Refresh** remains available. Open **Network active** and select **Stop network** to disconnect. Restarting requires fresh addresses and consent. The [network screen](lib/network.dart) uses `NetworkSession` with optional `ReconnectSession` support. See [the contract](../docs/API.md#peer-network) for QUIC support and limitations.
+
+## History settings
+
+Choose **History settings** in the local archive panel. Keep all by default. To limit history, disable **Keep all history**, enter a number of days and select **Apply**. Read the warning before **Confirm**. The choice applies to every journal, including messages for other accounts. Messenger enforces the saved choice on attachment and checks every minute. A previously saved limit may delete old verified local files on upgrade. Back up important records first. Reconnecting to a complete peer can recover available history after expansion. See [the API](../docs/API.md#history-settings).
 
 ## Build and test
 
@@ -108,7 +112,7 @@ flutter drive --no-pub -d windows --driver=test_driver/integration_test.dart --t
 ../tools/build-windows.ps1
 ```
 
-This test uses the application's own library loader. It rejects a long draft, registers a multilingual name, exercises inactive and resumed states, acknowledges the backup, remembers the test device in an isolated slot, connects to a second synthetic session using a separate archive, adds the recipient, sends through the UI, checks decrypted reception, recreates the application widget, checks the checkpoint and message in the reopened archive, compares both IDs and forgets the device. It then rejects an invalid checksum, restores the temporary account and compares both public IDs. Use a private test display. Do not record the screen or dump the widget tree. An APK inspection alone cannot establish that the Android runtime loaded the library.
+This test uses the application's own library loader. It rejects a long draft, registers a multilingual name, exercises inactive and resumed states, acknowledges the backup, remembers the test device in an isolated slot, connects to a second synthetic session using a separate archive, adds the recipient, sends through the UI, checks decrypted reception, an automatic reply display, draft preservation and the local window, recreates the application widget, checks the checkpoint and message in the reopened archive, compares both IDs and forgets the device. It then rejects an invalid checksum, restores the temporary account and compares both public IDs. Use a private test display. Do not record the screen or dump the widget tree. An APK inspection alone cannot establish that the Android runtime loaded the library.
 
 ### Android to host round trip
 

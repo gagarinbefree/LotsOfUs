@@ -1,6 +1,7 @@
 // Exercise the public process API without importing any engine or Flutter implementation.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { createServer, connect as tcp } from 'node:net';
 import { once } from 'node:events';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -53,7 +54,7 @@ test('Client API v1 rejects malformed input and authenticates a published record
   assert.equal((await raw('{')).error.code, -32700);
   assert.equal((await raw('x'.repeat(140000))).error.code, -32600);
   assert.equal((await raw('{"jsonrpc":"1.0","id":0,"method":"account.logout"}')).error.code, -32600);
-  assert.equal((await call('core.getVersion')).apiVersion, '1.4.0');
+  assert.equal((await call('core.getVersion')).apiVersion, '1.5.0');
   assert.ok((await call('core.getCapabilities')).methods.includes('account.restore'));
   assert.equal(await call('invalid.method'), 'METHOD_NOT_FOUND');
   assert.equal(await call('account.register', { name: 'wrong field' }), 'INVALID_PARAMS');
@@ -297,8 +298,11 @@ test('Network exchanges offline and live records between API processes', {timeou
     assert.equal(await b.call('network.dial', {address}), true);
     await eventually(async () => (await b.call('messages.list', {accountId:alice.accountId}))[0]?.text === 'offline');
     assert.equal((await a.call('network.status')).peers, 1);
-    await b.call('messages.send', {...await a.call('account.getContactCard'), text:'reply'});
-    await eventually(async () => (await a.call('messages.list', {accountId:bob.accountId}))[0]?.text === 'reply');
+    const reply = await b.call('messages.send', {...await a.call('account.getContactCard'), text:'reply'});
+    // Equal timestamps and sequence numbers are ordered by journal, not arrival.
+    await eventually(async () => (await a.call('messages.list', {accountId:bob.accountId})).some(
+      row => !row.outgoing && row.journalId === reply.journalId && row.number === reply.number && row.text === 'reply',
+    ));
     assert.equal(await b.call('network.stop'), true);
     await eventually(async () => (await a.call('network.status')).peers === 0);
     await a.call('messages.send', {card, text:'catch up'});
@@ -313,5 +317,96 @@ test('Network exchanges offline and live records between API processes', {timeou
     await a.call('account.logout');
     await b.call('account.logout');
     await rm(root, {recursive:true, force:true});
+  }
+});
+
+/** Break a real TCP stream without changing the remote transport identity. */
+test('Pinned reconnect repairs a dropped stream without another dial', {timeout: 65000}, async t => {
+  const root = await mkdtemp(join(tmpdir(), 'lots-retry-'));
+  const a = await connect(t), b = await connect(t);
+  const sockets = new Set();
+  let available = true;
+  let port;
+  const proxy = createServer(front => {
+    if (!available) return front.destroy();
+    const back = tcp(port, '127.0.0.1');
+    for (const [socket, other] of [[front, back], [back, front]]) {
+      sockets.add(socket);
+      socket.on('error', () => socket.destroy());
+      socket.on('close', () => { sockets.delete(socket); other.destroy(); });
+      socket.pipe(other);
+    }
+  });
+  try {
+    const {accountId} = await a.call('account.register', {nickname:'A'});
+    await b.call('account.register', {nickname:'B'});
+    for (const [peer, name] of [[a, 'a'], [b, 'b']]) {
+      await peer.call('account.confirmRecoveryPhrase');
+      await peer.call('archive.open', {root:join(root, name)});
+      await peer.call('network.start');
+    }
+    const original = (await a.call('network.status')).addresses[0];
+    port = Number(original.split('/')[4]);
+    proxy.listen(0, '127.0.0.1');
+    await once(proxy, 'listening');
+    const address = original.replace('/tcp/' + port + '/', '/tcp/' + proxy.address().port + '/');
+    assert.equal(await b.call('network.connect', {address}), true);
+    await eventually(async () => (await b.call('network.status')).peers === 1);
+    available = false;
+    for (const socket of sockets) socket.destroy();
+    await eventually(async () => (await b.call('network.status')).peers === 0);
+    const {card} = await b.call('account.getContactCard');
+    await a.call('messages.send', {card, text:'during outage'});
+    available = true;
+    await eventually(async () => (await b.call('messages.list', {accountId}))[0]?.text === 'during outage');
+    assert.equal((await b.call('network.status')).peers, 1);
+  } finally {
+    proxy.close();
+    for (const socket of sockets) socket.destroy();
+    await a.call('account.logout');
+    await b.call('account.logout');
+    await rm(root, {recursive:true, force:true});
+  }
+});
+
+/** Use a disposable archive to prove local expiry, persistence and peer isolation. */
+test('History limits prune only the selected archive and expansion fetches again', {timeout: 55000}, async t => {
+  const root = await mkdtemp(join(tmpdir(), 'lots-days-'));
+  const a = await connect(t), b = await connect(t);
+  const vectors = JSON.parse(await readFile(new URL('./vectors.json', import.meta.url), 'utf8'));
+  const block = vectors.bobToAliceHex;
+  try {
+    for (const [peer, name] of [[a, 'a'], [b, 'b']]) {
+      await peer.call('account.register', {nickname:name});
+      await peer.call('account.confirmRecoveryPhrase');
+      assert.equal(await peer.call('history.get'), 'ARCHIVE_CLOSED');
+      await peer.call('archive.open', {root:join(root, name)});
+      assert.deepEqual(await peer.call('history.get'), {days:'all'});
+      assert.equal(await peer.call('archive.importBlock', {block}), 'stored');
+    }
+    for (const days of ['0', '01', '-1', '4294967296', ' 1', 1]) {
+      assert.equal(await b.call('history.set', {days}), 'INVALID_PARAMS');
+    }
+    assert.equal((await b.call('archive.status')).indexed, '1');
+    assert.deepEqual(await b.call('history.set', {days:'1'}), {days:'1',removed:'1',preserved:'0'});
+    assert.equal((await b.call('archive.status')).indexed, '0');
+    assert.equal((await a.call('archive.status')).indexed, '1');
+    await b.call('archive.close');
+    await b.call('archive.open', {root:join(root,'b')});
+    assert.deepEqual(await b.call('history.get'), {days:'1'});
+    assert.equal((await b.call('history.maintain')).removed, '0');
+    assert.equal(await b.call('archive.importBlock',{block}),'BLOCK_EXPIRED');
+    const {addresses:[address]} = await a.call('network.start');
+    await b.call('network.start');
+    await b.call('network.dial',{address});
+    await eventually(async () => (await b.call('network.status')).peers === 1);
+    assert.equal((await b.call('history.set',{days:'all'})).days,'all');
+    await eventually(async () => (await b.call('archive.status')).indexed === '1');
+    assert.equal((await b.call('history.set',{days:'1'})).removed,'1');
+    assert.equal((await a.call('archive.status')).indexed,'1');
+  } finally {
+    await a.call('account.logout');
+    await b.call('account.logout');
+    await rm(root,{recursive:true,force:true});
   }
 });
