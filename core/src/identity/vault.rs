@@ -381,6 +381,75 @@ mod tests {
         Ok(())
     }
 
+    /// Exercise replay across a page boundary when protected storage becomes inaccessible.
+    /// Return fixture failures and verify that a retry uses the previous trusted position.
+    #[test]
+    fn failed_checkpoint_preserves_trusted_position() -> Result<(), &'static str> {
+        use crate::{Archive, ChainState, DiskArchive};
+        let slot = Memory::default();
+        let dir = tempfile::tempdir().map_err(|_| "directory")?;
+        let mut disk = DiskArchive::open(dir.path()).map_err(|_| "disk")?;
+        let (mut writer, _) = Device::register(&"雨".repeat(85)).map_err(|_| "register")?;
+        writer.save(&slot).map_err(|_| "save")?;
+        let copy = Device::load(&slot).map_err(|_| "load")?.ok_or("missing")?;
+        for time in 1..=17 {
+            let block = writer
+                .send(&writer.contact(), time, b"example")
+                .map_err(|_| "send")?;
+            disk.store(&block).map_err(|_| "store")?;
+            if time == 1 {
+                copy.advance(&slot, writer.journal_tip().ok_or("first")?)
+                    .map_err(|_| "save first")?;
+            }
+        }
+        let record = slot.read().map_err(|_| "read")?.ok_or("empty")?;
+        assert_eq!(record.len(), 528);
+        let mut reader = Device::load(&slot).map_err(|_| "load")?.ok_or("missing")?;
+        let first = reader.journal_tip().ok_or("no checkpoint")?;
+        assert_eq!(first.0, 1);
+        // An invalid selector fails before any operating system credential can be opened.
+        reader.saved_slot = std::sync::Mutex::new(Some("invalid slot".into()));
+        assert!(reader.reconcile(&disk).is_err());
+        assert_eq!(reader.journal_tip(), Some(first));
+        assert_eq!(disk.report().indexed, 17);
+        let mut retry = Device::load(&slot)
+            .map_err(|_| "reload")?
+            .ok_or("missing")?;
+        assert_eq!(retry.journal_tip(), Some(first));
+        assert_eq!(
+            retry.reconcile(&disk).map_err(|_| "replay")?,
+            ChainState::Verified
+        );
+        assert_eq!(retry.journal_tip(), writer.journal_tip());
+        Ok(())
+    }
+
+    /// Reject a stale writer after its credential is removed or replaced by another device
+    /// on the same account. Return setup errors without exposing either credential.
+    #[test]
+    fn checkpoint_cannot_restore_a_forgotten_device() -> Result<(), &'static str> {
+        let slot = Memory::default();
+        let (mut writer, words) = Device::register("A").map_err(|_| "register")?;
+        writer.save(&slot).map_err(|_| "save")?;
+        let stale = Device::load(&slot).map_err(|_| "read")?.ok_or("missing")?;
+        writer
+            .send(&writer.contact(), 1, b"example")
+            .map_err(|_| "send")?;
+        let next = writer.journal_tip().ok_or("missing tip")?;
+        writer.erase(&slot).map_err(|_| "erase")?;
+        assert_eq!(stale.advance(&slot, next), Err(VaultError::Unavailable));
+        assert!(slot.read().map_err(|_| "check")?.is_none());
+        let replacement = Device::recover(words.expose()).map_err(|_| "recover")?;
+        replacement.save(&slot).map_err(|_| "replace")?;
+        assert_eq!(stale.advance(&slot, next), Err(VaultError::Conflict));
+        let current = Device::load(&slot)
+            .map_err(|_| "reload")?
+            .ok_or("missing")?;
+        assert_eq!(current.journal(), replacement.journal());
+        assert_eq!(current.journal_tip(), None);
+        Ok(())
+    }
+
     /// Check actual decryption, preserved public data and conflict handling without logging secrets.
     #[test]
     fn protected_identity_round_trip() -> Result<(), &'static str> {
