@@ -20,6 +20,8 @@ struct Position {
     offset: u32,
     /// Length of the signed bytes.
     size: u32,
+    /// Public participant IDs for filtering before opening a message.
+    participants: [JournalId; 2],
     /// Signed UTC time used for global newest-first ordering.
     timestamp: u32,
     /// Detect changes between initial verification and a subsequent read.
@@ -140,6 +142,21 @@ impl DiskArchive {
         &self.report
     }
 
+    /// Return (UTC seconds, number, journal) in descending order for `account` at or after
+    /// `cutoff`. These public candidates still require successful decryption by the reader.
+    pub fn messages_for(&self, account: [u8; 32], cutoff: u64) -> Vec<(u32, u64, JournalId)> {
+        let mut keys = Vec::new();
+        for (&journal, rows) in &self.index {
+            for (&number, pos) in rows {
+                if u64::from(pos.timestamp) >= cutoff && pos.participants.contains(&account) {
+                    keys.push((pos.timestamp, number, journal));
+                }
+            }
+        }
+        keys.sort_unstable_by(|a, b| b.cmp(a));
+        keys
+    }
+
     /// Stream verified inventory metadata without exposing storage paths.
     /// Return an iterator over timestamp, sequence, journal and digest for each indexed block.
     pub(crate) fn inventory(&self) -> impl Iterator<Item = (u32, u64, JournalId, [u8; 32])> + '_ {
@@ -223,6 +240,7 @@ impl DiskArchive {
     ) -> Result<(), ArchiveError> {
         let position = Position {
             timestamp: meta.timestamp,
+            participants: [meta.sender.id(), meta.recipient],
             file,
             offset: u32::try_from(offset).map_err(|_| ArchiveError::Corrupt)?,
             size: u32::try_from(bytes.len()).map_err(|_| ArchiveError::Corrupt)?,

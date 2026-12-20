@@ -1,6 +1,6 @@
-# LotsOfUs Client API 1.2.0
+# LotsOfUs Client API 1.3.0
 
-LotsOfUs 0.10.0 supports local accounts, protected devices, signed block inspection and local LOT archives. It has no network listener, message delivery or history download. For an implementation of the protocol in another language see [Independent clients](CLIENTS.md).
+LotsOfUs 0.11.0 supports local accounts, protected devices, signed blocks, LOT archives, public contacts and local encrypted text. It has no network listener, message delivery or history download. For an implementation of the protocol in another language see [Independent clients](CLIENTS.md).
 
 ## Choose an adapter
 
@@ -21,11 +21,11 @@ The API uses semantic versioning independently of the application, [block format
 
 Use the following request-only JSON-RPC 2.0 profile. Write one UTF-8 object followed by LF and flush. The maximum is 135168 bytes before LF. Read one LF-terminated reply per request, in order. An oversized line is discarded through LF. EOF closes the session and drops any incomplete final line. Treat a broken pipe as loss of the session.
 
-Send exactly `jsonrpc` with value `"2.0"`, `id` as an unsigned 64-bit integer, `method` as a string and optionally `params` as an object. Use unique IDs representable by your runtime. Do not send duplicate fields, batches, notifications, positional arrays or extra fields. Omit `params` or use `{}` for methods without arguments. Named arguments below are mandatory strings. Replies contain `jsonrpc`, the request `id` and either `result` or `error`.
+Send exactly `jsonrpc` with value `"2.0"`, `id` as an unsigned 64-bit integer, `method` as a string and optionally `params` as an object. Use unique IDs representable by your runtime. Do not send duplicate fields, batches, notifications, positional arrays or extra fields. Omit `params` or use `{}` for methods without arguments. Named arguments below are strings and are required unless marked optional. Replies contain `jsonrpc`, the request `id` and either `result` or `error`.
 
 ```json
 {"jsonrpc":"2.0","id":1,"method":"core.getVersion"}
-{"jsonrpc":"2.0","id":1,"result":{"apiVersion":"1.2.0"}}
+{"jsonrpc":"2.0","id":1,"result":{"apiVersion":"1.3.0"}}
 {"jsonrpc":"2.0","id":2,"method":"account.getProfile"}
 {"jsonrpc":"2.0","id":2,"error":{"code":-32001,"message":"NO_SESSION"}}
 ```
@@ -54,6 +54,12 @@ Both public identifiers encode 32 bytes as 64 lowercase hexadecimal characters. 
 | `archive.importBlock` | `block` | Verify a signed block and return `"stored"` or `"duplicate"` | `import_block` |
 | `archive.readBlock` | `journalId`, `number` | Object with `block` in hex or `null` if missing or expired | `read_block` |
 | `archive.close` | None | Release the directory lock and return `true` | `close_archive` |
+| `account.getContactCard` | None | Object with public `card` as 322 hex characters | `contact_card` |
+| `contacts.verifyCard` | `card`, optional `save` | Object with verified `accountId`. Only `"true"` stores the card locally | `v1::verify_card` or `add_contact` |
+| `messages.send` | `card`, `text`, optional `nickname` | Committed local message. No network delivery | `send_message` |
+| `messages.read` | `journalId`, `number` | Participant message or `null` | `read_message` |
+| `messages.list` | `accountId`, optional `before` and `limit` | Array of messages, newest first | `list_messages` |
+| `conversations.list` | None | Local contacts and readable threads in activity order | `conversations` |
 
 ### Account lifecycle
 
@@ -137,6 +143,59 @@ with TemporaryDirectory() as root, Client(Path("target/debug/lotsofus-api")) as 
 
 On Windows use `target/debug/lotsofus-api.exe`. The [Node.js test](../interop/client-api.test.mjs) also exercises lock contention and transfers a directory between processes.
 
+## Local messaging
+
+Client API 1.3.0 adds six operations. Discover support for each method before use. Rust callers use `Session` and `v1::verify_card`. Dart callers use `MessagingSession` on the same account handle. All other clients can use the process. The signed record, binding, LOT and P2P formats are unchanged.
+
+### Contacts
+
+- `account.getContactCard` requires a session and returns the device's signed [161-byte card](CLIENTS.md#3-verify-a-contact-card) as lowercase hex. Share only this public data. A card contains no display name.
+- `contacts.verifyCard` checks the binding. Omit `save` or pass `"false"` for verification without a session. Compare the returned 64-character account ID through a trusted channel. With explicit consent, repeat with `save: "true"` and an open archive. Saving updates one public card per account. A maximum of 4096 contacts per local account is supported.
+- `conversations.list` needs an open archive. Each object has `accountId`, `card` (saved card or null), `nickname` (latest readable incoming name or null) and `timestamp` (latest readable Unix time or null). Threads sort by descending time, then ascending account ID. Contacts without messages appear last. Received messages do not automatically add a card. Obtain the peer's public card to reply.
+
+### Text and history
+
+`messages.send` requires an open, writable archive and a verified recipient card. Provide nonblank `text` of at most 1024 UTF-8 bytes. Text, including outer whitespace, is preserved. Use `nickname` to choose a public display name after recovery or change it on a later send. Registration already supplied a nickname. The device supplies the current UTC time. A successful response means local persistence. Never retry a lost response automatically. Reopen and inspect the conversation first. A second explicit send creates a new signed block.
+
+`messages.read` accepts the same `journalId` and `number` strings as `archive.readBlock`. Missing, expired, unrelated, unauthenticated content and non-UTF-8 payloads yield `null`. A storage error is a failure. `messages.list` takes the peer's `accountId` and returns up to `limit` items (a canonical decimal string, 1 to 50, default `"20"`). It skips unreadable messages. The order is descending by signed timestamp, unsigned sequence, then journal bytes. Send the last item's `cursor` as `before` for a strictly older page. Omit `before` for the latest page. A short page ends the current view. Refresh after importing new data.
+
+| Message field | Meaning |
+|---|---|
+| `accountId` | Other participant's account, including the local ID for a self-message |
+| `journalId` and `number` | Sending journal hex and positive decimal sequence string |
+| `timestamp` | Unsigned UTC Unix seconds as a JSON number |
+| `nickname` | Public sender name signed in that particular record |
+| `outgoing` | Boolean, true if signed by any device of the active account |
+| `text` | Decrypted UTF-8 text. Do not log requests or responses |
+| `cursor` | Exclusive boundary. Concatenate 8 hex timestamp digits, 16 hex sequence digits and 64 hex journal digits, most significant first |
+
+### Exercise a local conversation
+
+Use the Python process wrapper from the repository root with a disposable directory. On Windows append `.exe` to the executable name. This synthetic self-message exercises saving a card, writing and reading after reopening. Do not discard a real backup.
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from examples.python.lotsofus import Client
+
+with TemporaryDirectory() as root, Client(Path("target/debug/lotsofus-api")) as api:
+    api.call("account.register", nickname="Sample")
+    api.call("account.confirmRecoveryPhrase")
+    api.call("archive.open", root=str(Path(root).resolve()))
+    card = api.call("account.getContactCard")["card"]
+    peer = api.call("contacts.verifyCard", card=card, save="true")["accountId"]
+    sent = api.call("messages.send", card=card, text="Local fixture")
+    api.call("archive.close")
+    api.call("archive.open", root=str(Path(root).resolve()))
+    assert api.call("conversations.list")[0]["accountId"] == peer
+    page = api.call("messages.list", accountId=peer, limit="1")
+    assert page[0] == sent
+    assert api.call("messages.read", journalId=sent["journalId"], number="1") == sent
+    api.call("archive.close")
+```
+
+For two archives transfer only the signed bytes from `archive.readBlock` into `archive.importBlock`. The [Node.js tests](../interop/client-api.test.mjs) cover both directions with another codec. [ADR 0015](adr/0015-local-messaging.md) describes the recovery boundary, public address book and private credential upgrade.
+
 ## Failures
 
 Branch on `error.code`. The fixed `error.message` contains no input. Parse and envelope errors return a null ID. Dispatch errors echo the validated ID.
@@ -164,6 +223,12 @@ Branch on `error.code`. The fixed `error.message` contains no input. Parse and e
 | -32015 | `ARCHIVE_UNAVAILABLE` | Storage, scan, settings or checkpoint failure |
 | -32016 | `BLOCK_CONFLICT` | Imported block conflicts with verified data |
 | -32017 | `BLOCK_EXPIRED` | Imported block predates the retention window |
+| -32018 | `INVALID_CARD` | Malformed contact card or failed binding |
+| -32019 | `INVALID_TEXT` | Blank text or more than 1024 UTF-8 bytes |
+| -32020 | `UNSAFE_JOURNAL` | Continuity warning prevents a safe append |
+| -32021 | `CLOCK_ERROR` | Invalid system time or time before the signed tip |
+
+`INVALID_NICKNAME` also applies to a missing or invalid sender nickname. `ARCHIVE_UNAVAILABLE` includes an uncertain commit or a failed address book operation. Reload the protected device when another session changed it.
 
 A relative root, malformed journal ID or noncanonical block number returns `INVALID_PARAMS`. A well-formed hex string containing an invalid signed record returns `INVALID_BLOCK`.
 

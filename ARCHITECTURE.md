@@ -36,10 +36,10 @@ Before enabling input the app loads the [bridge](docs/adr/0009-bridge.md) and ch
 
 ## Message lifecycle
 
-The following flow describes the target client. The engine and node already implement individual steps.
+[Local messaging](docs/adr/0015-local-messaging.md) implements creation, reading and history in Messenger. The [public API](api/src/v1/messages.rs) owns participant filtering and public address book access. Rust Core owns the signed write, checkpoint and storage. Flutter uses `MessagingSession`. The console node implements transport separately.
 
 1. Validate input and encrypt the message for the participants.
-2. Sign one block on the sending device chain. Report local persistence after syncing the file and updating the in-memory table.
+2. Sign one block on the sending device chain. Reserve that exact encrypted record for a saved device. Report local persistence after syncing LOT, updating the in-memory table and verifying the new checkpoint.
 3. Announce the record to peers and fetch missing ranges after reconnecting.
 4. Verify [format 0.2](PROTOCOL.md) before storage or forwarding. Keep verified records within the local window. Only participants with matching keys can open the message.
 5. Distinguish local persistence, transfer to a peer and confirmed recipient delivery in the UI. A peer transfer alone provides no delivery receipt.

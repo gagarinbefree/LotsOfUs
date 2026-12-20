@@ -1,8 +1,8 @@
-# LotsOfUs client 0.10.0
+# LotsOfUs client 0.11.0
 
 ## Public API
 
-This Flutter app is the reference client of [LotsOfUs Client API 1.2.0](../README.md#client-api-120). The engine, API and app share one repository. The native bridge depends only on the public API crate and flutter_rust_bridge. The optional JSON process is for other clients and is never needed by Flutter.
+This Flutter app is the reference client of [LotsOfUs Client API 1.3.0](../README.md#client-api-130). The engine, API and app share one repository. The native bridge depends only on the public API crate and flutter_rust_bridge. The optional JSON process is for other clients and is never needed by Flutter.
 
 ```text
 Widgets -> AccountCore / ClientApi -> native_core.dart -> client/rust -> lotsofus-api -> lotsofus-core
@@ -23,6 +23,12 @@ With an empty store, the Windows and Android apps show an English nickname edito
 **Restore account** opens a separate form on the first screen. No nickname or password is required. Enter the 24 English words from a disposable LotsOfUs backup. The editor masks the input, counts words and clears on focus loss or submission. Rust accepts extra whitespace, rejects inputs beyond 1024 UTF-8 bytes and validates the phrase. A rejected request creates no account.
 
 Compare the displayed public account ID with the original. Every restoration gets a different journal ID. A different valid phrase opens a different identity. Recovery does not fetch the nickname or message history. Use **Remember this device** to keep both IDs across restarts or **End session** for temporary use. Anyone who obtains the words can restore the account and read surviving history. Never use real credentials or sensitive data in this prototype. The [command-line node](../README.md) provides peer synchronization and history settings.
+
+## Local messaging
+
+Choose **Conversations** after saving a device. Use **My card** to copy only the public binding. Use **Add contact**, **Verify**, compare the full account ID, then select **Save contact**. A confirmed public card is stored separately from LOT. Select a contact and send a local message. After reopening, select the same conversation and use **Load older** for earlier messages. Restored accounts choose a public nickname on first send. Warnings can block writes while readable messages stay available.
+
+The [chat screens](lib/chat.dart) use `MessagingSession` for every operation. They have no direct archive or credential access. API pages contain up to 20 items by default, newest first. The view reverses their visual order. A successful send confirms local storage only. A failed write keeps the draft on screen and an uncertain result requires a history check. See [the public API](../docs/API.md#local-messaging).
 
 ## Build and test
 
@@ -96,7 +102,7 @@ flutter drive --no-pub -d windows --driver=test_driver/integration_test.dart --t
 ../tools/build-windows.ps1
 ```
 
-This test uses the application's own library loader. It rejects a long draft, registers a multilingual name, exercises inactive and resumed states, acknowledges the backup, remembers the test device in an isolated slot, recreates the application widget, checks both IDs, reopens a temporary archive and forgets the device. It then rejects an invalid checksum, restores the temporary account and compares both public IDs. Use a private test display. Do not record the screen or dump the widget tree. An APK inspection alone cannot establish that the Android runtime loaded the library.
+This test uses the application's own library loader. It rejects a long draft, registers a multilingual name, exercises inactive and resumed states, acknowledges the backup, remembers the test device in an isolated slot, adds a synthetic recipient, sends locally, recreates the application widget, checks the checkpoint and message in the reopened archive, compares both IDs and forgets the device. It then rejects an invalid checksum, restores the temporary account and compares both public IDs. Use a private test display. Do not record the screen or dump the widget tree. An APK inspection alone cannot establish that the Android runtime loaded the library.
 
 ## Change the native API
 

@@ -7,7 +7,11 @@ import 'package:lotsofus/l10n/generated/strings.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Control the adapter outcome without a live device or filesystem.
-final class _Session implements ArchiveSession {
+final class _Session extends Fake implements ArchiveSession, MessagingSession {
+  /// Return no local conversations so the page can render its empty state.
+  @override
+  Future<List<ChatPeer>> conversations() async => [];
+
   /// Start with another writer holding the lock.
   String state = 'busy';
 
@@ -103,5 +107,12 @@ void main() {
       expect(find.textContaining(entry.value), findsOneWidget);
     }
     expect(session.closes, 5);
+    await tester.tap(find.text('Conversations'));
+    await tester.pumpAndSettle();
+    expect(find.text('Start a conversation'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(session.closes, 6);
+    expect(find.textContaining('No blocks'), findsOneWidget);
   });
 }

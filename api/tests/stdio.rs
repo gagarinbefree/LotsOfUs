@@ -25,7 +25,7 @@ fn process_contract() -> Result<(), Box<dyn std::error::Error>> {
     };
     assert_eq!(
         call("core.getVersion", json!({}))?["result"]["apiVersion"],
-        "1.2.0"
+        "1.3.0"
     );
     assert!(call("core.getCapabilities", json!({}))?["result"]["methods"].is_array());
     assert_eq!(call("invalid", json!({}))?["error"]["code"], -32601);
@@ -111,6 +111,40 @@ fn process_contract() -> Result<(), Box<dyn std::error::Error>> {
     }
     assert_eq!(call("archive.status", json!({}))?["result"]["indexed"], "1");
     assert_eq!(call("archive.readBlock", address)?["result"]["block"], hex);
+    let card = call("account.getContactCard", json!({}))?["result"]["card"].clone();
+    let id =
+        call("contacts.verifyCard", json!({"card":card,"save":"true"}))?["result"]["accountId"]
+            .clone();
+    assert_eq!(id, profile["result"]["accountId"]);
+    assert_eq!(
+        call("contacts.verifyCard", json!({"card":"00"}))?["error"]["code"],
+        -32018
+    );
+    assert_eq!(
+        call("messages.send", json!({"card":card,"text":" "}))?["error"]["code"],
+        -32019
+    );
+    let sent = call("messages.send", json!({"card":card,"text":"fixture"}))?;
+    assert_eq!(sent["result"]["number"], "1");
+    assert!(
+        call(
+            "messages.read",
+            json!({"journalId":sent["result"]["journalId"],"number":"1"})
+        )?["result"]["outgoing"]
+            == true
+    );
+    assert_eq!(
+        call("messages.list", json!({"accountId":id}))?["result"][0]["number"],
+        "1"
+    );
+    assert_eq!(
+        call("conversations.list", json!({}))?["result"][0]["accountId"],
+        id
+    );
+    assert_eq!(
+        call("messages.list", json!({"accountId":id,"limit":"01"}))?["error"]["code"],
+        -32602
+    );
     assert_eq!(call("archive.close", json!({}))?["result"], true);
     assert_eq!(call("account.logout", json!({}))?["result"], true);
     if cfg!(windows) {

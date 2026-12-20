@@ -34,7 +34,37 @@ void main() {
     final loaded = await openNativeCore(libraryPath: path);
     if (loaded == null) throw StateError('Cannot load the public API');
     core = loaded;
-    expect(core.version, '1.2.0');
+    expect(core.version, '1.3.0');
+  });
+
+  // Exercise all chat calls on a real library using a disposable signed conversation.
+  test('Typed contact and chat round trip', () async {
+    final dir = await Directory.systemTemp.createTemp('lots-text-');
+    addTearDown(() => dir.delete(recursive: true));
+    final a = await core.register('R');
+    final b = await core.register('B');
+    if (a == null || b == null) throw StateError('registration');
+    addTearDown(a.dispose);
+    addTearDown(b.dispose);
+    a.confirm();
+    final archive = a as ArchiveSession;
+    final chat = a as MessagingSession;
+    await archive.openArchive(dir.path);
+    final card = await (b as MessagingSession).contactCard();
+    await expectLater(
+      chat.verifyCard('invalid'),
+      throwsA(
+        isA<ArchiveException>().having((e) => e.code, 'code', 'INVALID_CARD'),
+      ),
+    );
+    expect(await chat.verifyCard(card, save: true), b.accountId);
+    final sent = await chat.sendMessage(card, 'fixture');
+    expect((await chat.conversations()).single.accountId, b.accountId);
+    final read = await chat.readMessage(sent.journalId, sent.number);
+    expect(read?.text == 'fixture', isTrue);
+    expect(await chat.readMessage(sent.journalId, '2'), isNull);
+    expect((await chat.listMessages(b.accountId)).single.outgoing, isTrue);
+    await archive.closeArchive();
   });
 
   // Resolve library names for both targets and verify a missing file fails closed.

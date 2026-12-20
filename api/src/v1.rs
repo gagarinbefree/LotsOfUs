@@ -1,7 +1,10 @@
 //! Client API v1. Dropping a session ends its local device lifetime.
 /// Exclusive LOT access and local journal continuity.
 mod archive;
+/// Signed contacts, local sends and participant history.
+mod messages;
 pub use archive::{ArchiveFailure, ArchiveStatus, Checkpoint, ImportResult};
+pub use messages::{Conversation, Message, MessageError, hex, verify_card};
 /// Protected device persistence on supported hosts.
 mod device;
 pub use device::{DEVICE_STORAGE, StorageError};

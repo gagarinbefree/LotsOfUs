@@ -1,0 +1,660 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'client_api.dart';
+import 'l10n/generated/strings.dart';
+
+/// Return a short visual reference to [id]. Verification always uses the complete account ID.
+String _short(String id) =>
+    '${id.substring(0, 8)}…${id.substring(id.length - 6)}';
+
+/// Render Unix [seconds] in local time using the English resources of [context].
+String _when(BuildContext context, int seconds) {
+  final local = DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
+  final labels = MaterialLocalizations.of(context);
+  return '${labels.formatMediumDate(local)} • ${labels.formatTimeOfDay(TimeOfDay.fromDateTime(local))}';
+}
+
+/// Display local peer activity independently from whether a card has been saved.
+class ConversationsPage extends StatefulWidget {
+  /// Use [session] for all private and public operations. Identify this route by [key].
+  const ConversationsPage({required this.session, super.key});
+
+  /// Live session owned by the saved-device screen.
+  final MessagingSession session;
+
+  /// Return state scoped to this route.
+  @override
+  State<ConversationsPage> createState() => _ConversationsState();
+}
+
+/// Load local threads only while their account is active.
+class _ConversationsState extends State<ConversationsPage> {
+  /// Current asynchronous read, replaced after edits and retries.
+  late Future<List<ChatPeer>> _peers;
+
+  /// Start the first authenticated read.
+  @override
+  void initState() {
+    super.initState();
+    _peers = widget.session.conversations();
+  }
+
+  /// Request a fresh list after a successful change or manual retry.
+  void _reload() => setState(() {
+    _peers = widget.session.conversations();
+  });
+
+  /// Show the public card and finish after an explicit copy or dismissal.
+  Future<void> _share() async {
+    final t = Strings.of(context);
+    try {
+      final card = await widget.session.contactCard();
+      if (!mounted) return;
+      final copy = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          scrollable: true,
+          title: Text(t.myCard),
+          content: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(t.cardInfo),
+              const SizedBox(height: 16),
+              SelectableText(
+                card,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(t.cancel),
+            ),
+            FilledButton.icon(
+              onPressed: () => Navigator.pop(ctx, true),
+              icon: const Icon(Icons.copy),
+              label: Text(t.copyCard),
+            ),
+          ],
+        ),
+      );
+      if (copy != true) return;
+      await Clipboard.setData(ClipboardData(text: card));
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(t.cardShared)));
+      }
+    } on Object {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(t.chatError)));
+      }
+    }
+  }
+
+  /// Present verification and refresh the list only after storage succeeds.
+  Future<void> _add() async {
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (_) => _AddCard(widget.session),
+    );
+    if (mounted && saved == true) _reload();
+  }
+
+  /// Show the thread for [peer] and refresh activity when the user returns.
+  Future<void> _open(ChatPeer peer) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => _Thread(widget.session, peer)),
+    );
+    if (mounted) _reload();
+  }
+
+  /// Build a contact list with empty, loading and retry states in [context].
+  @override
+  Widget build(BuildContext context) {
+    final t = Strings.of(context);
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(t.conversations),
+        actions: [
+          IconButton(
+            tooltip: t.myCard,
+            onPressed: _share,
+            icon: const Icon(Icons.badge_outlined),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _add,
+        icon: const Icon(Icons.person_add_alt),
+        label: Text(t.addContact),
+      ),
+      body: SafeArea(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 740),
+            child: FutureBuilder<List<ChatPeer>>(
+              future: _peers,
+              builder: (context, snapshot) {
+                if (snapshot.hasError) return Center(child: _Retry(_reload));
+                final peers = snapshot.data;
+                if (peers == null) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (peers.isEmpty) {
+                  return Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(32, 32, 32, 100),
+                      child: Column(
+                        children: [
+                          Icon(
+                            Icons.forum_outlined,
+                            color: theme.colorScheme.primary,
+                            size: 64,
+                          ),
+                          const SizedBox(height: 20),
+                          Text(
+                            t.noChats,
+                            style: theme.textTheme.headlineSmall,
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(t.noChatsBody, textAlign: TextAlign.center),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+                return ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(8, 12, 8, 100),
+                  itemCount: peers.length,
+                  separatorBuilder: (_, _) =>
+                      const Divider(indent: 76, height: 1),
+                  itemBuilder: (context, index) {
+                    final peer = peers[index];
+                    final name = peer.nickname;
+                    final stamp = peer.timestamp;
+                    return ListTile(
+                      onTap: () => _open(peer),
+                      leading: CircleAvatar(
+                        child: Text((name ?? peer.accountId).characters.first),
+                      ),
+                      title: Text(
+                        name ?? _short(peer.accountId),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (name != null) Text(_short(peer.accountId)),
+                          if (stamp != null)
+                            Text(
+                              _when(context, stamp),
+                              style: theme.textTheme.bodySmall,
+                            ),
+                        ],
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Explicit two-step consent prevents saving a card before checking the ID.
+class _AddCard extends StatefulWidget {
+  /// Use [session] to check and store a public card.
+  const _AddCard(this.session);
+
+  /// Verification port for the active account.
+  final MessagingSession session;
+
+  /// Return fresh state with no previous verification.
+  @override
+  State<_AddCard> createState() => _AddCardState();
+}
+
+/// Keep the verified input immutable until confirmed or cancelled.
+class _AddCardState extends State<_AddCard> {
+  /// Public binding only, never a recovery phrase.
+  final _card = TextEditingController();
+
+  /// Complete verified account identifier, or null while editing.
+  String? _id;
+
+  /// Fixed, localized feedback for verification or storage errors.
+  String? _error;
+
+  /// Prevent overlapping calls.
+  bool _busy = false;
+
+  /// Release the public card controller.
+  @override
+  void dispose() {
+    _card.dispose();
+    super.dispose();
+  }
+
+  /// Verify input on the first press and finish saving only after explicit confirmation.
+  Future<void> _accept() async {
+    if (_busy) return;
+    final t = Strings.of(context);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final id = await widget.session.verifyCard(
+        _card.text.trim(),
+        save: _id != null,
+      );
+      if (!mounted) return;
+      if (_id != null) {
+        Navigator.pop(context, true);
+        return;
+      }
+      setState(() {
+        _id = id;
+        _busy = false;
+      });
+    } on Object catch (error) {
+      if (mounted) {
+        setState(() {
+          _error = error is ArchiveException && error.code == 'INVALID_CARD'
+              ? t.invalidCard
+              : t.archiveUnavailable;
+          _busy = false;
+        });
+      }
+    }
+  }
+
+  /// Return the paste editor or full verified public ID in [context].
+  @override
+  Widget build(BuildContext context) {
+    final t = Strings.of(context);
+    return AlertDialog(
+      scrollable: true,
+      title: Text(t.addContact),
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_id case final String id) ...[
+            Text(t.checkPeer),
+            const SizedBox(height: 16),
+            SelectableText(id, style: const TextStyle(fontFamily: 'monospace')),
+          ] else
+            TextField(
+              controller: _card,
+              enabled: !_busy,
+              autocorrect: false,
+              enableSuggestions: false,
+              minLines: 3,
+              maxLines: 5,
+              decoration: InputDecoration(
+                labelText: t.pasteCard,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+          if (_error case final String error)
+            Text(
+              error,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.pop(context),
+          child: Text(t.cancel),
+        ),
+        FilledButton(
+          onPressed: _busy ? null : _accept,
+          child: Text(_id == null ? t.verify : t.saveContact),
+        ),
+      ],
+    );
+  }
+}
+
+/// Keep failed reads visible without exposing native exceptions.
+class _Retry extends StatelessWidget {
+  /// Invoke [retry] only on a deliberate retry.
+  const _Retry(this.retry);
+
+  /// Request a new read of the failed page.
+  final VoidCallback retry;
+
+  /// Build an accessible error and retry action in [context].
+  @override
+  Widget build(BuildContext context) {
+    final t = Strings.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(t.chatError),
+        TextButton(onPressed: retry, child: Text(t.retry)),
+      ],
+    );
+  }
+}
+
+/// One local conversation with an exclusive cursor for earlier messages.
+class _Thread extends StatefulWidget {
+  /// Request readable history for [peer] through [session].
+  const _Thread(this.session, this.peer);
+
+  /// Active client port without raw storage access.
+  final MessagingSession session;
+
+  /// Verified peer ID and optional saved card.
+  final ChatPeer peer;
+
+  /// Return an independent draft and paging state for this route.
+  @override
+  State<_Thread> createState() => _ThreadState();
+}
+
+/// Keep newest items at index zero and display them at the bottom of the viewport.
+class _ThreadState extends State<_Thread> {
+  /// Decrypted text only for the open conversation.
+  final _rows = <ChatMessage>[];
+
+  /// Move to the newest record after a successful local write.
+  final _scroll = ScrollController();
+
+  /// Preserve unsent text on error.
+  final _draft = TextEditingController();
+
+  /// A restored account needs a display name for the new journal.
+  final _name = TextEditingController();
+
+  /// Whether more pages may exist.
+  bool _more = true;
+
+  /// Serialize local reads and writes.
+  bool _busy = false;
+
+  /// Allow retry only for a failed read.
+  bool _readFailed = false;
+
+  /// Offer the nickname field after a missing or invalid name.
+  bool _needsName = false;
+
+  /// Fixed failure string for the composer.
+  String? _error;
+
+  /// Stop repeated submission following an uncertain append.
+  bool _blocked = false;
+
+  /// Request the newest page once the route exists.
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_older());
+  }
+
+  /// Release draft, nickname and scroll controllers with this route.
+  @override
+  void dispose() {
+    _draft.dispose();
+    _name.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Append an older page after the last visible cursor and finish with retry state on error.
+  Future<void> _older() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _readFailed = false;
+    });
+    try {
+      final items = await widget.session.listMessages(
+        widget.peer.accountId,
+        before: _rows.lastOrNull?.cursor,
+      );
+      if (mounted) {
+        setState(() {
+          _rows.addAll(items);
+          _more = items.length == 20;
+          _busy = false;
+        });
+      }
+    } on Object {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _readFailed = true;
+        });
+      }
+    }
+  }
+
+  /// Send the current draft to [card] once. Clear only a confirmed commit and leave
+  /// uncertain outcomes for a manual history check after reopening the archive.
+  Future<void> _send(String card) async {
+    if (_busy || _blocked) return;
+    final t = Strings.of(context);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final item = await widget.session.sendMessage(
+        card,
+        _draft.text,
+        nickname: _needsName ? _name.text : null,
+      );
+      if (!mounted) return;
+      _draft.clear();
+      setState(() {
+        _rows.insert(0, item);
+        _busy = false;
+        _needsName = false;
+      });
+      if (_scroll.hasClients) _scroll.jumpTo(0);
+    } on Object catch (error) {
+      if (!mounted) return;
+      final code = error is ArchiveException ? error.code : '';
+      setState(() {
+        _busy = false;
+        _needsName = _needsName || code == 'INVALID_NICKNAME';
+        _error = switch (code) {
+          'INVALID_TEXT' => t.invalidText,
+          'INVALID_NICKNAME' => t.nameNeeded,
+          'UNSAFE_JOURNAL' => t.sendBlocked,
+          'CLOCK_ERROR' => t.sendClock,
+          _ => t.uncertain,
+        };
+        _blocked = _error == t.uncertain || _error == t.sendBlocked;
+      });
+    }
+  }
+
+  /// Build a reversed list, local-only status and keyboard-aware composer in [context].
+  @override
+  Widget build(BuildContext context) {
+    final t = Strings.of(context);
+    final theme = Theme.of(context);
+    final peer = widget.peer;
+    final card = peer.card;
+    return Scaffold(
+      appBar: AppBar(title: Text(peer.nickname ?? _short(peer.accountId))),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 820),
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 6,
+                  ),
+                  child: Text(
+                    t.localOnly,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+                if (_busy) const LinearProgressIndicator(),
+                Expanded(
+                  flex: 3,
+                  child: _rows.isEmpty && !_busy && !_readFailed
+                      ? Center(child: Text(t.emptyThread))
+                      : ListView.builder(
+                          controller: _scroll,
+                          reverse: true,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          itemCount: _rows.length + 1,
+                          itemBuilder: (context, index) {
+                            if (index < _rows.length) {
+                              return _Bubble(_rows[index]);
+                            }
+                            if (_readFailed) return _Retry(_older);
+                            if (!_more || _busy) return const SizedBox.shrink();
+                            return Center(
+                              child: TextButton(
+                                onPressed: _older,
+                                child: Text(t.older),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(context).height * 0.28,
+                  ),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_error case final String error)
+                          Text(
+                            error,
+                            style: TextStyle(color: theme.colorScheme.error),
+                          ),
+                        if (_needsName)
+                          TextField(
+                            controller: _name,
+                            enabled: !_busy,
+                            decoration: InputDecoration(labelText: t.name),
+                          ),
+                        if (card == null)
+                          Text(t.addToReply)
+                        else
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: _draft,
+                                  readOnly: _busy || _blocked,
+                                  minLines: 1,
+                                  maxLines: 4,
+                                  autocorrect: false,
+                                  enableSuggestions: false,
+                                  decoration: InputDecoration(
+                                    hintText: t.message,
+                                    filled: true,
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(26),
+                                      borderSide: BorderSide.none,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              IconButton.filled(
+                                tooltip: t.send,
+                                onPressed: _busy || _blocked || _readFailed
+                                    ? null
+                                    : () => _send(card),
+                                icon: const Icon(Icons.send_rounded),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A signed message with distinct alignment and colors for the two participants.
+class _Bubble extends StatelessWidget {
+  /// Display [item] in the active conversation only.
+  const _Bubble(this.item);
+
+  /// Authenticated text and signed sender metadata.
+  final ChatMessage item;
+
+  /// Lay out the signed nickname, text and local time within the width of [context].
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = theme.colorScheme;
+    final out = item.outgoing;
+    final ink = out ? c.onPrimaryContainer : c.onSurface;
+    return Align(
+      alignment: out ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 5),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width.clamp(0, 800) * 0.74,
+        ),
+        decoration: BoxDecoration(
+          color: out ? c.primaryContainer : c.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(18).copyWith(
+            bottomRight: Radius.circular(out ? 4 : 18),
+            bottomLeft: Radius.circular(out ? 18 : 4),
+          ),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              item.nickname,
+              style: theme.textTheme.labelLarge?.copyWith(color: ink),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              item.text,
+              style: theme.textTheme.bodyLarge?.copyWith(color: ink),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              _when(context, item.timestamp),
+              style: theme.textTheme.labelSmall?.copyWith(color: ink),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

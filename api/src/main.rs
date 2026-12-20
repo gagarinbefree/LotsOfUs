@@ -1,7 +1,7 @@
 //! Optional local JSON-RPC adapter. One trusted parent owns one private process.
 #![forbid(unsafe_code)]
 use lotsofus_api::v1::{
-    self, ApiError, ArchiveFailure, ArchiveStatus, ImportResult, Session, StorageError,
+    self, ApiError, ArchiveFailure, ArchiveStatus, ImportResult, Session, StorageError, hex,
 };
 use serde_json::{Value, json};
 use std::io::{self, BufRead, IsTerminal, Read, Write};
@@ -29,6 +29,12 @@ const METHODS: &[&str] = &[
     "archive.readBlock",
     "archive.close",
     "messages.verifiedNickname",
+    "account.getContactCard",
+    "contacts.verifyCard",
+    "messages.send",
+    "messages.read",
+    "messages.list",
+    "conversations.list",
 ];
 
 /// A protocol error number and a constant public classification.
@@ -57,19 +63,6 @@ fn storage_failure(error: StorageError) -> Failure {
         StorageError::DeviceConflict => (-32010, "DEVICE_CONFLICT"),
         StorageError::StorageUnavailable => (-32011, "STORAGE_UNAVAILABLE"),
     }
-}
-
-/// Return lowercase hex for public identifier `bytes` without exposing a private key.
-fn hex(bytes: impl AsRef<[u8]>) -> String {
-    let bytes = bytes.as_ref();
-    bytes.iter().fold(
-        String::with_capacity(bytes.len() * 2),
-        |mut encoded, byte| {
-            use std::fmt::Write;
-            let _ = write!(encoded, "{byte:02x}");
-            encoded
-        },
-    )
 }
 
 /// Return the two public identifiers of `session`.
@@ -153,6 +146,85 @@ fn read_record(device: &Session, mut params: Value) -> Result<Value, Failure> {
         .map_or(Value::Null, |block| json!({"block":hex(block)})))
 }
 
+/// Convert local operation `error` into a path-free public failure.
+fn message_failure(error: v1::MessageError) -> Failure {
+    use v1::MessageError::*;
+    let code = match error {
+        Params => -32602,
+        Closed => -32012,
+        Nickname => -32003,
+        Unavailable => -32015,
+        Card => -32018,
+        Text => -32019,
+        Unsafe => -32020,
+        Clock => -32021,
+    };
+    (code, error.code())
+}
+
+/// Serialize a participant-only `item` without formatting plaintext into diagnostics.
+fn message(item: v1::Message) -> Value {
+    json!({"accountId":item.account_id,"journalId":item.journal_id,"number":item.number,
+    "timestamp":item.timestamp,"nickname":item.nickname,"outgoing":item.outgoing,
+    "cursor":item.cursor,"text":item.text})
+}
+
+/// Take optional string `key` from `params`, returning an error for a wrong type.
+fn optional(params: &mut Value, key: &str) -> Result<Option<String>, Failure> {
+    match params.as_object_mut().ok_or(PARAMS)?.remove(key) {
+        None => Ok(None),
+        Some(Value::String(s)) => Ok(Some(s)),
+        _ => Err(PARAMS),
+    }
+}
+
+/// Validate named `params` for messaging `method` before mutating `session`.
+/// Return the requested result or a fixed failure without logging plaintext.
+fn messaging(
+    session: &mut Option<Session>,
+    method: &str,
+    mut params: Value,
+) -> Result<Value, Failure> {
+    if method == "contacts.verifyCard" {
+        let save = optional(&mut params, "save")?;
+        let card = argument(params, "card")?;
+        let id = match save.as_deref() {
+            Some("true") => session.as_mut().ok_or(EMPTY)?.add_contact(&card),
+            None | Some("false") => v1::verify_card(&card),
+            _ => return Err(PARAMS),
+        }
+        .map_err(message_failure)?;
+        return Ok(json!({"accountId":id}));
+    }
+    let device = session.as_mut().ok_or(EMPTY)?;
+    match method {
+        "messages.send"=>{
+            let nickname=optional(&mut params,"nickname")?;
+            let text=Zeroizing::new(optional(&mut params,"text")?.ok_or(PARAMS)?);
+            let card=argument(params,"card")?;
+            device.send_message(&card,&text,nickname.as_deref()).map(message).map_err(message_failure)
+        }
+        "messages.read"=>{
+            let journal=optional(&mut params,"journalId")?.ok_or(PARAMS)?;
+            let n=argument(params,"number")?;
+            Ok(device.read_message(&journal,&n).map_err(message_failure)?.map_or(Value::Null,message))
+        }
+        "messages.list"=>{
+            let before=optional(&mut params,"before")?;
+            let size=optional(&mut params,"limit")?.unwrap_or_else(||"20".into());
+            let limit=size.parse::<u32>().map_err(|_|PARAMS)?;
+            if limit.to_string()!=size{return Err(PARAMS);}
+            let id=argument(params,"accountId")?;
+            let rows=device.list_messages(&id,before.as_deref(),limit).map_err(message_failure)?;
+            Ok(Value::Array(rows.into_iter().map(message).collect()))
+        }
+        _ if !params.as_object().is_some_and(|p|p.is_empty())=>Err(PARAMS),
+        "account.getContactCard"=>Ok(json!({"card":device.contact_card()})),
+        _=>Ok(Value::Array(device.conversations().map_err(message_failure)?.into_iter().map(|row|
+            json!({"accountId":row.account_id,"nickname":row.nickname,"card":row.card,"timestamp":row.timestamp})).collect()))
+    }
+}
+
 /// Dispatch `method` with named `params` against the process-local `session`.
 /// Return a JSON value or a constant error. Reject replacement of a live device.
 fn dispatch(session: &mut Option<Session>, method: &str, params: Value) -> Result<Value, Failure> {
@@ -160,6 +232,12 @@ fn dispatch(session: &mut Option<Session>, method: &str, params: Value) -> Resul
         return Err((-32601, "METHOD_NOT_FOUND"));
     }
     match method {
+        "account.getContactCard"
+        | "contacts.verifyCard"
+        | "messages.send"
+        | "messages.read"
+        | "messages.list"
+        | "conversations.list" => messaging(session, method, params),
         "account.previewNickname" => {
             let draft = v1::preview(&argument(params, "nickname")?);
             Ok(json!({"name":draft.name,"tooLong":draft.too_long}))

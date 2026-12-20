@@ -105,16 +105,52 @@ impl Device {
         Ok(())
     }
 
-    /// Compare the saved identity and previous checkpoint in `slot`, then write
-    /// and verify `next`. Missing or changed credentials cannot be recreated here.
-    fn advance(&self, slot: &dyn Slot, next: JournalTip) -> Result<(), VaultError> {
-        let mut saved = Self::load(slot)?.ok_or(VaultError::Unavailable)?;
+    /// Persist encrypted `record` for the attached slot before append or reject a stale writer.
+    pub(super) fn reserve(&self, record: &[u8]) -> Result<(), VaultError> {
+        let active = self
+            .saved_slot
+            .lock()
+            .map_err(|_| VaultError::Unavailable)?;
+        if let Some(name) = active.as_ref() {
+            access(name, |slot| self.stage(slot, record))?;
+        }
+        Ok(())
+    }
+
+    /// Compare `slot` with this live writer, returning a checked device or a concurrency error.
+    fn checked(&self, slot: &dyn Slot) -> Result<Self, VaultError> {
+        let saved = Self::load(slot)?.ok_or(VaultError::Unavailable)?;
         if saved.contact != self.contact
             || saved.journal() != self.journal()
             || saved.tip != self.tip
+            || saved.pending != self.pending
         {
             return Err(VaultError::Conflict);
         }
+        Ok(saved)
+    }
+
+    /// Store the current credential and signed `record` in `slot`, requiring exact readback.
+    /// The bounded nested credential preserves the previous checkpoint until LOT syncs.
+    fn stage(&self, slot: &dyn Slot, record: &[u8]) -> Result<(), VaultError> {
+        self.checked(slot)?;
+        let base = self.encode();
+        let mut bytes = Zeroizing::new(Vec::with_capacity(6 + base.len() + record.len()));
+        bytes.extend_from_slice(b"LOU3");
+        bytes.extend_from_slice(&(base.len() as u16).to_be_bytes());
+        bytes.extend_from_slice(&base);
+        bytes.extend_from_slice(record);
+        slot.write(&bytes)?;
+        if slot.read()?.as_ref() != Some(&bytes) {
+            return Err(VaultError::Unavailable);
+        }
+        Ok(())
+    }
+
+    /// Compare the saved identity and previous checkpoint in `slot`, then write
+    /// and verify `next`. Missing or changed credentials cannot be recreated here.
+    fn advance(&self, slot: &dyn Slot, next: JournalTip) -> Result<(), VaultError> {
+        let mut saved = self.checked(slot)?;
         saved.tip = Some(next);
         let encoded = saved.encode();
         slot.write(&encoded)?;
@@ -188,6 +224,27 @@ impl Device {
 
     /// Return the initial device only if `bytes` have valid framing and matching key pairs.
     fn decode(bytes: &[u8]) -> Option<Self> {
+        if bytes.get(..4)? == b"LOU3" {
+            let len = u16::from_be_bytes(bytes.get(4..6)?.try_into().ok()?) as usize;
+            let (base, record) = bytes.get(6..)?.split_at_checked(len)?;
+            if !(229..=528).contains(&len) || base.starts_with(b"LOU3") || record.len() > 1772 {
+                return None;
+            }
+            let mut device = Self::decode(base)?;
+            let meta = crate::inspect(record).ok()?;
+            let (last, time, digest) = device.tip.unwrap_or_default();
+            if meta.journal != device.journal()
+                || meta.sender != device.contact
+                || last.checked_add(1)? != meta.number
+                || time > meta.timestamp
+                || digest != meta.previous
+                || device.nickname.as_deref() != Some(meta.nickname)
+            {
+                return None;
+            }
+            device.pending = Some(record.to_vec());
+            return Some(device);
+        }
         let offset = match bytes.get(..4)? {
             b"LOU1" if (229..=484).contains(&bytes.len()) => 197,
             b"LOU2" if (273..=528).contains(&bytes.len()) => 241,
@@ -234,6 +291,7 @@ impl Device {
             contact,
             nickname,
             tip,
+            pending: None,
             saved_slot: Default::default(),
         })
     }
@@ -447,6 +505,58 @@ mod tests {
             .ok_or("missing")?;
         assert_eq!(current.journal(), replacement.journal());
         assert_eq!(current.journal_tip(), None);
+        Ok(())
+    }
+
+    /// Simulate a crash before and after the LOT append, reject stale writers, and verify
+    /// that pending state never carries plaintext. Return only fixture errors.
+    #[test]
+    fn encrypted_reservation_replay() -> Result<(), Box<dyn std::error::Error>> {
+        use crate::{Archive, ChainState, DiskArchive};
+        let slot = Memory::default();
+        let (mut writer, _) = Device::register(&"雨".repeat(85))?;
+        writer.save(&slot).map_err(|_| "save")?;
+        let owner = Device::load(&slot).map_err(|_| "read")?.ok_or("missing")?;
+        let block = writer.send(&writer.contact(), 10, &[42; 1024])?;
+        assert_eq!(
+            owner.stage(&Frozen(Memory(RefCell::new(Some(owner.encode())))), &block),
+            Err(VaultError::Unavailable)
+        );
+        owner.stage(&slot, &block).map_err(|_| "stage")?;
+        assert_eq!(owner.stage(&slot, &block), Err(VaultError::Conflict));
+        let mut staged = slot.read().map_err(|_| "read")?.ok_or("missing")?;
+        assert!(!staged.windows(1024).any(|s| s == [42; 1024]));
+        let directory = tempfile::tempdir()?;
+        for _ in 0..2 {
+            let mut saved = Device::load(&slot)
+                .map_err(|_| "resume")?
+                .ok_or("missing")?;
+            let mut disk = DiskArchive::open(directory.path())?;
+            assert_eq!(saved.recover_append(&mut disk)?, ChainState::Verified);
+            assert_eq!(disk.report().indexed, 1);
+            assert_eq!(saved.journal_tip(), writer.journal_tip());
+            assert!(saved.pending.is_none());
+        }
+        let mut fork = Device::decode(&owner.encode()).ok_or("fork")?;
+        let alternate = fork.send(&fork.contact(), 10, b"another")?;
+        let separate = tempfile::tempdir()?;
+        let mut conflict = DiskArchive::open(separate.path())?;
+        conflict.store(&alternate)?;
+        let mut saved = Device::decode(&staged).ok_or("staged")?;
+        assert_eq!(saved.recover_append(&mut conflict)?, ChainState::Conflict);
+        assert_eq!(saved.reconcile(&conflict)?, ChainState::Conflict);
+        saved
+            .advance(&slot, writer.journal_tip().ok_or("tip")?)
+            .map_err(|_| "finish")?;
+        assert!(
+            Device::load(&slot)
+                .map_err(|_| "load")?
+                .ok_or("absent")?
+                .pending
+                .is_none()
+        );
+        staged[6..10].copy_from_slice(b"LOU3");
+        assert!(Device::decode(&staged).is_none());
         Ok(())
     }
 

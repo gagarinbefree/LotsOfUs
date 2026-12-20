@@ -1,5 +1,8 @@
+/// Local encrypted text commits and interrupted-write recovery.
+mod messages;
 /// Reconcile a local signing journal with verified LOT history.
 mod replay;
+pub use messages::TextError;
 pub use replay::{ChainState, JournalTip};
 /// Protected device persistence without storing recovery material.
 mod vault;
@@ -92,6 +95,8 @@ pub struct Device {
     pub(crate) nickname: Option<String>,
     /// Last trusted number, timestamp and signed digest.
     pub(crate) tip: Option<JournalTip>,
+    /// One encrypted, signed record awaiting durable append and acknowledgement.
+    pending: Option<Vec<u8>>,
     /// Protected credential associated with this device, if explicitly saved.
     saved_slot: std::sync::Mutex<Option<String>>,
 }
@@ -181,6 +186,7 @@ impl Device {
             binding,
             nickname: None,
             tip: None,
+            pending: None,
             saved_slot: Default::default(),
         })
     }

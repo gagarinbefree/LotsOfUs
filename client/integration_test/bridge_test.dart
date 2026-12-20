@@ -3,12 +3,26 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:lotsofus/main.dart' as app;
+import 'package:lotsofus/client_api.dart';
 import 'package:lotsofus/native_core.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// Wait for a public [target] using [tester] while native operations run between frames.
+/// Fail after a bounded wait without dumping the widget tree or any private fields.
+Future<void> _waitFor(WidgetTester tester, Finder target) async {
+  final timer = Stopwatch()..start();
+  while (target.evaluate().isEmpty &&
+      timer.elapsed < const Duration(seconds: 25)) {
+    await tester.pump(const Duration(milliseconds: 150));
+  }
+  await tester.pumpAndSettle();
+  expect(target, findsOneWidget);
+}
 
 /// Scroll to the public [label] using [tester] and finish once the action settles.
 Future<void> _press(WidgetTester tester, String label) async {
   final target = find.text(label);
+  await _waitFor(tester, target);
   await tester.ensureVisible(target);
   await tester.tap(target);
   await tester.pumpAndSettle();
@@ -38,7 +52,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Your nickname'), findsOneWidget);
+    await _waitFor(tester, find.text('Your nickname'));
     final field = find.byType(TextField);
     await tester.enterText(field, '😀' * 64);
     await tester.pumpAndSettle();
@@ -75,8 +89,35 @@ void main() {
     expect(account?.length, 64);
     expect(journal?.length, 64);
     await _press(tester, 'Remember this device');
-    expect(find.text('Local archive'), findsOneWidget);
+    await _waitFor(tester, find.text('Local archive'));
     expect(find.text('No blocks from this device yet.'), findsOneWidget);
+    final peer = await core.register('Test recipient');
+    if (peer == null) throw StateError('Test contact unavailable');
+    final card = await (peer as MessagingSession).contactCard();
+    final peerId = peer.accountId;
+    peer.dispose();
+    await _press(tester, 'Conversations');
+    await _press(tester, 'Add contact');
+    await tester.enterText(field, card);
+    await tester.pumpAndSettle();
+    await _press(tester, 'Verify');
+    await _press(tester, 'Save contact');
+    await _waitFor(tester, find.byType(ListTile));
+    await tester.tap(find.byType(ListTile).first);
+    await tester.pumpAndSettle();
+    await tester.enterText(field, 'Synthetic local message');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Send'));
+    await tester.pumpAndSettle();
+    await _waitFor(
+      tester,
+      find.byWidgetPredicate(
+        (w) => w is Text && w.data == 'Synthetic local message',
+      ),
+    );
+    expect(find.text('Synthetic local message'), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
+    expect(tester.widget<TextField>(field).controller!.text.isEmpty, isTrue);
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(
       app.MainApp(
@@ -87,8 +128,25 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Saved device'), findsOneWidget);
-    expect(find.text('No blocks from this device yet.'), findsOneWidget);
+    await _waitFor(tester, find.text('Saved device'));
+    expect(find.text('Device journal verified.'), findsOneWidget);
+    expect(find.text('Last trusted block on this device: 1'), findsOneWidget);
+    await _press(tester, 'Conversations');
+    expect(find.textContaining(peerId.substring(0, 8)), findsOneWidget);
+    await _waitFor(tester, find.byType(ListTile));
+    await tester.tap(find.byType(ListTile).first);
+    await tester.pumpAndSettle();
+    await _waitFor(
+      tester,
+      find.byWidgetPredicate(
+        (w) => w is Text && w.data == 'Synthetic local message',
+      ),
+    );
+    expect(find.text('Synthetic local message'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     expect(tester.widget<SelectableText>(ids.first).data == account, isTrue);
     expect(tester.widget<SelectableText>(ids.last).data == journal, isTrue);
     await _press(tester, 'Forget this device');

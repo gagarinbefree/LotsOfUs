@@ -88,7 +88,7 @@ String _hex(List<int> bytes) =>
 
 /// Keep generated types and public identifier formatting out of the widget tree.
 final class _NativeSession
-    implements Registration, DeviceSession, ArchiveSession {
+    implements Registration, DeviceSession, ArchiveSession, MessagingSession {
   /// Take ownership of the native [_session] until this route is disposed.
   const _NativeSession(this._session);
 
@@ -128,6 +128,11 @@ final class _NativeSession
         'INVALID_BLOCK',
         'BLOCK_EXPIRED',
         'BLOCK_CONFLICT',
+        'INVALID_CARD',
+        'INVALID_TEXT',
+        'INVALID_NICKNAME',
+        'UNSAFE_JOURNAL',
+        'CLOCK_ERROR',
       };
       throw ArchiveException(
         error is String && known.contains(error)
@@ -173,6 +178,70 @@ final class _NativeSession
   /// Finish after releasing the native archive lock or report an already closed archive.
   @override
   Future<void> closeArchive() => _archive(_session.closeArchive());
+
+  /// Convert [row] into a public record without exposing generated types.
+  ChatMessage _chat(api.ChatItem row) => (
+    journalId: row.journalId,
+    number: row.number,
+    accountId: row.accountId,
+    nickname: row.nickname,
+    timestamp: row.timestamp,
+    outgoing: row.outgoing,
+    text: row.text,
+    cursor: row.cursor,
+  );
+
+  /// Return the public binding of the active device for intentional sharing.
+  @override
+  Future<String> contactCard() => _archive(_session.contactCard());
+
+  /// Verify [card], persist only on [save], and return the authenticated ID.
+  @override
+  Future<String> verifyCard(String card, {bool save = false}) =>
+      _archive(_session.verifyCard(card: card, save: save));
+
+  /// Send [text] to [card] with optional [nickname] and return the signed local message.
+  @override
+  Future<ChatMessage> sendMessage(
+    String card,
+    String text, {
+    String? nickname,
+  }) async => _chat(
+    await _archive(
+      _session.sendMessage(card: card, text: text, nickname: nickname),
+    ),
+  );
+
+  /// Return readable content in [journal] at [number] or null for an unavailable record.
+  @override
+  Future<ChatMessage?> readMessage(String journal, String number) async {
+    final row = await _archive(
+      _session.readMessage(journal: journal, number: number),
+    );
+    return row == null ? null : _chat(row);
+  }
+
+  /// Return at most [limit] messages with [account] older than [before].
+  @override
+  Future<List<ChatMessage>> listMessages(
+    String account, {
+    String? before,
+    int limit = 20,
+  }) async => (await _archive(
+    _session.listMessages(account: account, before: before, limit: limit),
+  )).map(_chat).toList();
+
+  /// Return peer summaries mapped to the Dart client interface.
+  @override
+  Future<List<ChatPeer>> conversations() async => [
+    for (final peer in await _archive(_session.conversations()))
+      (
+        accountId: peer.accountId,
+        card: peer.card,
+        nickname: peer.nickname,
+        timestamp: peer.timestamp,
+      ),
+  ];
 
   /// Save the live device under [slot] and return the native success flag.
   @override

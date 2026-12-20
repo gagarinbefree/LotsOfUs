@@ -53,7 +53,7 @@ test('Client API v1 rejects malformed input and authenticates a published record
   assert.equal((await raw('{')).error.code, -32700);
   assert.equal((await raw('x'.repeat(140000))).error.code, -32600);
   assert.equal((await raw('{"jsonrpc":"1.0","id":0,"method":"account.logout"}')).error.code, -32600);
-  assert.equal((await call('core.getVersion')).apiVersion, '1.2.0');
+  assert.equal((await call('core.getVersion')).apiVersion, '1.3.0');
   assert.ok((await call('core.getCapabilities')).methods.includes('account.restore'));
   assert.equal(await call('invalid.method'), 'METHOD_NOT_FOUND');
   assert.equal(await call('account.register', { name: 'wrong field' }), 'INVALID_PARAMS');
@@ -161,4 +161,106 @@ test('Two clients exchange a verified LOT record through their sessions', { time
   await second.call('account.logout');
   assert.equal((await first.call('archive.open', { root })).indexed, '1');
   await first.call('archive.close');
+});
+
+/** Exchange signed bytes between isolated clients and recover history without exposing words. */
+test('Private messages survive restart and move between independent archives', { timeout: 60000 }, async t => {
+  const root = await mkdtemp(join(tmpdir(), 'lots-chat-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const a = await connect(t), b = await connect(t), c = await connect(t);
+  const alice = await a.call('account.register', { nickname: 'Alice' });
+  const bob = await b.call('account.register', { nickname: '雨' });
+  const { words } = await a.call('account.getRecoveryPhrase');
+  for (const [client, name] of [[a, 'a'], [b, 'b']]) {
+    await client.call('account.confirmRecoveryPhrase');
+    await client.call('archive.open', { root: join(root, name) });
+  }
+  const { card } = await b.call('account.getContactCard');
+  assert.equal(typeof card, 'string');
+  assert.equal(card.length, 322);
+  assert.equal((await c.call('contacts.verifyCard', { card })).accountId, bob.accountId);
+  assert.equal(await a.call('contacts.verifyCard', { card: '00'.repeat(161) }), 'INVALID_CARD');
+  assert.equal((await a.call('contacts.verifyCard', { card, save: 'true' })).accountId, bob.accountId);
+  assert.equal(await a.call('messages.send', { card, text: ' ' }), 'INVALID_TEXT');
+  const sent = await a.call('messages.send', { card, text: 'sample 🌎' });
+  const address = { journalId: alice.journalId, number: '1' };
+  assert.equal(sent.number, '1');
+  assert.equal(sent.outgoing, true);
+  assert.equal((await a.call('messages.read', address)).text === 'sample 🌎', true);
+  const signed = await a.call('archive.readBlock', address);
+  assert.equal(await b.call('archive.importBlock', signed), 'stored');
+  const received = await b.call('messages.read', address);
+  assert.equal(received.text === sent.text && !received.outgoing, true);
+  const reply = await b.call('messages.send', { card: (await a.call('account.getContactCard')).card, text: 'reply' });
+  await a.call('archive.importBlock', await b.call('archive.readBlock', { journalId: reply.journalId, number: reply.number }));
+  const args = { accountId: bob.accountId, limit: '1' };
+  const page = await a.call('messages.list', args);
+  assert.equal(page.length, 1);
+  const older = await a.call('messages.list', { ...args, before: page[0].cursor });
+  assert.equal(older.length, 1);
+  assert.notEqual(older[0].cursor, page[0].cursor);
+  assert.equal(await a.call('messages.list', { ...args, limit: '0' }), 'INVALID_PARAMS');
+  assert.equal(await a.call('messages.list', { ...args, before: 'bad' }), 'INVALID_PARAMS');
+  assert.equal(await a.call('messages.read', { ...address, number: '01' }), 'INVALID_PARAMS');
+  assert.equal(await b.call('messages.send', { card, text: 'x', extra: 'y' }), 'INVALID_PARAMS');
+  await a.call('account.logout');
+  await c.call('account.restore', { words });
+  await c.call('archive.open', { root: join(root, 'a') });
+  const threads = await c.call('conversations.list');
+  assert.equal(threads.length, 1);
+  assert.equal(threads[0].card === card, true);
+  assert.equal((await c.call('messages.list', { accountId: bob.accountId })).length, 2);
+  assert.equal(await c.call('messages.send', { card, text: 'hi' }), 'INVALID_NICKNAME');
+  assert.equal((await c.call('messages.send', { card, text: 'hi', nickname: 'Alice' })).number, '1');
+  await c.call('archive.close');
+  await b.call('archive.close');
+});
+/** Verify both message directions against the independent JavaScript wire implementation. */
+test('Public v1.3 text operations interoperate with a separate codec', async t => {
+  const { account, open, send } = await import('./reference.mjs');
+  const root = await mkdtemp(join(tmpdir(), 'lots-codec-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const { call } = await connect(t);
+  const a = await account(0), b = await account(255);
+  const profile = await call('account.restore', { words: 'abandon '.repeat(23) + 'art' });
+  assert.equal(profile.accountId, a.id.toString('hex'));
+  await call('archive.open', { root });
+  const packet = await send(b, a, Buffer.from('synthetic'));
+  const offset = 112 + packet[77];
+  const card = Buffer.concat([packet.subarray(1, 33), packet.subarray(offset, offset + 129)]).toString('hex');
+  assert.equal(await call('archive.importBlock', { block: packet.toString('hex') }), 'stored');
+  const [incoming] = await call('messages.list', { accountId: b.id.toString('hex') });
+  assert.ok(incoming.text === 'synthetic' && !incoming.outgoing);
+  const { number, journalId } = await call('messages.send', { card, nickname: 'A', text: 'receipt' });
+  const { block } = await call('archive.readBlock', { number, journalId });
+  const actual = await open(b, Buffer.from(block, 'hex'));
+  assert.ok(actual.text.equals(Buffer.from('receipt')));
+  await call('archive.close');
+});
+/** Exercise a stale process with a second folder while the current process saves a checkpoint. */
+test('An obsolete process cannot fork a saved journal', {skip: process.platform !== 'win32'}, async t => {
+  const root = await mkdtemp(join(tmpdir(), 'lots-race-'));
+  t.after(() => rm(root, {recursive: true, force: true}));
+  const writer = await connect(t), stale = await connect(t);
+  const slot = 'journal-' + process.pid + '-' + Date.now();
+  await writer.call('account.register', {nickname:'A'});
+  await writer.call('account.confirmRecoveryPhrase');
+  assert.equal(await writer.call('account.rememberDevice', {slot}), true);
+  try {
+    await stale.call('account.resumeDevice', {slot});
+    await writer.call('archive.open', {root:join(root,'active')});
+    await stale.call('archive.open', {root:join(root,'stale')});
+    const {card} = await writer.call('account.getContactCard');
+    assert.equal((await writer.call('messages.send',{card,text:'fixture'})).number, '1');
+    assert.equal(await stale.call('messages.send',{card,text:'obsolete'}),'ARCHIVE_UNAVAILABLE');
+    assert.equal(await stale.call('archive.status'),'ARCHIVE_CLOSED');
+    await stale.call('account.logout');
+    await writer.call('archive.close');
+    await stale.call('account.resumeDevice',{slot});
+    assert.equal((await stale.call('archive.open',{root:join(root,'active')})).tip.number,'1');
+    assert.equal((await stale.call('messages.send',{card,text:'continued'})).number, '2');
+    await stale.call('archive.close');
+  } finally {
+    await writer.call('account.forgetDevice',{slot});
+  }
 });

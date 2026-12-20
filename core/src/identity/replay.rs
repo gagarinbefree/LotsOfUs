@@ -53,6 +53,12 @@ impl Device {
                 let meta = inspect(&bytes)?;
                 let digest = *blake3::hash(&bytes).as_bytes();
                 let current = (meta.number, meta.timestamp, digest);
+                if let Some(pending) = &self.pending
+                    && meta.number == self.tip.map_or(1, |tip| tip.0.saturating_add(1))
+                    && pending != &bytes
+                {
+                    return Ok(ChainState::Conflict);
+                }
                 if meta.sender != self.contact() {
                     return Ok(ChainState::Conflict);
                 }
@@ -119,6 +125,7 @@ impl Device {
         if self.tip != Some(next) {
             self.checkpoint(next).map_err(|_| ArchiveError::Corrupt)?;
             self.tip = Some(next);
+            self.pending = None;
         }
         Ok(ChainState::Verified)
     }

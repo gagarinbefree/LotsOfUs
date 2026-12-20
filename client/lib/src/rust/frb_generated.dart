@@ -72,7 +72,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1838789424;
+  int get rustContentHash => -207625523;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -94,6 +94,12 @@ abstract class RustLibApi extends BaseApi {
 
   Uint8List? crateApiEnrollmentConfirm({required Enrollment that});
 
+  Future<String> crateApiEnrollmentContactCard({required Enrollment that});
+
+  Future<List<ChatPeer>> crateApiEnrollmentConversations({
+    required Enrollment that,
+  });
+
   Future<bool> crateApiEnrollmentForgetDevice({
     required Enrollment that,
     required String slot,
@@ -106,6 +112,13 @@ abstract class RustLibApi extends BaseApi {
 
   Uint8List crateApiEnrollmentJournalId({required Enrollment that});
 
+  Future<List<ChatItem>> crateApiEnrollmentListMessages({
+    required Enrollment that,
+    required String account,
+    String? before,
+    required int limit,
+  });
+
   Future<ArchiveView> crateApiEnrollmentOpenArchive({
     required Enrollment that,
     required String root,
@@ -117,12 +130,31 @@ abstract class RustLibApi extends BaseApi {
     required String number,
   });
 
+  Future<ChatItem?> crateApiEnrollmentReadMessage({
+    required Enrollment that,
+    required String journal,
+    required String number,
+  });
+
   Future<bool> crateApiEnrollmentRememberDevice({
     required Enrollment that,
     required String slot,
   });
 
   String? crateApiEnrollmentReveal({required Enrollment that});
+
+  Future<ChatItem> crateApiEnrollmentSendMessage({
+    required Enrollment that,
+    required String card,
+    required String text,
+    String? nickname,
+  });
+
+  Future<String> crateApiEnrollmentVerifyCard({
+    required Enrollment that,
+    required String card,
+    required bool save,
+  });
 
   String crateApiApiVersion();
 
@@ -279,6 +311,76 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "Enrollment_confirm", argNames: ["that"]);
 
   @override
+  Future<String> crateApiEnrollmentContactCard({required Enrollment that}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEnrollment(
+            that,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 5,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiEnrollmentContactCardConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiEnrollmentContactCardConstMeta =>
+      const TaskConstMeta(
+        debugName: "Enrollment_contact_card",
+        argNames: ["that"],
+      );
+
+  @override
+  Future<List<ChatPeer>> crateApiEnrollmentConversations({
+    required Enrollment that,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEnrollment(
+            that,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 6,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_chat_peer,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiEnrollmentConversationsConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiEnrollmentConversationsConstMeta =>
+      const TaskConstMeta(
+        debugName: "Enrollment_conversations",
+        argNames: ["that"],
+      );
+
+  @override
   Future<bool> crateApiEnrollmentForgetDevice({
     required Enrollment that,
     required String slot,
@@ -295,7 +397,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 5,
+            funcId: 7,
             port: port_,
           );
         },
@@ -333,7 +435,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 6,
+            funcId: 8,
             port: port_,
           );
         },
@@ -364,7 +466,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             that,
             serializer,
           );
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 7)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 9)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_prim_u_8_strict,
@@ -384,6 +486,48 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<List<ChatItem>> crateApiEnrollmentListMessages({
+    required Enrollment that,
+    required String account,
+    String? before,
+    required int limit,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEnrollment(
+            that,
+            serializer,
+          );
+          sse_encode_String(account, serializer);
+          sse_encode_opt_String(before, serializer);
+          sse_encode_u_32(limit, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 10,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_chat_item,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiEnrollmentListMessagesConstMeta,
+        argValues: [that, account, before, limit],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiEnrollmentListMessagesConstMeta =>
+      const TaskConstMeta(
+        debugName: "Enrollment_list_messages",
+        argNames: ["that", "account", "before", "limit"],
+      );
+
+  @override
   Future<ArchiveView> crateApiEnrollmentOpenArchive({
     required Enrollment that,
     required String root,
@@ -400,7 +544,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 8,
+            funcId: 11,
             port: port_,
           );
         },
@@ -440,7 +584,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 9,
+            funcId: 12,
             port: port_,
           );
         },
@@ -462,6 +606,46 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<ChatItem?> crateApiEnrollmentReadMessage({
+    required Enrollment that,
+    required String journal,
+    required String number,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEnrollment(
+            that,
+            serializer,
+          );
+          sse_encode_String(journal, serializer);
+          sse_encode_String(number, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 13,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_box_autoadd_chat_item,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiEnrollmentReadMessageConstMeta,
+        argValues: [that, journal, number],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiEnrollmentReadMessageConstMeta =>
+      const TaskConstMeta(
+        debugName: "Enrollment_read_message",
+        argNames: ["that", "journal", "number"],
+      );
+
+  @override
   Future<bool> crateApiEnrollmentRememberDevice({
     required Enrollment that,
     required String slot,
@@ -478,7 +662,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 10,
+            funcId: 14,
             port: port_,
           );
         },
@@ -509,7 +693,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             that,
             serializer,
           );
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 11)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 15)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_String,
@@ -526,12 +710,94 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "Enrollment_reveal", argNames: ["that"]);
 
   @override
+  Future<ChatItem> crateApiEnrollmentSendMessage({
+    required Enrollment that,
+    required String card,
+    required String text,
+    String? nickname,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEnrollment(
+            that,
+            serializer,
+          );
+          sse_encode_String(card, serializer);
+          sse_encode_String(text, serializer);
+          sse_encode_opt_String(nickname, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 16,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_chat_item,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiEnrollmentSendMessageConstMeta,
+        argValues: [that, card, text, nickname],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiEnrollmentSendMessageConstMeta =>
+      const TaskConstMeta(
+        debugName: "Enrollment_send_message",
+        argNames: ["that", "card", "text", "nickname"],
+      );
+
+  @override
+  Future<String> crateApiEnrollmentVerifyCard({
+    required Enrollment that,
+    required String card,
+    required bool save,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEnrollment(
+            that,
+            serializer,
+          );
+          sse_encode_String(card, serializer);
+          sse_encode_bool(save, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 17,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiEnrollmentVerifyCardConstMeta,
+        argValues: [that, card, save],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiEnrollmentVerifyCardConstMeta =>
+      const TaskConstMeta(
+        debugName: "Enrollment_verify_card",
+        argNames: ["that", "card", "save"],
+      );
+
+  @override
   String crateApiApiVersion() {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 12)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 18)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -557,7 +823,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 13,
+            funcId: 19,
             port: port_,
           );
         },
@@ -583,7 +849,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(input, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 14)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 20)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_nickname_preview,
@@ -609,7 +875,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 15,
+            funcId: 21,
             port: port_,
           );
         },
@@ -638,7 +904,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 16,
+            funcId: 22,
             port: port_,
           );
         },
@@ -670,7 +936,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 17,
+              funcId: 23,
               port: port_,
             );
           },
@@ -791,9 +1057,59 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ChatItem dco_decode_box_autoadd_chat_item(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_chat_item(raw);
+  }
+
+  @protected
   int dco_decode_box_autoadd_u_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as int;
+  }
+
+  @protected
+  ChatItem dco_decode_chat_item(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+    return ChatItem(
+      journalId: dco_decode_String(arr[0]),
+      number: dco_decode_String(arr[1]),
+      accountId: dco_decode_String(arr[2]),
+      nickname: dco_decode_String(arr[3]),
+      timestamp: dco_decode_u_32(arr[4]),
+      outgoing: dco_decode_bool(arr[5]),
+      text: dco_decode_String(arr[6]),
+      cursor: dco_decode_String(arr[7]),
+    );
+  }
+
+  @protected
+  ChatPeer dco_decode_chat_peer(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return ChatPeer(
+      accountId: dco_decode_String(arr[0]),
+      card: dco_decode_opt_String(arr[1]),
+      nickname: dco_decode_opt_String(arr[2]),
+      timestamp: dco_decode_opt_box_autoadd_u_32(arr[3]),
+    );
+  }
+
+  @protected
+  List<ChatItem> dco_decode_list_chat_item(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_chat_item).toList();
+  }
+
+  @protected
+  List<ChatPeer> dco_decode_list_chat_peer(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_chat_peer).toList();
   }
 
   @protected
@@ -843,6 +1159,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         : dco_decode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEnrollment(
             raw,
           );
+  }
+
+  @protected
+  ChatItem? dco_decode_opt_box_autoadd_chat_item(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_chat_item(raw);
   }
 
   @protected
@@ -994,9 +1316,77 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ChatItem sse_decode_box_autoadd_chat_item(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_chat_item(deserializer));
+  }
+
+  @protected
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_u_32(deserializer));
+  }
+
+  @protected
+  ChatItem sse_decode_chat_item(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    final var_journalId = sse_decode_String(deserializer);
+    final var_number = sse_decode_String(deserializer);
+    final var_accountId = sse_decode_String(deserializer);
+    final var_nickname = sse_decode_String(deserializer);
+    final var_timestamp = sse_decode_u_32(deserializer);
+    final var_outgoing = sse_decode_bool(deserializer);
+    final var_text = sse_decode_String(deserializer);
+    final var_cursor = sse_decode_String(deserializer);
+    return ChatItem(
+      journalId: var_journalId,
+      number: var_number,
+      accountId: var_accountId,
+      nickname: var_nickname,
+      timestamp: var_timestamp,
+      outgoing: var_outgoing,
+      text: var_text,
+      cursor: var_cursor,
+    );
+  }
+
+  @protected
+  ChatPeer sse_decode_chat_peer(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    final var_accountId = sse_decode_String(deserializer);
+    final var_card = sse_decode_opt_String(deserializer);
+    final var_nickname = sse_decode_opt_String(deserializer);
+    final var_timestamp = sse_decode_opt_box_autoadd_u_32(deserializer);
+    return ChatPeer(
+      accountId: var_accountId,
+      card: var_card,
+      nickname: var_nickname,
+      timestamp: var_timestamp,
+    );
+  }
+
+  @protected
+  List<ChatItem> sse_decode_list_chat_item(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    final len_ = sse_decode_i_32(deserializer);
+    final ans_ = <ChatItem>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_chat_item(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<ChatPeer> sse_decode_list_chat_peer(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    final len_ = sse_decode_i_32(deserializer);
+    final ans_ = <ChatPeer>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_chat_peer(deserializer));
+    }
+    return ans_;
   }
 
   @protected
@@ -1057,6 +1447,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       return (sse_decode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEnrollment(
         deserializer,
       ));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  ChatItem? sse_decode_opt_box_autoadd_chat_item(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_chat_item(deserializer));
     } else {
       return null;
     }
@@ -1231,9 +1632,64 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_chat_item(
+    ChatItem self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_chat_item(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_u_32(self, serializer);
+  }
+
+  @protected
+  void sse_encode_chat_item(ChatItem self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.journalId, serializer);
+    sse_encode_String(self.number, serializer);
+    sse_encode_String(self.accountId, serializer);
+    sse_encode_String(self.nickname, serializer);
+    sse_encode_u_32(self.timestamp, serializer);
+    sse_encode_bool(self.outgoing, serializer);
+    sse_encode_String(self.text, serializer);
+    sse_encode_String(self.cursor, serializer);
+  }
+
+  @protected
+  void sse_encode_chat_peer(ChatPeer self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.accountId, serializer);
+    sse_encode_opt_String(self.card, serializer);
+    sse_encode_opt_String(self.nickname, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.timestamp, serializer);
+  }
+
+  @protected
+  void sse_encode_list_chat_item(
+    List<ChatItem> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_chat_item(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_chat_peer(
+    List<ChatPeer> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_chat_peer(item, serializer);
+    }
   }
 
   @protected
@@ -1304,6 +1760,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         self,
         serializer,
       );
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_chat_item(
+    ChatItem? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_chat_item(self, serializer);
     }
   }
 
@@ -1400,6 +1869,16 @@ class EnrollmentImpl extends RustOpaque implements Enrollment {
   Uint8List? confirm() =>
       RustLib.instance.api.crateApiEnrollmentConfirm(that: this);
 
+  /// Return the public contact card for deliberate sharing.
+  /// Expose participant operations on the same opaque client session.
+  Future<String> contactCard() =>
+      RustLib.instance.api.crateApiEnrollmentContactCard(that: this);
+
+  /// Return local contacts and conversations or a fixed archive error.
+  /// Expose participant operations on the same opaque client session.
+  Future<List<ChatPeer>> conversations() =>
+      RustLib.instance.api.crateApiEnrollmentConversations(that: this);
+
   /// Remove only this device from `slot` and return whether the operation succeeded.
   /// Expose public identifiers and restrict backup access to the review step.
   Future<bool> forgetDevice({required String slot}) => RustLib.instance.api
@@ -1414,6 +1893,19 @@ class EnrollmentImpl extends RustOpaque implements Enrollment {
   /// Expose public identifiers and restrict backup access to the review step.
   Uint8List journalId() =>
       RustLib.instance.api.crateApiEnrollmentJournalId(that: this);
+
+  /// Return at most `limit` items for `account` older than `before`, propagating errors.
+  /// Expose participant operations on the same opaque client session.
+  Future<List<ChatItem>> listMessages({
+    required String account,
+    String? before,
+    required int limit,
+  }) => RustLib.instance.api.crateApiEnrollmentListMessages(
+    that: this,
+    account: account,
+    before: before,
+    limit: limit,
+  );
 
   /// Open the absolute archive `root` and return its verified summary or a fixed failure.
   /// Expose public identifiers and restrict backup access to the review step.
@@ -1434,6 +1926,17 @@ class EnrollmentImpl extends RustOpaque implements Enrollment {
     number: number,
   );
 
+  /// Read `journal` at decimal `number`, returning an authenticated message or absence.
+  /// Expose participant operations on the same opaque client session.
+  Future<ChatItem?> readMessage({
+    required String journal,
+    required String number,
+  }) => RustLib.instance.api.crateApiEnrollmentReadMessage(
+    that: this,
+    journal: journal,
+    number: number,
+  );
+
   /// Persist this confirmed device in `slot`. Return false if the OS or API refuses.
   /// Expose public identifiers and restrict backup access to the review step.
   Future<bool> rememberDevice({required String slot}) => RustLib.instance.api
@@ -1443,4 +1946,27 @@ class EnrollmentImpl extends RustOpaque implements Enrollment {
   /// The caller must discard its display copy when the screen loses focus.
   /// Expose public identifiers and restrict backup access to the review step.
   String? reveal() => RustLib.instance.api.crateApiEnrollmentReveal(that: this);
+
+  /// Commit `text` addressed to `card` with optional `nickname`. Return the local record
+  /// after durable storage or a stable failure without any plaintext.
+  /// Expose participant operations on the same opaque client session.
+  Future<ChatItem> sendMessage({
+    required String card,
+    required String text,
+    String? nickname,
+  }) => RustLib.instance.api.crateApiEnrollmentSendMessage(
+    that: this,
+    card: card,
+    text: text,
+    nickname: nickname,
+  );
+
+  /// Verify `card` and return its account ID. Persist only when `save` is true.
+  /// Expose participant operations on the same opaque client session.
+  Future<String> verifyCard({required String card, required bool save}) =>
+      RustLib.instance.api.crateApiEnrollmentVerifyCard(
+        that: this,
+        card: card,
+        save: save,
+      );
 }

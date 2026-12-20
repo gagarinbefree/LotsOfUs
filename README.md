@@ -1,12 +1,12 @@
-# LotsOfUs 0.10.0
+# LotsOfUs 0.11.0
 
 ## Users
 
 LotsOfUs is a prototype messenger for communities that want to keep a shared encrypted history available through outages. Each participating device can retain all journals for a chosen period or keep a complete archive. No mining or transaction fees are involved.
 
-Messenger 0.10.0 checks the local message archive when you open a saved device. You can see how many signed blocks the app verified and whether your device journal matches its last trusted position. This release has no chat screen or automatic download.
+Messenger 0.11.0 lets you add contacts, write encrypted text and reopen local conversations on Windows and Android. **Send saves a message on this device only.** Automatic exchange between devices is still under development. The command-line node supports separate replication experiments.
 
-**Upgrading.** You can reopen a device saved in 0.9.0. After the first verified checkpoint, older builds cannot read the updated credential. Keep your 24 words before upgrading. Users of 0.8.0 need those words once to restore the account. Existing LOT files need no conversion.
+**Upgrading.** Existing LOT files, history settings and saved devices from 0.9.0 and 0.10.0 remain readable. Finish pending writes before changing builds. Older clients cannot resume a device with an unfinished 0.11.0 write. Keep the 24 recovery words safe. A device from 0.8.0 requires recovery from words.
 
 ### Create a test account
 
@@ -20,7 +20,7 @@ On Windows, keep the full application directory together and open `lotsofus.exe`
 4. Check **I saved all 24 words in order** and choose **Finish setup**. Note the public account ID and the device journal ID. You cannot display the words again after confirmation.
 5. Choose **Remember this device** on a trusted device, or **End session** and **Leave** to discard the temporary session.
 
-Anyone with those words can use your account and read surviving messages. A PIN or biometrics protect only the local device. If you lose the words and every device, support cannot restore access. The app does not yet support contacts or messaging. Use the command-line node with synthetic data to try replication.
+Anyone with those words can use your account and read surviving messages. A PIN or biometrics protect only the local device. If you lose the words and every device, support cannot restore access. Use the command-line node with synthetic data to try replication.
 
 ### Restore a test account
 
@@ -47,6 +47,16 @@ Look for **Local archive** under **Saved device**. Messenger uses its own applic
 - **Verified blocks across all journals** counts unique signed records, including other people's encrypted messages. A new device can have zero blocks of its own even in a large archive.
 - **Last trusted block on this device** is the last position Core could confirm in this device's chain. A gap, conflict, damaged file or older copy leaves that position unchanged.
 - Choose **Rescan** to check the files again. If another process has the directory open, close it and choose **Try again**. Keep the original files if the warning persists. Rescanning does not fetch missing blocks or delete damaged data.
+
+### Write and reopen a conversation
+
+1. Choose **Remember this device** on a trusted test installation. Open **Conversations** under **Local archive**.
+2. Select the badge icon **My card** and **Copy card** to share your public contact details. The clipboard contains your public card. Never paste recovery words into a contact field.
+3. Choose **Add contact**, paste a public card and select **Verify**. Compare the full account ID with the intended person through a trusted channel before choosing **Save contact**. To try the flow on one device, use your own card.
+4. Open the contact. Enter up to 1024 UTF-8 bytes and press **Send**. A recovered account may ask for a new public nickname on the first send. The message stays in the local archive until a separate replication step moves its signed block.
+5. Reopen Messenger and choose **Conversations** again. The newest page appears first, with recent text at the bottom. Scroll up and choose **Load older** to read earlier pages. Incoming and outgoing messages from the same account share one thread across devices.
+
+If a write is uncertain, reopen the archive and check history before trying again. A repeated send creates a new message. Keep the original data when continuity warnings appear. **Forget this device** removes the credential, including any unfinished write. It leaves local public contact cards and LOT files in place.
 
 ### Control local history
 
@@ -81,7 +91,7 @@ git clone https://github.com/gagarinbefree/LotsOfUs.git
 cd LotsOfUs
 ```
 
-### Client API 1.2.0
+### Client API 1.3.0
 
 LotsOfUs Core and LotsOfUs Messenger live in **one repository**. Use [the public API](docs/API.md) to build your own client without implementing the protocol. The Flutter app in [client/](client/README.md) uses this same API through a typed native adapter. Its screens never access engine keys, archives or generated bindings directly.
 
@@ -120,6 +130,12 @@ Each process owns at most one live session. Calls use a request-only JSON-RPC 2.
 | `archive.importBlock` | `block` | Verify a signed block and return `"stored"` or `"duplicate"` |
 | `archive.readBlock` | `journalId`, `number` | Object with `block` in hex or `null` if missing or expired |
 | `archive.close` | None | Release the directory lock and return `true` |
+| `account.getContactCard` | None | Object with public `card` as 322 hex characters |
+| `contacts.verifyCard` | `card`, optional `save` | Object with verified `accountId`. Only `"true"` stores the card locally |
+| `messages.send` | `card`, `text`, optional `nickname` | Committed local message. No network delivery |
+| `messages.read` | `journalId`, `number` | Participant message or `null` |
+| `messages.list` | `accountId`, optional `before` and `limit` | Array of messages, newest first |
+| `conversations.list` | None | Local contacts and readable threads in activity order |
 
 For example, write this line to the child process.
 
@@ -141,7 +157,7 @@ For persistence, use a unique application slot of 1 to 48 lowercase ASCII letter
 
 Confirm the backup, restore an account or resume a device. Call `archive.open` with an absolute, private directory. Import one signed format 0.2 block as hex. Read it with the 64-character hexadecimal journal ID and one-based decimal sequence string such as `"1"`. Use `archive.close` before switching directories. Logout releases the lock too.
 
-The [archive contract and runnable Python example](docs/API.md#local-archives) explain the counters, `chain` status, trusted `tip` and errors. The API gives clients signed bytes. It does not yet compose messages, decrypt conversations or control networking. The node below has a separate CLI. To implement the wire protocol independently, follow [the client profile](docs/CLIENTS.md).
+The [archive contract and runnable Python example](docs/API.md#local-archives) explain the counters, `chain` status, trusted `tip` and errors. Use the [local messaging contract](docs/API.md#local-messaging) to verify cards, write a message, read participant text and continue a page with the last `cursor`. A saved contact is a local public card. Network control is pending. The node below has a separate CLI. To implement the wire protocol independently, follow [the client profile](docs/CLIENTS.md).
 
 ### Run a simulation on your own Linux machine
 
@@ -166,7 +182,7 @@ Use `-IdentityFile PATH` for a specific key. The server address stays in local G
 
 ### Build Flutter with Rust
 
-The [native adapter](client/rust/src/api.rs) uses flutter_rust_bridge 2.13.0. Generated bindings are checked in. The [Dart interface](client/lib/client_api.dart) validates names and requests registration or recovery on a Rust worker. An opaque handle keeps the device in Rust. Flutter requests a temporary display copy of the words, then receives the public account ID on confirmation. The saved-device screen opens the local archive through `ArchiveSession` and displays the scan result. The bridge can also verify signed binary records and stream public names in tests. See [session lifetime](docs/adr/0010-registration.md) and [offline recovery](docs/adr/0011-recovery-ui.md).
+The [native adapter](client/rust/src/api.rs) uses flutter_rust_bridge 2.13.0. Generated bindings are checked in. The [Dart interface](client/lib/client_api.dart) validates names and requests registration or recovery on a Rust worker. An opaque handle keeps the device in Rust. Flutter requests a temporary display copy of the words, then receives the public account ID on confirmation. The saved-device screen opens the local archive through `ArchiveSession` and displays the scan result. [MessagingSession](client/lib/client_api.dart) provides the six local communication operations. The bridge can also verify signed binary records and stream public names in tests. See [session lifetime](docs/adr/0010-registration.md) and [offline recovery](docs/adr/0011-recovery-ui.md).
 
 ```sh
 cd client
@@ -261,6 +277,6 @@ Use cargo-llvm-cov 0.9.4 and matching LLVM tools. Run `./tools/check-release.ps1
 
 External contributors should fork the repository, create a focused branch and open a Pull Request against `main`. While the owner is the only contributor, the owner publishes directly to `main` after checks. Once another contributor joins, use the shared branch and review workflow.
 
-Start with a failing test. Use a disposable directory and a unique credential slot for archive tests. For onboarding changes, exercise focus loss, disposal and recovery from a fresh session. Verify both public identifiers without logging the phrase. Use synthetic placeholders in screenshots and never capture the recovery screen. Document every handwritten function in English, including each parameter, the result, failure conditions and important side effects. Write all project documentation, comments and UI text in English. Extend the public API before introducing any new engine operation in Messenger. Nicknames must retain their original Unicode spelling.
+Start with a failing test. Use disposable directories and unique credential slots for archive and messaging tests. Exercise interrupted writes, stale sessions and reading both directions after recovery. For onboarding changes, exercise focus loss, disposal and recovery from a fresh session. Verify both public identifiers without logging the phrase. Use synthetic placeholders in screenshots and never capture the recovery screen. Document every handwritten function in English, including each parameter, the result, failure conditions and important side effects. Write all project documentation, comments and UI text in English. Extend the public API before introducing any new engine operation in Messenger. Nicknames must retain their original Unicode spelling.
 
 Include specifications, vectors and bidirectional tests for protocol changes. For replication changes, attach the simulator version, parameters and results for all three network sizes. Use synthetic data only. Keep keys, phrases, private hosts and local settings out of commits. Follow the [contribution guide](CONTRIBUTING.md) and [Pull Request template](.github/pull_request_template.md).

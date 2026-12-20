@@ -218,3 +218,128 @@ impl Enrollment {
         self.session.confirm().ok().map(|id| id.to_vec())
     }
 }
+
+/// Plaintext intended for the active account. Never log these values.
+pub struct ChatItem {
+    /// Public journal identifier.
+    pub journal_id: String,
+    /// Decimal sequence number.
+    pub number: String,
+    /// Other participant.
+    pub account_id: String,
+    /// Authenticated sender's name.
+    pub nickname: String,
+    /// UTC Unix seconds.
+    pub timestamp: u32,
+    /// True for messages sent by the active account.
+    pub outgoing: bool,
+    /// Body after participant authentication.
+    pub text: String,
+    /// Use as the exclusive boundary for an older page.
+    pub cursor: String,
+}
+
+/// A local peer with optional public routing information.
+pub struct ChatPeer {
+    /// Verified peer identity.
+    pub account_id: String,
+    /// Saved public contact card.
+    pub card: Option<String>,
+    /// Latest known incoming display name.
+    pub nickname: Option<String>,
+    /// Latest activity in UTC Unix seconds.
+    pub timestamp: Option<u32>,
+}
+
+/// Convert `item` to a Dart-facing record without serializing user content to JSON.
+fn chat_item(item: v1::Message) -> ChatItem {
+    ChatItem {
+        journal_id: item.journal_id,
+        number: item.number,
+        account_id: item.account_id,
+        nickname: item.nickname,
+        timestamp: item.timestamp,
+        outgoing: item.outgoing,
+        text: item.text,
+        cursor: item.cursor,
+    }
+}
+
+/// Return the stable, data-free name associated with `error`.
+fn chat_error(error: v1::MessageError) -> String {
+    error.code().to_owned()
+}
+
+/// Expose participant operations on the same opaque client session.
+impl Enrollment {
+    /// Return the public contact card for deliberate sharing.
+    pub fn contact_card(&self) -> String {
+        self.session.contact_card()
+    }
+
+    /// Verify `card` and return its account ID. Persist only when `save` is true.
+    pub fn verify_card(&mut self, card: String, save: bool) -> Result<String, String> {
+        if save {
+            self.session.add_contact(&card)
+        } else {
+            v1::verify_card(&card)
+        }
+        .map_err(chat_error)
+    }
+
+    /// Commit `text` addressed to `card` with optional `nickname`. Return the local record
+    /// after durable storage or a stable failure without any plaintext.
+    pub fn send_message(
+        &mut self,
+        card: String,
+        text: String,
+        nickname: Option<String>,
+    ) -> Result<ChatItem, String> {
+        self.session
+            .send_message(&card, &text, nickname.as_deref())
+            .map(chat_item)
+            .map_err(chat_error)
+    }
+
+    /// Read `journal` at decimal `number`, returning an authenticated message or absence.
+    pub fn read_message(
+        &self,
+        journal: String,
+        number: String,
+    ) -> Result<Option<ChatItem>, String> {
+        self.session
+            .read_message(&journal, &number)
+            .map(|row| row.map(chat_item))
+            .map_err(chat_error)
+    }
+
+    /// Return at most `limit` items for `account` older than `before`, propagating errors.
+    pub fn list_messages(
+        &self,
+        account: String,
+        before: Option<String>,
+        limit: u32,
+    ) -> Result<Vec<ChatItem>, String> {
+        self.session
+            .list_messages(&account, before.as_deref(), limit)
+            .map(|items| items.into_iter().map(chat_item).collect())
+            .map_err(chat_error)
+    }
+
+    /// Return local contacts and conversations or a fixed archive error.
+    pub fn conversations(&self) -> Result<Vec<ChatPeer>, String> {
+        self.session
+            .conversations()
+            .map(|rows| {
+                rows.into_iter()
+                    .map(|peer| ChatPeer {
+                        account_id: peer.account_id,
+                        card: peer.card,
+                        nickname: peer.nickname,
+                        timestamp: peer.timestamp,
+                    })
+                    .collect()
+            })
+            .map_err(chat_error)
+    }
+}

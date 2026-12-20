@@ -96,6 +96,12 @@ Use [disposable credentials](docs/adr/0013-device-storage.md) only. Never open t
 - Check expired reads, duplicate and conflicting imports, torn tails and tampering. Test newest-first repair, a missing prefix, a stale directory and an interrupted checkpoint. Never advance on a warning.
 - Cross a replay page boundary and resume a saved Windows device. Verify the trusted position survives a restart. Exercise the Flutter panel, retry and rescan using an isolated archive. Require at least 95% line coverage separately for replay, the API archive module and the Flutter archive panel.
 
+## Messaging acceptance tests
+
+- Test absent or malformed cards, confirmation before saving, local scope, self-messages and independent decryption in both directions. Check nonparticipants, unreadable bodies, recovery with a new journal, Unicode and the 1024-byte send limit.
+- Test interrupted writes before and after append, stale sessions on separate roots and restart. A failed write cannot silently consume another position. Keep the original encrypted block for replay. Check pagination across timestamp ties, retention and invalid cursors.
+- Run the Flutter test with a disposable recipient on Windows and Android Emulator. Verify both the new checkpoint and the same readable message after recreating the app. Test draft retention, nickname prompts, retry and earlier pages. Require 95% line coverage separately for the core and API messaging modules and Flutter chat screens.
+
 ## Block and archive acceptance tests
 
 | Scenario | Expected behavior |

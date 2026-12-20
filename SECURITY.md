@@ -40,6 +40,12 @@ Use an application-owned directory with restricted local access. Never let a pee
 
 A [saved checkpoint](docs/adr/0014-archive-session.md) can reveal a rollback relative to that credential. It cannot detect replacement of both local copies, identify unknown newer blocks or recover a missing record. Treat warnings as unresolved. Keep the last trusted state and preserve the original archive. After a checkpoint is stored, 0.9.0 cannot read the updated credential. Keep the recovery words before upgrading.
 
+## Contact cards and local text
+
+A valid card proves a signed device binding. Compare the full account ID with the intended person over a trusted channel. Nicknames are public and can be duplicated. Copying a public card exposes it to the system clipboard. Only add contacts on a trusted device. The local address book exposes public account associations to anyone who can read that directory. Forgetting a device leaves the public address book and LOT files intact.
+
+The [send reservation](docs/adr/0015-local-messaging.md) contains one encrypted signed record in the protected credential until the checkpoint is committed. Never forget a device or downgrade during a failed write without checking history. An older client may reject a pending credential. Temporary sessions have no durable reservation. Text appears in application memory and private API replies. Disable request logging, screen recording and clipboard helpers for private data. A successful send confirms local storage only.
+
 ## Prototype network mode
 
 `--serve` makes available signed records within the selected period, including public metadata, accessible to connected peers. Use a separate test directory. The default listener binds to 127.0.0.1. An external `--listen` address exposes the service on that interface. Enable `--mdns` only when local announcements are acceptable. Consider who can access your data when choosing peers and addresses.

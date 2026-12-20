@@ -14,7 +14,9 @@ mod wire;
 pub use storage::{Archive, ArchiveError, Cleanup, DiskArchive, Report, Retention};
 
 pub use envelope::{Metadata, inspect};
-pub use identity::{ChainState, Contact, Device, JournalTip, RecoveryPhrase, VaultError, nickname};
+pub use identity::{
+    ChainState, Contact, Device, JournalTip, RecoveryPhrase, TextError, VaultError, nickname,
+};
 
 /// Protocol failures intentionally omit message contents and key material.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]

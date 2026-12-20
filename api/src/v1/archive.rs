@@ -80,15 +80,16 @@ pub enum ImportResult {
 
 /// Private state kept alive exactly as long as a session owns the directory lock.
 pub(super) struct Attachment {
-    disk: DiskArchive,
+    pub(super) contacts: std::path::PathBuf,
+    pub(super) disk: DiskArchive,
     policy: Retention,
-    state: ChainState,
+    pub(super) state: ChainState,
 }
 
 /// Apply the configured policy against the local clock on every read and import.
 impl Attachment {
     /// Return the inclusive cutoff in UTC seconds or fail on an invalid system clock.
-    fn cutoff(&self) -> Result<u64, ArchiveFailure> {
+    pub(super) fn cutoff(&self) -> Result<u64, ArchiveFailure> {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_err(|_| ArchiveFailure::Unavailable)?;
@@ -110,10 +111,11 @@ impl Session {
         if !root.is_absolute() {
             return Err(ArchiveFailure::InvalidRoot);
         }
-        let disk = DiskArchive::open(root)?;
+        let mut disk = DiskArchive::open(root)?;
         let policy = disk.history_setting()?;
-        let state = self.device.reconcile(&disk)?;
+        let state = self.device.recover_append(&mut disk)?;
         self.archive = Some(Attachment {
+            contacts: root.join(format!("contacts-{}.cards", super::hex(self.account_id()))),
             disk,
             policy,
             state,

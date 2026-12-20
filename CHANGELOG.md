@@ -1,5 +1,12 @@
 # LotsOfUs changelog
 
+## 0.11.0. Local text conversations
+
+- Added six [Client API 1.3.0 methods](docs/API.md#local-messaging) for signed public cards, local writes, participant reads, earlier pages and conversations. Verified bidirectional compatibility with the independent JavaScript codec.
+- Messenger can add a public card after verification, open local conversations, save encrypted text and reload history on Windows and Android. Peer delivery is pending.
+- Added a protected pending record for interrupted writes and a local public address book. Existing LOT files need no conversion. Finish pending writes before changing builds. Preserve your 24 words.
+- Block 0.2, LOT v1 and P2P v1 remain unchanged.
+
 ## 0.10.0. Local archive sessions
 
 - Added [Client API 1.2.0](docs/API.md#local-archives) for opening, inspecting and closing an archive, importing a signed block and reading it by journal and number. Added an independent Node.js exchange test and a Python example.

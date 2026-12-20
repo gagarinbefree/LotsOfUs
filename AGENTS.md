@@ -18,6 +18,7 @@ These decisions apply to the entire project and future sessions. Use them in pla
 - Keep all official client operations available to third-party clients. Document public methods, inputs, outputs, errors, lifecycle and compatibility. Test contracts and an independent caller. Version the API independently from the application and wire formats.
 - Developers must also be able to implement a compatible client in any language without Flutter, Rust, FFI or reading reference sources. Follow [ADR 0003](docs/adr/0003-independent-clients.md). When an external contract changes, update the language-neutral specification, version, compatibility rules, reference vectors and bidirectional tests in a second language. Cover identity, encryption, blocks, LOT files, sync and P2P. Check interoperability in CI. Claim only verified levels of support.
 - Follow [ADR 0014](docs/adr/0014-archive-session.md) for archive access. Keep the directory lock in the API session, verify continuity before updating a device checkpoint and preserve the last trusted position on warnings. Use isolated temporary archives and disposable credential slots for tests.
+- Follow [ADR 0015](docs/adr/0015-local-messaging.md) for sends. Verify the journal, reserve the exact encrypted record for a saved device, sync LOT and advance the checkpoint. Never retry by silently signing another message. Keep contacts local and distinguish local persistence from delivery.
 
 ## Product invariants
 

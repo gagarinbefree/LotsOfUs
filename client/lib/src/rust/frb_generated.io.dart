@@ -76,7 +76,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ChatItem dco_decode_box_autoadd_chat_item(dynamic raw);
+
+  @protected
   int dco_decode_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  ChatItem dco_decode_chat_item(dynamic raw);
+
+  @protected
+  ChatPeer dco_decode_chat_peer(dynamic raw);
+
+  @protected
+  List<ChatItem> dco_decode_list_chat_item(dynamic raw);
+
+  @protected
+  List<ChatPeer> dco_decode_list_chat_peer(dynamic raw);
 
   @protected
   List<Uint8List> dco_decode_list_list_prim_u_8_strict(dynamic raw);
@@ -98,6 +113,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   dco_decode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEnrollment(
     dynamic raw,
   );
+
+  @protected
+  ChatItem? dco_decode_opt_box_autoadd_chat_item(dynamic raw);
 
   @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
@@ -165,7 +183,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ChatItem sse_decode_box_autoadd_chat_item(SseDeserializer deserializer);
+
+  @protected
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  ChatItem sse_decode_chat_item(SseDeserializer deserializer);
+
+  @protected
+  ChatPeer sse_decode_chat_peer(SseDeserializer deserializer);
+
+  @protected
+  List<ChatItem> sse_decode_list_chat_item(SseDeserializer deserializer);
+
+  @protected
+  List<ChatPeer> sse_decode_list_chat_peer(SseDeserializer deserializer);
 
   @protected
   List<Uint8List> sse_decode_list_list_prim_u_8_strict(
@@ -189,6 +222,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   sse_decode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEnrollment(
     SseDeserializer deserializer,
   );
+
+  @protected
+  ChatItem? sse_decode_opt_box_autoadd_chat_item(SseDeserializer deserializer);
 
   @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
@@ -268,7 +304,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_chat_item(
+    ChatItem self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_chat_item(ChatItem self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_chat_peer(ChatPeer self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_chat_item(List<ChatItem> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_chat_peer(List<ChatPeer> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_list_prim_u_8_strict(
@@ -298,6 +352,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void
   sse_encode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEnrollment(
     Enrollment? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_chat_item(
+    ChatItem? self,
     SseSerializer serializer,
   );
 

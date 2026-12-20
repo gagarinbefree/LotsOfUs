@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'client_api.dart';
+import 'chat.dart';
 import 'l10n/generated/strings.dart';
 
 /// Show public archive counters separately from the active signing journal.
@@ -86,6 +87,14 @@ class _ArchivePanelState extends State<ArchivePanel> {
     _ => text.archiveDamaged,
   };
 
+  /// Open local conversations for [session] and refresh counters when the route closes.
+  Future<void> _chats(MessagingSession session) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => ConversationsPage(session: session)),
+    );
+    if (mounted) await _scan();
+  }
+
   /// Build a compact archive card in [context], with warnings and a retry or rescan action.
   @override
   Widget build(BuildContext context) {
@@ -135,6 +144,14 @@ class _ArchivePanelState extends State<ArchivePanel> {
                   _busy ? text.archiveBusy : text.archiveUnavailable,
                   style: TextStyle(color: color),
                 ),
+              if (report != null && widget.session is MessagingSession) ...[
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: () => _chats(widget.session as MessagingSession),
+                  icon: const Icon(Icons.forum_outlined),
+                  label: Text(text.conversations),
+                ),
+              ],
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: TextButton.icon(

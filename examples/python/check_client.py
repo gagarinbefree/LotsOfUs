@@ -9,7 +9,7 @@ from lotsofus import Client, ClientError
 def check(executable: Path) -> None:
     """Check registration and recovery with executable, raising a fixed error on failure."""
     with Client(executable) as first:
-        if first.call("core.getVersion")["apiVersion"] != "1.2.0":
+        if first.call("core.getVersion")["apiVersion"] != "1.3.0":
             raise RuntimeError("Unexpected API version")
         account = first.call("account.register", nickname="Robin")
         words = first.call("account.getRecoveryPhrase")["words"]

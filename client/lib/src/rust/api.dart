@@ -12,7 +12,7 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `archive_error`, `archive_view`
+// These functions are ignored because they are not marked as `pub`: `archive_error`, `archive_view`, `chat_error`, `chat_item`
 
 /// Return the version of the shared client contract for compatibility checks.
 String apiVersion() => RustLib.instance.api.crateApiApiVersion();
@@ -65,6 +65,14 @@ abstract class Enrollment implements RustOpaqueInterface {
   /// Expose public identifiers and restrict backup access to the review step.
   Uint8List? confirm();
 
+  /// Return the public contact card for deliberate sharing.
+  /// Expose participant operations on the same opaque client session.
+  Future<String> contactCard();
+
+  /// Return local contacts and conversations or a fixed archive error.
+  /// Expose participant operations on the same opaque client session.
+  Future<List<ChatPeer>> conversations();
+
   /// Remove only this device from `slot` and return whether the operation succeeded.
   /// Expose public identifiers and restrict backup access to the review step.
   Future<bool> forgetDevice({required String slot});
@@ -76,6 +84,14 @@ abstract class Enrollment implements RustOpaqueInterface {
   /// Return the public signing key of this device's independent journal.
   /// Expose public identifiers and restrict backup access to the review step.
   Uint8List journalId();
+
+  /// Return at most `limit` items for `account` older than `before`, propagating errors.
+  /// Expose participant operations on the same opaque client session.
+  Future<List<ChatItem>> listMessages({
+    required String account,
+    String? before,
+    required int limit,
+  });
 
   /// Open the absolute archive `root` and return its verified summary or a fixed failure.
   /// Expose public identifiers and restrict backup access to the review step.
@@ -89,6 +105,13 @@ abstract class Enrollment implements RustOpaqueInterface {
     required String number,
   });
 
+  /// Read `journal` at decimal `number`, returning an authenticated message or absence.
+  /// Expose participant operations on the same opaque client session.
+  Future<ChatItem?> readMessage({
+    required String journal,
+    required String number,
+  });
+
   /// Persist this confirmed device in `slot`. Return false if the OS or API refuses.
   /// Expose public identifiers and restrict backup access to the review step.
   Future<bool> rememberDevice({required String slot});
@@ -97,6 +120,19 @@ abstract class Enrollment implements RustOpaqueInterface {
   /// The caller must discard its display copy when the screen loses focus.
   /// Expose public identifiers and restrict backup access to the review step.
   String? reveal();
+
+  /// Commit `text` addressed to `card` with optional `nickname`. Return the local record
+  /// after durable storage or a stable failure without any plaintext.
+  /// Expose participant operations on the same opaque client session.
+  Future<ChatItem> sendMessage({
+    required String card,
+    required String text,
+    String? nickname,
+  });
+
+  /// Verify `card` and return its account ID. Persist only when `save` is true.
+  /// Expose participant operations on the same opaque client session.
+  Future<String> verifyCard({required String card, required bool save});
 }
 
 /// Path-free summary of the verified archive and this device's trusted journal.
@@ -166,6 +202,108 @@ class ArchiveView {
           tipNumber == other.tipNumber &&
           tipTimestamp == other.tipTimestamp &&
           tipHash == other.tipHash;
+}
+
+/// Plaintext intended for the active account. Never log these values.
+class ChatItem {
+  /// Public journal identifier.
+  final String journalId;
+
+  /// Decimal sequence number.
+  final String number;
+
+  /// Other participant.
+  final String accountId;
+
+  /// Authenticated sender's name.
+  final String nickname;
+
+  /// UTC Unix seconds.
+  final int timestamp;
+
+  /// True for messages sent by the active account.
+  final bool outgoing;
+
+  /// Body after participant authentication.
+  final String text;
+
+  /// Use as the exclusive boundary for an older page.
+  final String cursor;
+
+  const ChatItem({
+    required this.journalId,
+    required this.number,
+    required this.accountId,
+    required this.nickname,
+    required this.timestamp,
+    required this.outgoing,
+    required this.text,
+    required this.cursor,
+  });
+
+  @override
+  int get hashCode =>
+      journalId.hashCode ^
+      number.hashCode ^
+      accountId.hashCode ^
+      nickname.hashCode ^
+      timestamp.hashCode ^
+      outgoing.hashCode ^
+      text.hashCode ^
+      cursor.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ChatItem &&
+          runtimeType == other.runtimeType &&
+          journalId == other.journalId &&
+          number == other.number &&
+          accountId == other.accountId &&
+          nickname == other.nickname &&
+          timestamp == other.timestamp &&
+          outgoing == other.outgoing &&
+          text == other.text &&
+          cursor == other.cursor;
+}
+
+/// A local peer with optional public routing information.
+class ChatPeer {
+  /// Verified peer identity.
+  final String accountId;
+
+  /// Saved public contact card.
+  final String? card;
+
+  /// Latest known incoming display name.
+  final String? nickname;
+
+  /// Latest activity in UTC Unix seconds.
+  final int? timestamp;
+
+  const ChatPeer({
+    required this.accountId,
+    this.card,
+    this.nickname,
+    this.timestamp,
+  });
+
+  @override
+  int get hashCode =>
+      accountId.hashCode ^
+      card.hashCode ^
+      nickname.hashCode ^
+      timestamp.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ChatPeer &&
+          runtimeType == other.runtimeType &&
+          accountId == other.accountId &&
+          card == other.card &&
+          nickname == other.nickname &&
+          timestamp == other.timestamp;
 }
 
 /// A draft that is safe to preview, or the reason why the preview stays disabled.

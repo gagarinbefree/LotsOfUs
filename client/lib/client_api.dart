@@ -74,3 +74,48 @@ abstract interface class ArchiveSession implements AccountSession {
   /// Release the directory lock without deleting data. Throw when already closed.
   Future<void> closeArchive();
 }
+
+/// One authenticated participant message. Keep the text out of diagnostics.
+typedef ChatMessage = ({
+  String journalId,
+  String number,
+  String accountId,
+  String nickname,
+  int timestamp,
+  bool outgoing,
+  String text,
+  String cursor,
+});
+
+/// Public account, optional local card and latest readable activity.
+typedef ChatPeer = ({
+  String accountId,
+  String? card,
+  String? nickname,
+  int? timestamp,
+});
+
+/// Local participant operations through Client API 1.3. All failures are [ArchiveException].
+abstract interface class MessagingSession {
+  /// Return this device's public contact card for intentional sharing.
+  Future<String> contactCard();
+
+  /// Authenticate [card] and return the account ID. Persist only with explicit [save].
+  Future<String> verifyCard(String card, {bool save = false});
+
+  /// Commit [text] to [card] using an optional [nickname] and return the saved record.
+  Future<ChatMessage> sendMessage(String card, String text, {String? nickname});
+
+  /// Return participant text for [journal] at [number], or null if unavailable.
+  Future<ChatMessage?> readMessage(String journal, String number);
+
+  /// Return up to [limit] messages with [account] strictly older than [before].
+  Future<List<ChatMessage>> listMessages(
+    String account, {
+    String? before,
+    int limit = 20,
+  });
+
+  /// Return local contacts and conversations, most recent first.
+  Future<List<ChatPeer>> conversations();
+}
