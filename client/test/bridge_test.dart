@@ -3,11 +3,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter_rust_bridge/flutter_rust_bridge.dart'
-    show AnyhowException;
+import 'package:lotsofus/client_api.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lotsofus/native_core.dart';
-import 'package:lotsofus/src/rust/api.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Return bytes from the public interoperability vector or fail on invalid fixture data.
@@ -24,6 +22,8 @@ Uint8List _record() {
 
 /// Register native data, error and cancellation checks with the Flutter test runner.
 void main() {
+  late ClientApi core;
+
   // Resolve only after loading a real host library. Never substitute a mock.
   setUpAll(() async {
     final path =
@@ -31,7 +31,10 @@ void main() {
         File(
           'rust/target/debug/${Platform.isWindows ? "lotsofus_bridge.dll" : "liblotsofus_bridge.so"}',
         ).absolute.path;
-    expect(await openNativeCore(libraryPath: path), isNotNull);
+    final loaded = await openNativeCore(libraryPath: path);
+    if (loaded == null) throw StateError('Cannot load the public API');
+    core = loaded;
+    expect(core.version, '1.0.0');
   });
 
   // Resolve library names for both targets and verify a missing file fails closed.
@@ -59,20 +62,11 @@ void main() {
   // Pass binary records to Rust and finish after verifying both success and failure.
   test('Authenticates a public block and rejects modified bytes', () async {
     final record = _record();
-    expect(await verifiedNicknames(records: [record]).toList(), ['Борис']);
+    expect(await core.verifiedNicknames([record]).toList(), ['Борис']);
     record[record.length - 1] ^= 1;
     await expectLater(
-      verifiedNicknames(records: [record]),
-      emitsInOrder([
-        emitsError(
-          isA<AnyhowException>().having(
-            (error) => error.message,
-            'message',
-            'Invalid signed block',
-          ),
-        ),
-        emitsDone,
-      ]),
+      core.verifiedNicknames([record]),
+      emitsInOrder([emitsError(isA<InvalidBlock>()), emitsDone]),
     );
   });
 
@@ -82,12 +76,14 @@ void main() {
   ) async {
     var canceled = false;
     final records = List.filled(12, _record());
-    final stream = verifiedNicknames(records: records).asBroadcastStream(
-      onCancel: (subscription) {
-        canceled = true;
-        unawaited(subscription.cancel());
-      },
-    );
+    final stream = core
+        .verifiedNicknames(records)
+        .asBroadcastStream(
+          onCancel: (subscription) {
+            canceled = true;
+            unawaited(subscription.cancel());
+          },
+        );
     await tester.pumpWidget(
       StreamBuilder<String>(
         stream: stream,

@@ -1,8 +1,10 @@
-# LotsOfUs 0.7.2
+# LotsOfUs 0.8.0
 
 ## Users
 
 LotsOfUs is a prototype messenger for communities that want to keep a shared encrypted history available through outages. Each participating device can retain all journals for a chosen period or keep a complete archive. No mining or transaction fees are involved.
+
+In 0.8.0 the Messenger app uses the same local account API available to other developers. You can continue testing registration and recovery without a server or a migration. The app still has no persistent sign-in.
 
 ### Create a test account
 
@@ -41,7 +43,7 @@ Start the compiled node with `lotsofus-node --serve DIRECTORY` in a new director
 
 The default is unlimited history. A positive 32-bit day count uses the signed sending date. Check the device clock first. **Shortening the window removes old verified files from this local archive.** Other devices keep their copies. Extending the window can recover only records a reachable peer still has. Keep a separate archive with `history all` if you want to support others.
 
-Archives from 0.3.0 through 0.7.1 need no migration. Existing retention settings still apply. The block, LOT file and P2P formats are unchanged.
+Archives from 0.3.0 through 0.7.2 need no migration. Existing retention settings still apply. The block, LOT file and P2P formats are unchanged.
 
 ### Privacy and limits
 
@@ -58,6 +60,54 @@ Clone the project and run commands from its root unless a section says otherwise
 git clone https://github.com/gagarinbefree/LotsOfUs.git
 cd LotsOfUs
 ```
+
+### Client API 1.0.0
+
+LotsOfUs Core and LotsOfUs Messenger live in **one repository**. Use [the public API](docs/API.md) to build your own client without implementing the protocol. The Flutter app in [client/](client/README.md) uses this same API through a typed native adapter. Its screens never access engine keys, archives or generated bindings directly.
+
+- **Rust**. Depend on `lotsofus-api` in [api/](api/Cargo.toml) and import `lotsofus_api::v1`. Build it without Flutter using `cargo build --locked -p lotsofus-api`. Run `cargo doc --locked --no-deps -p lotsofus-api` for method documentation.
+- **Dart**. Use [ClientApi](client/lib/client_api.dart) from [openNativeCore](client/lib/native_core.dart). The Windows and Android builds link the API in process. No additional service runs on the device.
+- **Other languages**. Launch the optional local process with private stdin and stdout pipes. The following example uses Python 3.10+ and its standard library. See also the [Node.js contract tests](interop/client-api.test.mjs).
+
+```sh
+cargo build --locked -p lotsofus-api --features stdio
+python examples/python/check_client.py target/debug/lotsofus-api
+```
+
+On Windows use `python examples/python/check_client.py target/debug/lotsofus-api.exe`. The [example](examples/python/check_client.py) registers a disposable account, confirms its backup and restores it in a second process. It verifies both identifiers without printing the phrase. Expected output is `Account restored with a fresh journal`.
+
+#### Method reference
+
+Each process owns at most one live session. Calls use a request-only JSON-RPC 2.0 profile. Write one UTF-8 object per line, end it with LF, then read one line. Use a unique nonnegative integer ID and named parameters. Omit `params` for no arguments. Do not send secrets as command-line arguments or log either pipe.
+
+| Method | Named parameters | Result |
+|---|---|---|
+| `core.getVersion` | None | `apiVersion` as a semantic version |
+| `core.getCapabilities` | None | `methods` array |
+| `account.previewNickname` | `nickname` | Trimmed `name` or empty string and `tooLong` flag |
+| `account.register` | `nickname` | Fresh `accountId` and `journalId`, backup pending |
+| `account.getRecoveryPhrase` | None | `words` as a private string until confirmation |
+| `account.confirmRecoveryPhrase` | None | `accountId`, permanently closes backup access for this session |
+| `account.restore` | `words` | Recovered `accountId`, fresh `journalId`, no pending backup |
+| `account.getProfile` | None | Current public `accountId` and `journalId` |
+| `account.logout` | None | `true`, releases the current device |
+| `messages.verifiedNickname` | `block` as hex | Authenticated public `nickname` of one signed record |
+
+For example, write this line to the child process.
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"account.previewNickname","params":{"nickname":"  Robin  "}}
+```
+
+The child replies with the same ID.
+
+```json
+{"jsonrpc":"2.0","id":1,"result":{"name":"Robin","tooLong":false}}
+```
+
+Failures return `error.code` and `error.message`. Invalid input uses `INVALID_PARAMS` (-32602), `INVALID_NICKNAME` (-32003), `INVALID_RECOVERY_PHRASE` (-32004) or `INVALID_BLOCK` (-32006). Session errors are `NO_SESSION` (-32001), `SESSION_ACTIVE` (-32002) and `BACKUP_UNAVAILABLE` (-32005). See [framing, errors and lifecycle](docs/API.md) for all codes and limits.
+
+The API currently supports offline accounts and public record verification. Sending, contacts, persistent keys, history and network control are outside v1.0.0. The archive node below has a separate CLI. To implement the wire protocol independently, follow [the client profile](docs/CLIENTS.md).
 
 ### Run a simulation on your own Linux machine
 
@@ -82,7 +132,7 @@ Use `-IdentityFile PATH` for a specific key. The server address stays in local G
 
 ### Build Flutter with Rust
 
-The [native adapter](client/rust/src/api.rs) uses flutter_rust_bridge 2.13.0. Generated bindings are checked in. The [Dart interface](client/lib/nickname.dart) validates names and requests registration or recovery on a Rust worker. An opaque handle keeps the device in Rust. Flutter requests a temporary display copy of the words, then receives the public account ID on confirmation. The bridge can also verify signed binary records and stream public names in tests. See [session lifetime](docs/adr/0010-registration.md) and [offline recovery](docs/adr/0011-recovery-ui.md).
+The [native adapter](client/rust/src/api.rs) uses flutter_rust_bridge 2.13.0. Generated bindings are checked in. The [Dart interface](client/lib/client_api.dart) validates names and requests registration or recovery on a Rust worker. An opaque handle keeps the device in Rust. Flutter requests a temporary display copy of the words, then receives the public account ID on confirmation. The bridge can also verify signed binary records and stream public names in tests. See [session lifetime](docs/adr/0010-registration.md) and [offline recovery](docs/adr/0011-recovery-ui.md).
 
 ```sh
 cd client
@@ -99,7 +149,7 @@ For Windows, use Visual Studio 2022 with MSVC, CMake and the Windows SDK, then r
 
 ### Try a local archive
 
-The Rust workspace defaults to the core and node. Build and test them independently of Flutter. Keep simulator builds inside Docker on Linux.
+The Rust workspace defaults to the core, API library and node. Build and test them independently of Flutter. Keep simulator builds inside Docker on Linux.
 
 ```sh
 cargo build --locked
@@ -152,7 +202,7 @@ GossipSub carries new records. On connection and every ten seconds the node comp
 
 ### Write an independent client
 
-Use any language and stack. The Flutter bridge is private to the reference app. The interoperability contract is the [client profile](docs/CLIENTS.md), [block specification](PROTOCOL.md), [LOT framing](docs/LOT.md), [P2P profile](docs/P2P.md) and [published vectors](interop/vectors.json). Supporting specifications are currently in Russian.
+Use any language and stack. The Flutter bridge is private to the reference app. The interoperability contract is the [client profile](docs/CLIENTS.md), [block specification](PROTOCOL.md), [LOT framing](docs/LOT.md), [P2P profile](docs/P2P.md) and [published vectors](interop/vectors.json).
 
 1. Derive Alice's account ID from the published BIP39 entropy. Verify Bob's contact card and account ID.
 2. Verify and open `bobToAliceHex` as each participant. Match the published plaintext bytes. Sign your own test packet and check it with `node interop/check-block.mjs my-block.bin`.
@@ -166,17 +216,17 @@ The [JavaScript reference](interop/reference.mjs) uses public synthetic identiti
 
 ```sh
 cargo fmt --all -- --check
-cargo clippy --workspace --exclude lotsofus-simulator --all-targets --locked -- -D warnings
-cargo test --workspace --exclude lotsofus-simulator --locked
-cargo llvm-cov --workspace --exclude lotsofus-simulator --locked --lcov --output-path target/rust.lcov
+cargo clippy --workspace --exclude lotsofus-simulator --features lotsofus-api/stdio --all-targets --locked -- -D warnings
+cargo test --workspace --exclude lotsofus-simulator --features lotsofus-api/stdio --locked
+cargo llvm-cov --workspace --exclude lotsofus-simulator --features lotsofus-api/stdio --locked --lcov --output-path target/rust.lcov
 ```
 
-Use cargo-llvm-cov 0.9.4 and matching LLVM tools. Run `./tools/check-release.ps1` with PowerShell 7. The [CI workflow](.github/workflows/ci.yml) and [quality guide](QUALITY.md) specify component thresholds and platform builds.
+Use cargo-llvm-cov 0.9.4 and matching LLVM tools. Run `./tools/check-release.ps1` and `./tools/check-client-api.ps1` with PowerShell 7. The [CI workflow](.github/workflows/ci.yml) and [quality guide](QUALITY.md) specify component thresholds and platform builds.
 
 ## Contributors
 
 External contributors should fork the repository, create a focused branch and open a Pull Request against `main`. While the owner is the only contributor, the owner publishes directly to `main` after checks. Once another contributor joins, use the shared branch and review workflow.
 
-Start with a failing test. For onboarding changes, exercise focus loss, disposal and recovery from a fresh session. Verify both public identifiers without logging the phrase. Use synthetic placeholders in screenshots and never capture the recovery screen. Document every handwritten function in English, including each parameter, the result, failure conditions and important side effects. Keep the interface and all README files in English. Nicknames must retain their original Unicode spelling.
+Start with a failing test. For onboarding changes, exercise focus loss, disposal and recovery from a fresh session. Verify both public identifiers without logging the phrase. Use synthetic placeholders in screenshots and never capture the recovery screen. Document every handwritten function in English, including each parameter, the result, failure conditions and important side effects. Write all project documentation, comments and UI text in English. Extend the public API before introducing any new engine operation in Messenger. Nicknames must retain their original Unicode spelling.
 
 Include specifications, vectors and bidirectional tests for protocol changes. For replication changes, attach the simulator version, parameters and results for all three network sizes. Use synthetic data only. Keep keys, phrases, private hosts and local settings out of commits. Follow the [contribution guide](CONTRIBUTING.md) and [Pull Request template](.github/pull_request_template.md).

@@ -1,114 +1,109 @@
-# LotsOfUs. Протокол 0.2
+# LotsOfUs protocol 0.2
 
-Статус документа. В версии 0.7.2 реализованы автономные аккаунты, привязки устройств, отдельные блоки, [сегменты LOT v1](docs/LOT.md) и [обмен P2P v1](docs/P2P.md). Нормативные смещения, криптографические метки и правила совместимости приведены в [профиле для авторов клиентов](docs/CLIENTS.md). Доступны [тестовые векторы](interop/vectors.json). Срок хранения настраивается в консольной программе. Flutter использует ядро для проверки никнейма, регистрации и восстановления аккаунта в памяти. Подключение Flutter к сети запланировано. Независимый аудит безопасности не проводился.
+In 0.8.0 the engine and console node support offline accounts, device bindings, signed blocks, [LOT v1 segments](docs/LOT.md) and [P2P v1](docs/P2P.md). The [independent client profile](docs/CLIENTS.md) specifies normative offsets, cryptographic labels and compatibility rules. See the [vectors](interop/vectors.json). Retention is configurable in the console. Flutter uses [Client API v1](docs/API.md) for local nickname checks, registration and recovery. Messenger networking remains planned. There has been no independent security audit.
 
-## Цель и границы
+## Goals and scope
 
-Сохранять возможность переписки при блокировке публичных точек входа, фильтрации трафика и временном разделении сети. У каждого устройства свой подписанный журнал. Майнинга, комиссий, общего производителя блоков и глобальной очереди сообщений нет. Участники распространяют зашифрованные записи, даже если сами не участвуют в диалоге.
+Keep conversations possible when public entry points are blocked, traffic is filtered or the network partitions. Each device has its own signed journal. There is no mining, fee, shared block producer or global message queue. Nodes propagate encrypted records even for conversations they do not participate in.
 
-Полнота означает, что узел стремится получить все допустимые записи всех известных журналов за выбранный период. При появлении нового журнала узел дозапрашивает его за тот же период. Отдельная подписка на собеседника для репликации не нужна. В изолированной сети нельзя доказать, что известны все авторы, обнаружены последние записи и никто ничего не скрыл.
+A complete replica aims to obtain every valid record in every known journal within its chosen window. Backfill newly discovered journals over the same period without a per-contact subscription. An isolated node cannot prove it knows all authors, has the latest records or has seen everything peers could provide.
 
-## Хранение
+## Retention and storage
 
-[Срок хранения](docs/adr/0007-history.md) в 0.7.2 задаётся для всего локального архива. По умолчанию он не ограничен. При выборе N дней учитывается текущий день UTC и N минус один предшествующий календарный день. Граница включительна. Устройство применяет местное системное время, подписанную дату записи и не принимает границу от соседа.
+Apply one [retention policy](docs/adr/0007-history.md) to the local archive. By default keep all history. A choice of N days includes today and the previous N minus one UTC calendar days. Include the cutoff second. Use the local system clock and signed record timestamps. Never accept a peer's cutoff as your own.
 
-- Пользователь задаёт число дней или выбирает "Вся история". Настройка локальная. Для примеров ниже выбран срок 30 дней.
-- При уменьшении срока прекращается запрос старых данных. Узел удаляет проверенные старые сегменты на этом устройстве и сохраняет повреждённые файлы для диагностики. Команды отзыва или удаления сообщения в протоколе нет.
-- При увеличении срока узел дозагружает прошлое. Если последняя копия исчезла, восстановление невозможно. Просмотр архива требует и доступных данных, и ключей.
-- Узел с полной историей хранит и отдаёт накопленные записи без ограничения по дням. Активные узлы с коротким сроком тоже раздают всё, что у них сохранилось.
-- Срок ограничивает глубину, но не суточный трафик и не число байтов. В будущем при нехватке места узел должен показывать пробелы, предупреждать пользователя и приостанавливать загрузку. Нельзя молча отмечать такой архив как полный.
+- On shortening, stop requesting expired data. Remove verified old local segments and keep damaged files for diagnosis. There is no message recall or deletion command.
+- On expansion, fetch older data. Recovery requires both keys and surviving blocks. No phrase can reconstruct a missing final copy.
+- Full archives retain and serve accumulated records indefinitely. Short-window nodes also serve everything available within their windows.
+- A period limits depth only. Daily traffic and byte count remain unbounded. Future clients must report gaps, warn on low space and pause downloads without marking incomplete archives as complete.
 
-Каждый сегмент `history/2026-12-19.0001.lot` содержит записи разных устройств за один день UTC, определяемый по подписанному времени. Сегмент может содержать записи в любом порядке. В [формате LOT v1](docs/LOT.md) границы задают четыре байта длины перед каждым неизменённым блоком 0.2. При открытии клиент заново строит таблицу смещений в памяти. База и дисковый индекс не нужны. Закрытые ключи хранятся отдельно от архива.
+A segment such as `history/2026-12-19.0001.lot` contains records from any device in any order for a single signed UTC day. [LOT v1](docs/LOT.md) prefixes each unchanged 0.2 block with a four-byte length. Rebuild offsets in memory at open. No database or disk index is needed. Keep private keys separately.
 
-## Регистрация и приватность первого уровня
+## Registration and level 1 privacy
 
-При регистрации пользователь обязательно вводит никнейм. Приложение убирает пробелы по краям и отклоняет пустой результат. В формате 0.2 никнейм занимает от 1 до 255 байт в UTF-8. Приложение проверяет длину в байтах до регистрации. Одинаковые никнеймы допустимы. Для выбора адресата и проверки собеседника используется идентификатор учётной записи.
+A nickname is required at registration. Trim outer whitespace and validate 1 to 255 UTF-8 bytes before creating an account. Preserve case, script and Unicode composition. Names can repeat. Select and verify contacts by account identifier.
 
-Каждая учётная запись подтверждает отдельный ключ подписи для каждого устройства. Один ключ устройства ведёт одну цепочку. Сведения о привязке ключа к учётной записи отправителя доступны независимо от глубины загрузки истории. После восстановления на новом устройстве начинается новая цепочка.
+Each account certifies a distinct signing key per device. Each device key maintains one chain. The sender's account binding can be checked at any history depth. A recovered device starts a new chain.
 
-Участники переписки шифруют содержимое сообщения сквозным шифрованием. Любой узел, получивший блок, видит никнейм отправителя, ключ его устройства, идентификатор получателя, время и размер сообщения. По этим данным можно установить, кто с кем общается. Копии открытых полей могут сохраняться у других участников бессрочно. Приложение сообщает об этом до регистрации. Сокрытие IP-адреса в первый уровень приватности не входит.
+End-to-end encryption protects the content. Every replica can see the sender's nickname, device key, recipient account identifier, timestamp and size. This can reveal communication patterns. Public fields may survive indefinitely on other devices. Explain this before registration. Level 1 provides no IP address concealment.
 
-## Блок и цепочка устройства
+## Device chain and block layout
 
-Одно сообщение образует ровно один подписанный блок. Устройство сразу добавляет его в свою цепочку. Нумерация начинается с 1. Каждый блок ссылается только на предыдущий блок этого устройства. Один файл `.lot` может содержать много отдельных блоков.
+Each message forms exactly one signed block appended immediately to the sending device chain. Number from 1. Link only to the previous block of the same device. A single `.lot` file may contain many separate blocks.
 
-Двоичный формат личного сообщения приведён в порядке записи. Числа без знака кодируются старшим байтом вперёд. Подпись охватывает контекст сети и все поля блока перед подписью, включая никнейм и получателя. Хеш предыдущего блока вычисляется по всем его байтам вместе с подписью.
+Write fields in table order. Unsigned integers are big-endian. The signature covers the network context and all preceding block fields including nickname and recipient. Hash the entire preceding block including its signature.
 
-| Поле | Байт |
+| Field | Bytes |
 |---|---:|
-| Версия формата | 1 |
-| Открытый ключ Ed25519 устройства отправителя | 32 |
-| Порядковый номер в цепочке | 8 |
-| Время UTC в секундах с начала эпохи Unix | 4 |
-| Хеш предыдущего блока, для первого блока нули | 32 |
-| Длина никнейма в байтах | 1 |
-| Никнейм отправителя в UTF-8 | N |
-| Идентификатор учётной записи получателя | 32 |
-| Длина зашифрованного сообщения в байтах | 2 |
-| Одно зашифрованное сообщение со служебными данными шифрования | M |
-| Подпись Ed25519 | 64 |
+| Format version, `0x02` | 1 |
+| Sender device Ed25519 public key | 32 |
+| Journal sequence | 8 |
+| UTC timestamp in Unix seconds | 4 |
+| Previous block hash, all zeros for the first block | 32 |
+| Nickname byte length | 1 |
+| Sender nickname in UTF-8 | N |
+| Recipient account identifier | 32 |
+| Encrypted body byte length | 2 |
+| One encrypted message including envelope fields | M |
+| Ed25519 signature | 64 |
 
-Размер блока составляет `176 + N + M` байт. В профиле личной переписки M включает привязку устройства и зашифрованные данные. Его минимум равен 317 байтам. Для никнейма `Анна` (8 байт UTF-8) и текста в 100 байт блок занимает 601 байт, запись в сегменте занимает 605 байт. На весь файл приходится ещё 4 байта заголовка. Образец `opaqueBlockHex` из 284 байт проверяет только внешний формат и для архива сообщений не подходит.
+Total size is `176 + N + M` bytes. The private message profile includes the device binding and encrypted data in M, at least 317 bytes. An eight-byte nickname and 100 plaintext bytes yield a 601-byte block and a 605-byte segment entry. The file adds a single four-byte header. The 284-byte `opaqueBlockHex` fixture tests only outer framing and signing. It is unsuitable for a message archive.
 
-Узел проверяет ограничения размера до выделения памяти, полномочия ключа, подпись, номер и связь по хешу с доступными соседними блоками. Если для одного номера есть два разных подписанных блока, архив сообщает о конфликте и не заменяет первую запись. Отдельное доказательство конфликта и предупреждение в интерфейсе запланированы. Автоматически выбирать более длинную ветку опасно. Дубликаты по хешу не записываются повторно.
+Check size bounds before allocation. Verify key authorization, signature, sequence and hash links to available neighbors. Report different signed records at the same device sequence as a conflict. Preserve the first record. Never silently choose the longest fork. Conflict proofs and UI warnings are planned. Deduplicate by hash.
 
-## Синхронизация от новых сообщений к старым
+## Newest-first synchronization
 
-В 0.7.2 [профиль v1](docs/P2P.md) применяется к полной или ограниченной истории. При переходе через нижнюю границу запрашиваются только блоки внутри периода. Следующая страница не требуется. Списки описаний блоков заказываются страницами по 16 от новых к старым, каждый отсутствующий блок загружается отдельно. Новые локальные записи публикуются через GossipSub. Служебное состояние существует только в памяти. После перезапуска принятые блоки участвуют в сравнении заново. Нормативные форматы пакетов и границы текущей совместимости указаны в профиле.
+[P2P v1](docs/P2P.md) serves full and limited histories. Request descriptor pages of 16 newest first. Download missing blocks individually. On crossing the lower cutoff request only in-window records and stop pagination. Announce new local records via GossipSub. Keep synchronization state in memory and include previously accepted blocks in reconciliation after restart.
 
-Следующие пункты описывают целевой вариант с обменом подписанными вершинами и экраном диалога.
+The following design targets future signed-tip exchange and conversation views.
 
-1. Сначала включить приём новых сообщений. Фоновая загрузка не блокирует отправку.
-2. Запросить у нескольких доступных соседей списки журналов, подписанные последние блоки и доступные диапазоны. Сравнить ответы с локально запомненными вершинами. Уменьшение известного номера требует проверки.
-3. Загружать последние небольшие диапазоны всех журналов, чередуя авторов. Продвигаться назад по временным интервалам до локальной границы или начала истории. Для пропуска пустых периодов использовать доступные в памяти границы диапазонов. Подсказки соседей не считаются доказательством полноты.
-4. Проверять каждый полученный блок отдельно. Подпись позволяет проверить автора до загрузки предшественника. При движении назад сверять хеш предыдущего блока с полем уже полученного потомка. Сохранять хеш на границе окна. Различать проверенную подпись, непрерывный участок и пропуск.
-5. Расшифрованные сообщения показывать сразу, добавляя старые выше без сброса позиции чтения. Отдельно отображать ожидание ключей, пробелы и недоступные диапазоны. После перезапуска продолжать с сохранённых границ.
-6. Время автора может быть ложным. Для прототипа требовать неубывающие метки в журнале, изолировать записи из далёкого будущего и не менять локальный срок по часам соседа. После длительной изоляции обрабатывать задержанные сообщения по дате записи. Предупреждать, что сообщения старше окна могут остаться за его пределами.
+1. Accept new messages first. Background backfill must allow sending.
+2. Ask several peers for journals, signed tips and available ranges. Compare with known local tips. Investigate decreases in known sequence numbers.
+3. Alternate authors while fetching small recent ranges across journals. Move backwards to the cutoff or beginning. Use in-memory bounds to skip empty intervals. Peer hints cannot prove completeness.
+4. Verify each block independently. Check the signature before its predecessor arrives. When moving backwards compare the predecessor hash with the known successor's link. Keep the boundary hash. Distinguish a verified signature, a contiguous range and a gap.
+5. Display readable messages immediately. Insert older entries above without moving the reading position. Indicate pending keys, gaps and unavailable ranges. Resume from recovered boundaries after restart.
+6. Treat author clocks as untrusted. Require nondecreasing journal timestamps and isolate far-future entries in the target design. Never derive local policy from peer clocks. After long isolation use the signed day and warn that delayed messages may fall outside the window.
 
-При переходе на массовую сеть нужно измерить стоимость обмена списками журналов. Даже без старых сообщений служебные сведения об авторах могут расти. Ограничения на неактивные записи каталога должны учитывать проверку ключей и повторное обнаружение автора.
+Measure inventory traffic at scale. Author metadata may grow even after older messages expire. Limits for inactive entries must allow key verification and rediscovery.
 
-## Секретная фраза и переписка
+## Account and history recovery
 
-Для первой версии принято [решение о восстановлении по 24 словам BIP39](docs/adr/0002-recovery.md). Фраза является единственным секретом, который нужен пользователю на чистом устройстве. После ввода фразы устройство восстанавливает прежнюю учётную запись и начинает собственную цепочку. Старая установка и дополнительный пароль не требуются.
+The [24-word BIP39 phrase](docs/adr/0002-recovery.md) is the sole user secret required on a clean device. Restore the original account with a new chain without an old installation or additional password.
 
-В автономном прототипе обе стороны открывают отдельные записи с конца архива. Версия блока 0x02, идентификатор аккаунта равен открытому ключу Ed25519. Внутри M используется профиль 0x01 с двумя копиями ключа сообщения согласно [ADR 0004](docs/adr/0004-offline-envelope.md). Сама фраза не восстанавливает исчезнувшие из сети блоки.
+Both parties can open individual records from the end of the archive offline. The account ID is the Ed25519 account public key. Profile `0x01` inside M holds two protected copies of the message key as specified by [ADR 0004](docs/adr/0004-offline-envelope.md).
 
-Владелец отвечает за сохранность фразы. Любой, кто получит её и доступ к архиву, сможет восстановить ту же учётную запись и прочитать сохранившиеся сообщения. Приложение показывает [предупреждение](SECURITY.md) при регистрации.
+The owner must safeguard the phrase. Anyone with the words and archive access can assume the account and read surviving messages. Show the [registration warning](SECURITY.md).
 
-## Устойчивость к блокировкам и наблюдению
+## Resilience and observation
 
-Таблица описывает целевые механизмы. В версии 0.4.0 проведены локальные испытания прямых соединений без эмуляции фильтрации.
+These are design goals. Local direct connection tests did not simulate filtering.
 
-| Сбой или угроза | Решение | Ограничение |
+| Failure or threat | Intended response | Limit |
 |---|---|---|
-| Известные точки входа заблокированы | Кеш соседей, обмен адресами через QR или файл, независимые точки входа | Новому узлу нужен хотя бы один достижимый контакт |
-| Прямое соединение невозможно | Независимые ретрансляторы, несколько транспортов, сменяемые способы подключения | Блокировка по признакам протокола возможна и при шифровании |
-| Интернет отключён | Локальный обмен по Wi-Fi, затем перенос накопленного между сетями при появлении связи | До появления пути между группами доставка между ними остановлена |
-| Сосед скрывает часть истории | Сравнивать ответы из независимых источников и сохранять известные границы | Полная изоляция от честных узлов не выявляется гарантированно |
-| Наблюдение за участниками | Сквозное шифрование содержимого | Никнейм отправителя и идентификатор получателя открыты. Наблюдатели могут сопоставить их с сетевой активностью |
+| Known entry points blocked | Cached peers, QR or file address exchange and independent entry points | A new node needs a reachable contact |
+| Direct connection unavailable | Independent relays, multiple transports and replaceable connection methods | Protocol fingerprinting may work despite encryption |
+| Internet outage | Local Wi-Fi exchange and later transfer across networks | Groups cannot exchange data until a path exists |
+| Peer conceals history | Compare independent sources and retain known bounds | Complete isolation from honest peers may go undetected |
+| Participant observation | End-to-end encryption of content | Public metadata can be correlated with network activity |
 
-Для связи выбран rust-libp2p. Механизмы обнаружения и транспорта должны заменяться независимо от формата журналов. Публичная DHT и локальное объявление присутствия могут раскрыть участие в сети. Для пользователей под угрозой нельзя включать такие объявления без осознанного выбора. До испытаний в условиях фильтрации нельзя обещать анонимность или неуязвимость к блокировкам.
+Use rust-libp2p while keeping discovery and transport replaceable independently of journals. Public DHT participation and local announcements may reveal presence. Require informed opt-in. Never promise anonymity or immunity to blocking. Spam protection is deferred. Full replication lets even one prolific author exhaust storage and bandwidth.
 
-## Границы первой версии
+## Prototype acceptance scenarios
 
-Защита от спама отложена. При полной репликации большой поток сообщений даже от одного автора может быстро исчерпать доступное место и трафик других участников.
+1. Partition two groups, let both write, reconnect through one peer and compare hash sets over the common window.
+2. Block original entry points. Test cached reentry and first contact by QR, then repeat on a LAN without internet.
+3. Prepare 90 days. Recover the newest seven by phrase on a clean device, expand to 30 and then all. Read recent messages without the first day.
+4. Shrink to seven days. Check local disk recovery and preservation of the archive peer. Remove the last older source and check gap display.
+5. Submit an invalid signature, two signed versions of one sequence, a stale tip, duplicates and a future record. Check for silent replacement.
+6. Measure bytes per message, repeat synchronization traffic, time to first readable message and disk use per window.
+7. Reject empty and whitespace-only names. Test 255 and 256 UTF-8 bytes including Cyrillic. Identical names must preserve distinct accounts.
+8. Send three consecutive messages to two recipients from one device. Read three separate LOT records with sequential numbers, links and nicknames. Mutating the recipient or nickname must invalidate the signature.
+9. Confirm a third node sees sender, recipient and nickname without obtaining plaintext.
 
-## Что проверить в прототипе
+## Design references
 
-1. Разделить сеть на две группы, дать обеим вести переписку и соединить их через один узел. Сравнить множества хешей на одинаковом интервале.
-2. Заблокировать все исходные точки входа. Проверить возврат по кешу и первый вход по контакту из QR. Повторить без интернета внутри локальной сети.
-3. Подготовить 90 дней истории. Восстановить на чистом устройстве последние 7 дней с конца по фразе, увеличить срок до 30 дней, затем выбрать всю историю. Проверить, что сообщения за первый день не требуются для чтения последних.
-4. Уменьшить срок до 7 дней. Проверить освобождение места и отсутствие удаления на архивном узле. Убрать последний источник старых данных и проверить отображение пробелов.
-5. Передать неверную подпись, две подписанные версии одного номера, старую вершину, дубликаты и запись с будущей датой. Проверить отсутствие молчаливой перезаписи.
-6. Измерить байты на сообщение, трафик повторной синхронизации, время до первого читаемого сообщения и расход диска за выбранный период.
-7. Проверить отказ в регистрации с пустым никнеймом или одними пробелами. Проверить границы в 255 и 256 байт, включая кириллицу. Убедиться, что совпадение имён не объединяет две учётные записи.
-8. Отправить подряд три сообщения с одного устройства двум адресатам. Прочитать из файла `.lot` три отдельных блока с последовательными номерами, правильными хешами и никнеймом в каждом. Изменение никнейма или адресата должно нарушать проверку подписи.
-9. На третьем узле убедиться, что видны отправитель, получатель и никнейм, а прочитать содержимое без ключей переписки нельзя.
-
-## Материалы для проектирования
-
-- [Secure Scuttlebutt. Подписанные журналы](https://ssbc.github.io/scuttlebutt-protocol-guide/)
-- [libp2p. Транспорты, поиск соседей и ретрансляция](https://libp2p.io/docs)
-- [Briar. Работа при отключениях и модель угроз](https://briarproject.org/how-it-works/)
-- [RFC 8032. Формат подписей Ed25519](https://www.rfc-editor.org/rfc/rfc8032.html#section-5.1)
-- [Signal Double Ratchet. Смена и удаление ключей](https://signal.org/docs/specifications/doubleratchet/)
+- [Secure Scuttlebutt signed feeds](https://ssbc.github.io/scuttlebutt-protocol-guide/)
+- [libp2p transports, discovery and relaying](https://libp2p.io/docs)
+- [Briar outages and threat model](https://briarproject.org/how-it-works/)
+- [RFC 8032 Ed25519 signatures](https://www.rfc-editor.org/rfc/rfc8032.html#section-5.1)
+- [Signal Double Ratchet key evolution and deletion](https://signal.org/docs/specifications/doubleratchet/)

@@ -12,6 +12,9 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
+/// Return the version of the shared client contract for compatibility checks.
+String apiVersion() => RustLib.instance.api.crateApiApiVersion();
+
 /// Check the untrusted editor text in `input` using the account registration rule.
 ///
 /// Returns the accepted spelling or an empty name and a flag distinguishing

@@ -5,6 +5,7 @@ ENV CARGO_HOME=/cargo CARGO_INCREMENTAL=0
 WORKDIR /work
 COPY Cargo.toml Cargo.lock ./
 COPY core/ core/
+COPY api/ api/
 COPY node/ node/
 COPY simulator/ simulator/
 RUN --mount=type=cache,id=lots-registry,target=/cargo/registry,sharing=locked \

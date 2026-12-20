@@ -1,23 +1,23 @@
-## Что изменится для пользователя или другого клиента
+## Impact on users and other clients
 
-Укажите цель, связанную задачу и ограничения.
+Describe the goal, related issue and limitations.
 
-## Как воспроизвести и проверить
+## Reproduction and verification
 
-Опишите шаги, ожидаемый результат, платформы и команды. Отметьте проверки, которые не запускались, и причины.
+List steps, expected results, platforms and commands. Identify skipped checks and explain why.
 
-## Совместимость и данные
+## Compatibility and data
 
-Укажите затронутые версии, влияние на старые данные, внешние клиенты и способ отката. Если контракт меняется, приложите ссылку на спецификацию и тестовые векторы.
+Explain affected versions, existing data, external clients and rollback. Link the specification and test vectors for contract changes.
 
-## Перед ревью
+## Before review
 
-- [ ] Изменение решает одну задачу. Нет секретов, переписки и посторонних файлов.
-- [ ] Применимые проверки пройдены, результаты указаны выше.
-- [ ] Для изменения поведения добавлен тест, который воспроизводил проблему до реализации.
-- [ ] Для внешнего контракта обновлены спецификация и независимые двусторонние тесты.
-- [ ] Для изменений симулятора или репликации приложены параметры и результаты серии в Docker на Linux без адресов и локальных настроек.
-- [ ] Английские комментарии функций описывают параметры и результат. В интерфейсе используется английский, никнеймы поддерживают разные письменности.
-- [ ] Для новой версии на английском переписан README в порядке пользователей, разработчиков и контрибьютеров, обновлены CHANGELOG и номера версий.
+- [ ] The change addresses one task and contains no secrets, correspondence or unrelated files.
+- [ ] Applicable checks passed and results appear above.
+- [ ] A test demonstrated the behavior change before implementation.
+- [ ] External contract changes include updated specifications and independent two-way tests.
+- [ ] Simulator or replication changes include Linux Docker suite settings and results without host addresses or local preferences.
+- [ ] English comments describe parameters and results. The UI is in English and nicknames support multiple scripts.
+- [ ] For a release, the English README covers Users, Developers and Contributors in that order. The changelog and versions are current.
 
-Неприменимые пункты отметьте пояснением.
+Explain any items that do not apply.

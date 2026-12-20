@@ -30,10 +30,10 @@ $arguments = if ($Suite) { '--suite' } else { "--nodes $Nodes" }
 $arguments += " --seed $Seed --loss $Loss --rounds $Rounds"
 if ($KeepPartition) { $arguments += ' --keep-partition' }
 if ($Trace) { $arguments += ' --trace' }
-$inputs = @('Cargo.toml','Cargo.lock','core/Cargo.toml','node/Cargo.toml','simulator/Cargo.toml',
+$inputs = @('Cargo.toml','Cargo.lock','core/Cargo.toml','api/Cargo.toml','node/Cargo.toml','simulator/Cargo.toml',
     'simulator/Dockerfile','simulator/Dockerfile.dockerignore',
     'simulator/run.sh','simulator/coverage.sh','simulator/fixtures/messages.hex')
-foreach ($folder in 'core/src','node/src','simulator/src','simulator/tests','simulator/examples') {
+foreach ($folder in 'core/src','api/src','node/src','simulator/src','simulator/tests','simulator/examples') {
     $inputs += Get-ChildItem -LiteralPath (Join-Path $root $folder) -Filter '*.rs' -Recurse -File |
         ForEach-Object { [IO.Path]::GetRelativePath($root, $_.FullName).Replace('\','/') }
 }

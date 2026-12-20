@@ -1,46 +1,57 @@
-# Архитектура LotsOfUs
+# LotsOfUs architecture
 
-Один экземпляр приложения может принимать, хранить и передавать чужие зашифрованные блоки. Главная цель системы состоит в сохранении связи при частичной недоступности сети. Архивные узлы запускаются добровольно и не обладают исключительными полномочиями.
+Every participating node can receive, store and relay encrypted records belonging to other accounts. The goal is to keep conversations available across outages and partitions. Volunteer archive nodes have no special authority.
 
-## Компоненты и зависимости
+## Components and dependency direction
 
-| Планируемый каталог | Задача |
+```text
+Messenger screens -> Dart ClientApi -> native adapter -> Rust Client API v1 -> engine
+Other applications -> private JSON-RPC process ------> Rust Client API v1 -> engine
+Rust clients ----------------------------------------> Rust Client API v1 -> engine
+Console node and Linux simulator -----------------------------------------> engine
+```
+
+| Location | Responsibility |
 |---|---|
-| `client/` | Flutter, состояния экранов, темы, доступность и локализация |
-| `client/rust/` | Мост Dart и Rust, проверка никнейма и поток проверки подписанных записей |
-| `core/` | Доменная модель, проверка блоков, сценарии переписки и синхронизации, порты и адаптеры |
-| `node/` | Консольный узел LotsOfUs Node для хранения и раздачи истории без GUI |
-| `simulator/` | Воспроизводимые испытания нескольких экземпляров ядра |
-| `tests/` | Сквозные сценарии и эталонные данные протокола |
-| `deploy/` | Упаковка узла, включая Docker |
-| `.github/workflows/` | Автоматические проверки и сборки |
+| [client/](client/README.md) | Flutter views, state, accessibility, themes and English UI resources |
+| [client/rust/](client/rust/) | Typed native adapter for the public API |
+| [api/](api/) | Public session lifecycle, validation results, errors and optional process adapter |
+| [core/](core/) | Identity, messages, block verification, storage ports, adapters and synchronization |
+| [node/](node/) | Headless node, archive access and real libp2p transport |
+| [simulator/](simulator/README.md) | Repeatable experiments with multiple engine instances |
+| [interop/](interop/) and [examples/](examples/) | Cross-language checks and client examples |
+| [.github/workflows/](.github/workflows/) | Automated checks and builds |
 
-Внешние компоненты зависят от контрактов ядра. Домен включает Block, Chain, Identity, Message и правила синхронизации. Сценарии получают через узкие интерфейсы часы, транспорт, криптографические операции и хранилище. Реальные адаптеры и тестовые подмены проходят одинаковые контрактные тесты. Подменять нужно только зависимости, которые меняются между средами.
+The domain owns block, chain, identity, message and synchronization rules. Use narrow interfaces for clocks, transports, cryptographic operations and storage where environments vary. Run the same contract tests against real adapters and test doubles. Node deployment packaging, including Docker, remains planned separately from the simulator.
 
-## Граница клиента
+## Client boundary
 
-Перед запуском редактора приложение загружает [мост Rust](docs/adr/0009-bridge.md). При ошибке загрузки ввод недоступен. Порт AccountCore объединяет проверку никнейма, асинхронную регистрацию и [восстановление](docs/adr/0011-recovery-ui.md). Оба сценария удерживают устройство внутри Rust. Порт AccountSession предоставляет два публичных идентификатора и освобождение устройства. Только [регистрация](docs/adr/0010-registration.md) позволяет запросить слова для первоначального показа. Сетевой обмен и постоянное хранение ключей в клиенте пока в плане.
+Core and Messenger share a repository and release process. The [Client API](docs/API.md) has its own version. The Flutter adapter depends on `lotsofus-api`. Only the native adapter imports generated bindings in handwritten Dart. Screens never open LOT files, access engine types or manage keys. [ADR 0012](docs/adr/0012-client-api.md) explains the boundary.
 
-## Путь сообщения
+Before enabling input the app loads the [bridge](docs/adr/0009-bridge.md) and checks the API major version. `ClientApi` extends `AccountCore` with version information and signed-record inspection. Registration and [recovery](docs/adr/0011-recovery-ui.md) are asynchronous. `AccountSession` exposes two public identifiers and device disposal. Only [registration](docs/adr/0010-registration.md) provides the initial backup. The device remains in Rust. Persistent keys and networking in Messenger are planned.
 
-1. Пользователь отправляет сообщение. Ядро проверяет данные и готовит зашифрованное содержимое для участников диалога.
-2. Устройство подписывает один блок, продолжая собственную цепочку. Ядро подтверждает сохранение после синхронизации файла с диском и обновления таблицы в памяти.
-3. Транспорт оповещает соседей о новой записи. При разрыве связи узлы догружают недостающие диапазоны после восстановления соединения.
-4. Получатель проверяет блок согласно [формату 0.2](PROTOCOL.md). Узлы сохраняют проверенные записи за свой период. Участники диалога с нужными ключами могут прочитать сообщение.
-5. Интерфейс различает локальное сохранение, передачу соседу и подтверждённую доставку. Передача соседу сама по себе не подтверждает доставку получателю.
+## Message lifecycle
 
-С версии 0.3.0 порт `Archive` позволяет сохранить проверенный блок и прочитать диапазон номеров одного журнала с конца. `MemoryArchive` предназначен для испытаний. `DiskArchive` записывает [сегменты LOT](docs/LOT.md) по дням UTC. При открытии он заново проверяет блоки и строит таблицу смещений в памяти. Отдельной базы и дискового индекса нет. Файл блокировки не содержит состояния архива. Контакты, настройки и ключи не входят в сегменты. Подробности и ограничения зафиксированы в [ADR 0005](docs/adr/0005-archive.md).
+The following flow describes the target client. The engine and node already implement individual steps.
 
-С версии 0.4.0 [синхронизация ядра](core/src/sync.rs) принимает и формирует пакеты без зависимости от libp2p. `Replica` строит в памяти из проверенных записей архива упорядоченный набор описаний. На каждого соседа приходится один `Pull` с курсором страницы. [Адаптер](node/src/network.rs) отвечает за QUIC, TCP с Noise и Yamux, mDNS, GossipSub и сопоставление запросов с ответами. Для подключения Flutter сетевой адаптер предстоит выделить из консольной программы. Подробности в [ADR 0006](docs/adr/0006-p2p.md).
+1. Validate input and encrypt the message for the participants.
+2. Sign one block on the sending device chain. Report local persistence after syncing the file and updating the in-memory table.
+3. Announce the record to peers and fetch missing ranges after reconnecting.
+4. Verify [format 0.2](PROTOCOL.md) before storage or forwarding. Keep verified records within the local window. Only participants with matching keys can open the message.
+5. Distinguish local persistence, transfer to a peer and confirmed recipient delivery in the UI. A peer transfer alone provides no delivery receipt.
 
-После соединения узлы обмениваются постраничными списками по всем журналам и запрашивают отсутствующие блоки. Подпись и ссылку на доступного соседа проверяет ядро. Автоматический выбор транспорта и сравнение подписанных вершин остаются в плане.
+## Storage, synchronization and retention
 
-С версии 0.5.0 сетевой режим вызывает `Replica::resume` и восстанавливает [локальный срок](docs/adr/0007-history.md). `Retention` вычисляет границу по переданному локальному времени. `Pull` прекращает запросы за этой границей. `Replica` ограничивает выдачу и приём, а `DiskArchive` проверяет и освобождает старые сегменты. Низкоуровневый доступ к файлам, в том числе `--archive-check`, остаётся диагностическим и может видеть сохранённые повреждённые части.
+The `Archive` port accepts verified records and reads a journal range newest first. `MemoryArchive` supports testing. `DiskArchive` writes [LOT segments](docs/LOT.md) by UTC day and verifies records while rebuilding an in-memory offset table on open. There is no separate database or disk index. The lock file stores no archive state. Contacts, settings and private keys stay outside the segments. See [ADR 0005](docs/adr/0005-archive.md).
 
-## Симулятор
+The [sync engine](core/src/sync.rs) consumes and emits packets independently of libp2p. `Replica` maintains ordered descriptors for verified entries. Each peer has a `Pull` with a page cursor. The [node adapter](node/src/network.rs) handles QUIC, TCP with Noise and Yamux, mDNS, GossipSub and request correlation. Reusing the network adapter in Messenger requires extracting it from the console program.
 
-[Сценарий 0.6.0](simulator/README.md) подменяет транспорт очередью событий, а время предоставляет управляемый таймер Tokio. Каждому виртуальному узлу принадлежат отдельные `Replica` и `DiskArchive`. Для получения пропусков используется общий `Pull`. Независимая сверка сравнивает хеши восьми тестовых блоков с доступным набором каждого узла. Выбор изоляции в Docker, границы модели и альтернативы описаны в [ADR 0008](docs/adr/0008-simulator.md).
+Peers exchange paged inventories across journals, then request missing records. The engine checks signatures and links to available neighbors. Automatic transport selection and signed tip comparison remain planned. See [ADR 0006](docs/adr/0006-p2p.md).
 
-## Независимые реализации
+Network mode calls `Replica::resume` to restore the [local policy](docs/adr/0007-history.md). `Retention` computes a cutoff from the supplied local clock. `Pull` stops there, `Replica` limits incoming and outgoing records, and `DiskArchive` validates old segments before pruning. Diagnostic reads including `--archive-check` can still see retained damaged parts.
 
-Согласно [ADR 0003](docs/adr/0003-independent-clients.md), клиент может полностью заменить Flutter и Rust. Общую границу задают опубликованные в проекте форматы данных, протоколы и эталонные примеры. Проверки в каталоге `interop/` реализуются независимо от основного ядра.
+## Simulation and independent clients
+
+The [simulator](simulator/README.md) replaces the network with an event queue and a controlled Tokio clock. Each virtual peer owns its own `Replica` and `DiskArchive` and uses the same `Pull`. An independent check compares each peer's available hash set against the expected subset of eight synthetic blocks. See [ADR 0008](docs/adr/0008-simulator.md).
+
+Clients can also implement the [published protocols](docs/CLIENTS.md) and vectors without Flutter, Rust or FFI. [ADR 0003](docs/adr/0003-independent-clients.md) requires independent interoperability tests for these formats.

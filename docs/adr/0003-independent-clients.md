@@ -1,20 +1,20 @@
-# ADR 0003. Независимые клиенты LotsOfUs
+# ADR 0003. Independent clients
 
-Решение принято по указанию владельца проекта. Действует на всех этапах.
+Accepted by the owner for all stages.
 
-## Цель
+## Goal
 
-Разработчик должен иметь возможность реализовать совместимый клиент на другом языке или стеке по документации и публичным тестовым данным. Ему не требуется устанавливать Flutter, подключать Rust-ядро, использовать FFI или читать исходники основного клиента.
+Developers must be able to implement compatible clients using any language or stack from documentation and public fixtures alone, without Flutter, Rust, FFI or reading Messenger source.
 
-## Правила
+## Rules
 
-- Источник контракта составляет [спецификация](../../PROTOCOL.md) с версионированными профилями. Rust служит основной реализацией. Другие реализации равноправны, если соблюдают контракт. Нативные типы, локальная структура индекса и мост Dart не задают протокол.
-- Для каждой реализованной части описывать форматы полей, единицы, порядок байтов, кодировки, ограничения длины, проверяемые байты подписей, идентификаторы алгоритмов, ошибки, обработку неизвестных версий и условия совместимости.
-- Публиковать вместе со спецификацией воспроизводимые тестовые векторы с искусственными входными данными и ожидаемыми байтами. Не использовать ключи и сообщения реальных людей.
-- Проверять совместимость в обе стороны независимым кодом на другом языке. Для зашифрованных записей сравнивать результаты проверки и расшифровки. Новые случайные шифротексты не обязаны побайтно совпадать.
-- Для каждого меняющего контракт изменения обновлять документацию, версии и тесты совместимости в том же изменении. Не переопределять уже выпущенные форматы молча. При несовместимом изменении задавать новую версию, описывать переход и сохранять тесты чтения поддерживаемых версий.
-- Для сегментов LOT, синхронизации, обнаружения и обмена по сети описывать отдельные контракты по мере реализации. Различать проверку отдельного блока и совместимость клиента с сетью.
+- The [specification](../../PROTOCOL.md) and versioned profiles define compatibility. Rust is the reference implementation. Other conforming implementations are equal peers. Native types, indexes and Dart bindings are implementation details.
+- Describe fields, units, byte order, encodings, limits, signed bytes, algorithm identifiers, errors, unknown versions and compatibility conditions for each implemented layer.
+- Publish reproducible synthetic inputs and expected bytes alongside the specification. Exclude real keys and correspondence.
+- Verify both directions with independent code in another language. For encrypted records compare verification and decryption results. Fresh randomized ciphertexts may differ.
+- Update specifications, versions and tests in the same change. Never silently redefine a released format. Version breaking changes, describe migration and retain reader tests for supported versions.
+- Define LOT, synchronization, discovery and transport separately as implemented. Single-block verification alone cannot establish network compatibility.
 
-## Последствия
+## Consequences
 
-Поддержка второго тестового клиента требует дополнительных проверок CI. Она позволяет обнаружить скрытую зависимость от SDK или конкретной реализации. Публикация проекта за пределами рабочей папки остаётся отдельным действием.
+A second client requires additional CI checks and exposes accidental SDK dependencies. Publication outside the workspace is a separate action.

@@ -1,24 +1,25 @@
-# LotsOfUs. План первой версии
+# LotsOfUs roadmap
 
-В версии 0.7.2 приложение Windows и Android умеет создавать и восстанавливать тестовый аккаунт без сети. Сеанс хранится только в памяти. Следующий шаг посвящён защищённому хранению ключей устройства между запусками.
+Messenger 0.8.0 creates and recovers offline test accounts on Windows and Android through [Client API 1.0.0](docs/API.md). Sessions live only in memory. The next client milestone is protected device key storage across restarts.
 
-## Результат первой контрольной точки
+## First checkpoint
 
-Регистрация, восстановление идентичности и чтение последних входящих и исходящих на чистом экземпляре проверены на тестовых данных. Узел хранит байты без приватных ключей участников. Проверены независимые устройства, другая фраза, подмена подписанных полей, двусторонний обмен и [сторонний клиент](docs/CLIENTS.md). Отображение пробелов, защищённое хранение, испытания между физическими устройствами и в условиях фильтрации и подключение сетевого обмена к приложению остаются впереди.
+Synthetic tests cover registration, identity recovery and reading recent incoming and outgoing records on a clean instance. The archive stores bytes without participant private keys. Checks cover independent devices, a different phrase, modified signed fields, two-way exchange and an [independent implementation](docs/CLIENTS.md). Gap display, secure storage, physical device trials, filtering tests and networking in Messenger remain open.
 
-## От прототипа до клиента
+## Milestones
 
-| Этап | Результат и критерий готовности |
+| Stage | Acceptance criteria and progress |
 |---|---|
-| 3. Диск (готово) | После перезапуска ядро читает целые блоки из [LOT v1](docs/LOT.md), пропускает оборванный хвост и строит таблицу смещений в памяти. Одинаковые тесты проходят в памяти и на диске. |
-| 4. P2P (готово локально) | [Обмен v1](docs/P2P.md) проверен тремя процессами на loopback. Получатель догружает пропущенное у третьего узла при выключенном отправителе. После соединения групп оба архива совпадают. QUIC и GossipSub проверены отдельно. |
-| 5. История (готово локально) | [Окно UTC](docs/adr/0007-history.md) проверено на 90 днях. Получено 7, дополнительно 23 и 60 сообщений. После сокращения осталось 7 дней, архивный источник сохранил 90. Настройка в интерфейсе запланирована на этапе 7. |
-| 6. Симулятор (готово) | [Сценарий в Docker на Linux](simulator/README.md) моделирует 10, 100 и 1000 узлов, смену дня UTC, разрывы, перестановку и потери. При seed 42 и вероятности потери 20% все участники получили ожидаемые блоки за 20, 21 и 25 раундов соответственно. Постоянный разрыв обнаружен. |
-| 7.0. Мост (реализован) | [Мост Rust](docs/adr/0009-bridge.md) для Windows и Android, проверка никнейма в ядре, тесты двоичных данных и ошибок. |
-| 7.1. Регистрация (реализована в памяти) | [Локальный сеанс](docs/adr/0010-registration.md), предупреждение, отдельный показ 24 слов, скрытие при потере фокуса и публичный идентификатор после подтверждения. |
-| 7.2. Восстановление (реализовано в памяти) | [Восстановление по 24 словам](docs/adr/0011-recovery-ui.md). Совпадают публичные идентификаторы аккаунта, различаются ключи журналов. Сеть и никнейм для входа не требуются. |
-| 7.3 и далее. Клиент | Защищённое хранение, подключение к архиву, контакты, диалог и настройки срока. Проверить доступность, темы, фон, перезапуск и позицию чтения. |
-| 8. Автономный узел | Полный архив, Linux, Windows и Docker. |
-| 9. Устойчивость | Проверить вход без штатных точек подключения, локальную сеть, ретрансляцию, сбои диска, тесты совместимости и нагрузку на симуляторе с 10, 100 и 1000 узлами. Повторить ключевые сценарии на реальных устройствах. |
+| 3. Storage, complete | Reopen intact [LOT v1](docs/LOT.md) records, skip a torn tail and rebuild offsets in memory. Run shared contracts in memory and on disk. |
+| 4. P2P, local | Three loopback processes passed [profile v1](docs/P2P.md). A receiver fetched missing data from a third node while the sender was offline. Rejoined partitions converged. QUIC and GossipSub passed separate checks. |
+| 5. History, local | A [90-day scenario](docs/adr/0007-history.md) fetched 7 records, then another 23 and 60. Shortening kept 7 days locally and 90 at the archive source. Client settings remain planned. |
+| 6. Simulator, complete | The [Linux Docker scenario](simulator/README.md) covers UTC rollover, partitions, reordering and loss. With seed 42 and 20% loss, 10, 100 and 1000 nodes converged in 20, 21 and 25 rounds. The negative control detected permanent isolation. |
+| 7.0. Bridge, complete | [Windows and Android bridge](docs/adr/0009-bridge.md), native nickname validation, binary data and error tests. |
+| 7.1. Registration, in memory | [Local session](docs/adr/0010-registration.md), warning, separate 24-word display, hiding on blur and public identity after confirmation. |
+| 7.2. Recovery, in memory | [24-word recovery](docs/adr/0011-recovery-ui.md) retains the account ID and creates a fresh journal without a network or nickname. |
+| Client API, implemented in 0.8.0 | [Public boundary](docs/adr/0012-client-api.md) for existing client operations, typed Messenger adapter and contract tests with other languages. |
+| Next client work | Protected storage, archive access, contacts, conversations and history settings through the API. Test accessibility, themes, background behavior, restarts and reading position. |
+| 8. Standalone node | Full archive support on Linux, Windows and Docker. |
+| 9. Resilience | Test startup without default peers, LAN connectivity, relays, disk failures, interoperability and simulations at 10, 100 and 1000 peers. Repeat critical flows on real devices. |
 
-Развивать консольный архивный узел, симулятор и ночные проверки вместе с соответствующими компонентами. Следующие платформы указаны в [стеке](TECH_STACK.md).
+Develop the console archive node, simulator and nightly checks alongside the corresponding components. See [platform plans](TECH_STACK.md).

@@ -1,25 +1,23 @@
-# ADR 0011. Восстановление аккаунта в клиенте
+# ADR 0011. Account recovery in Messenger
 
-Принято для 0.7.2.
+Accepted for 0.7.2.
 
-## Контекст
+## Context and decision
 
-После закрытия [сеанса регистрации](0010-registration.md) на устройстве нет сохранённых ключей. По [правилу одной фразы](0002-recovery.md) для восстановления достаточно 24 слов. Никнейм может повторяться, входит в отправленные блоки и не является идентификатором.
+Closing the [registration session](0010-registration.md) leaves no saved keys. The [single-phrase policy](0002-recovery.md) requires only 24 words. Nicknames can repeat and appear in sent blocks.
 
-## Решение
+Offer recovery from the initial screen without a nickname. Flutter counts words for guidance. Rust validates the input. Limit each request to 1024 UTF-8 bytes before trimming and collapsing whitespace. This client limit now lives in [API v1](../API.md). Preserve spelling and case.
 
-На первом экране можно открыть восстановление без ввода никнейма. Flutter подсчитывает слова для подсказки. Окончательную проверку выполняет Rust. Мост принимает не более 1024 байт UTF-8 на запрос, заменяет серии пробельных символов одним пробелом и убирает пробелы по краям. Этот предел относится только к форме восстановления в эталонном клиенте. Регистр букв и состав слов не изменяются.
+`Device::recover` checks the 24 English words and BIP39 checksum. Invalid input creates no account. Success returns an opaque device with the same account ID and a fresh journal signing key. Never enable phrase reveal for this session. Registration and recovery screens display both public IDs for comparison.
 
-Device::recover проверяет 24 английских слова и контрольную сумму BIP39. При ошибке операция завершается без создания аккаунта. При успехе библиотека возвращает непрозрачный дескриптор нового устройства. Его идентификатор аккаунта совпадает с исходным, а ключ подписи журнала создаётся заново. Исходная фраза не становится доступна для повторного показа. Сравнение двух публичных идентификаторов доступно на экранах регистрации и восстановления.
+Recovery is offline. Another valid phrase opens another account. Without a known public ID the app cannot determine whether the user meant that account.
 
-Для восстановления не нужен сетевой запрос. Любая другая действительная фраза соответствует другому аккаунту. Без заранее известного публичного идентификатора приложение не может подтвердить, что пользователь ввёл именно свою фразу.
+## Data lifetime
 
-## Время жизни данных
+Obscure text by default. Request that Flutter disable autocorrect, suggestions and keyboard personalization. Clear input and recreate the editor on app switch and submission. Keep words out of Riverpod and logs. Handwritten Rust wraps original and normalized strings in `Zeroizing`. Flutter, generated bindings, the keyboard and OS may retain copies.
 
-По умолчанию поле скрывает текст. Клиент отключает автокоррекцию, подсказки и персональное обучение клавиатуры через параметры Flutter. Смена приложения и отправка очищают поле и пересоздают редактор. Слова не попадают в Riverpod или журнал. Входная и нормализованная строки в рукописном коде Rust используют Zeroizing. Нельзя гарантировать очистку всех копий во Flutter, сгенерированных привязках, системной клавиатуре или памяти ОС.
+Dispose of handles on exit and late completion. Persistent storage, nickname lookup and history download remain pending. Only use disposable LotsOfUs test phrases.
 
-При закрытии экрана дескриптор освобождается, в том числе если ответ пришёл после закрытия. Долговременное хранение, получение никнейма из архива и загрузка переписки в интерфейсе пока не реализованы. При запуске использовать только одноразовые тестовые фразы LotsOfUs.
+## Verification
 
-## Проверка
-
-Тест [моста](../../client/rust/tests/recovery.rs) восстанавливает два устройства из одной фразы и сравнивает открытые ключи. [Тест приложения](../../client/integration_test/bridge_test.dart) закрывает первый сеанс, проверяет отказ при неверной контрольной сумме и восстанавливает тот же аккаунт с новым журналом. Никакие слова не должны попадать в отчёт, запись экрана или дамп дерева виджетов. Протоколы и форматы файлов не меняются.
+The [bridge test](../../client/rust/tests/recovery.rs) compares public keys from two recoveries. The [application test](../../client/integration_test/bridge_test.dart) closes the original session, rejects an invalid checksum and restores the account with a new journal. Exclude words from reports, screen recordings and widget dumps. No protocol or file format changes.

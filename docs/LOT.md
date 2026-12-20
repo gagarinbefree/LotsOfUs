@@ -1,40 +1,40 @@
-# LotsOfUs. Сегменты LOT v1
+# LotsOfUs LOT v1 segments
 
-Сегмент хранит неизменённые подписанные [блоки 0.2](CLIENTS.md) любых устройств за один день UTC. Подписан каждый блок. Имя файла, заголовок сегмента, порядок записей и их префиксы длины в подпись и хеш блока не входят. Приватных ключей, паролей и таблицы смещений в файле нет.
+A segment holds unchanged signed [0.2 blocks](CLIENTS.md) from any number of devices on a single UTC day. Each signature and hash covers the block independently of the filename, segment header, placement and length prefix. The file contains no passwords, private keys or offset table.
 
-## Байты файла
+## File bytes
 
-Максимальный размер файла вместе с заголовком равен 8 388 608 байтам (8 МиБ). Целые числа без знака, старший байт первым.
+Limit the complete file to 8,388,608 bytes (8 MiB), including the header. All integers are unsigned big-endian.
 
-| Смещение | Размер в байтах | Поле |
+| Offset | Bytes | Field |
 |---|---|---|
 | 0 | 3 | ASCII `LOT`, hex `4c 4f 54` |
-| 3 | 1 | Версия `01` |
-| 4 | До конца файла | Ноль или больше записей подряд |
+| 3 | 1 | Version `01` |
+| 4 | To EOF | Zero or more contiguous records |
 
-Каждая запись состоит из четырёх байт длины S и ровно S байт блока вместе с подписью. Префикс длины не входит в S. Нет выравнивания, терминатора, счётчика блоков и завершающего каталога. Границы S для профиля сообщений равны 494 и 65 966 включительно. До выделения памяти проверьте пределы длины и оставшееся число байт. Любое неизвестное значение версии требует отказа от записи в файл.
+Each record has a four-byte length S followed by exactly S bytes of signed block. S excludes the length prefix. There is no alignment, terminator, record count or trailing directory. The message profile permits S from 494 to 65,966 inclusive. Check bounds and remaining bytes before allocating. Never append to an unsupported version.
 
-## Эталон
+## Reference vector
 
-В [vectors.json](../interop/vectors.json) поле `lotSegmentHex` задаёт файл из 524 байт. Первые восемь байт равны `4c 4f 54 01 00 00 02 04`. Следующие 516 байт совпадают с `bobToAliceHex`. Извлеките блок, проверьте обе подписи и откройте его по [профилю 0.2](CLIENTS.md). Время 1700000000 соответствует дню 2023-11-14 UTC. Сравнение файла по байтам возможно при использовании готового блока из вектора.
+In [vectors.json](../interop/vectors.json), `lotSegmentHex` contains 524 bytes. The first eight bytes are `4c 4f 54 01 00 00 02 04`. The remaining 516 equal `bobToAliceHex`. Extract the block, check both signatures and open it under [profile 0.2](CLIENTS.md). Timestamp 1700000000 belongs to 2023-11-14 UTC. Use the existing signed bytes for a byte-for-byte comparison.
 
-[Пример JavaScript](../interop/segment.mjs) отдельно реализует строгое чтение и запись целых файлов. Проверку подписей выполняет [клиент](../interop/reference.mjs). [Двусторонний тест](../interop/rust.test.mjs) передаёт файл Rust, затем извлекает из ответа исходную запись и подписанный ответ. Строгий разбор файла и восстановление частичного локального архива имеют разные задачи.
+The [JavaScript codec](../interop/segment.mjs) strictly reads and writes complete files. The [reference client](../interop/reference.mjs) verifies signatures. The [bidirectional test](../interop/rust.test.mjs) sends a segment to Rust and extracts both the original and the signed reply. Local crash recovery must additionally handle incomplete files.
 
-## Раскладка локального архива с версии 0.3.0
+## Local archive layout since 0.3.0
 
-- Для обмена каталогами используйте `history/YYYY-MM-DD.PPPP.lot`. День определяет подписанное время UTC, независимо от даты загрузки. Номер части за день занимает от четырёх до десяти десятичных цифр. Значения от 1 до 4 294 967 295 записываются с дополнением нулями только до четырёх знаков. После `9999` идёт `10000`.
-- Просматривайте даты по возрастанию, части по числовому номеру, записи по смещению. Последняя часть дня принимает новые записи. Если следующая полная запись не помещается или конец испорчен, создайте новую часть. Блок никогда не делится между файлами.
-- Основная реализация создаёт папку `history` и открывает пустой файл `.lot-archive.lock` в корне архива для исключительной блокировки. Одновременно допускается один открытый экземпляр. После закрытия файл может остаться. Наличие файла само по себе не означает, что архив занят.
-- Перед подтверждением записи синхронизируйте файл и обновите таблицу в оперативной памяти. После ошибки записи заново откройте архив перед чтением или повтором. Если блок успел сохраниться полностью, повторный импорт определит дубликат.
+- Use `history/YYYY-MM-DD.PPPP.lot`. The signed UTC send time determines the day, regardless of download date. Part numbers from 1 through 4,294,967,295 have four to ten decimal digits. Pad to four digits only. Part 10000 follows 9999.
+- Scan by ascending day, numeric part and byte offset. Append to the last part of the day. Start a new part if the full record would exceed the cap or if the tail is damaged. Never split a block across files.
+- The reference implementation creates `history` and opens an empty `.lot-archive.lock` in the archive root for exclusive locking. Only one instance may open it. The file may remain after closing, so its existence does not prove a live lock.
+- Sync the file and update the in-memory table before acknowledging a write. Reopen after a write error before reading or retrying. Reimport identifies a duplicate if the full record reached disk.
 
-Начиная с 0.5.0 в корне архива может находиться файл `history-days` с [локальной настройкой срока](adr/0007-history.md). Для переноса одних сообщений копируйте только папку `history` при закрытом экземпляре. Новый узел без настройки по умолчанию сохраняет всю доступную историю. Указание короткого срока в существующем каталоге может сразу освободить место за счёт старых файлов.
+Since 0.5.0 an optional root file `history-days` records [local retention](adr/0007-history.md). To transfer records alone, close the archive and copy only `history`. A fresh unconfigured node retains all available history. Applying a shorter window to an existing directory can immediately remove old files.
 
-## Проверка и восстановление
+## Verification and recovery
 
-1. При открытии обработайте все сегменты. Основной клиент останавливает открытие при некорректном имени файла с расширением `.lot`, неподдерживаемом заголовке, превышении размера или ошибке ввода-вывода. Посторонние файлы оставляйте без изменений.
-2. Если конец файла обрывает допустимый заголовок, префикс длины или блок, сохраните доступ к предыдущим полным записям. Увеличьте `incomplete` и прекратите чтение этой части. Пустой файл тоже считается оборванным заголовком. Полный заголовок без записей допустим.
-3. При длине вне допустимых границ увеличьте `rejected` и остановитесь до следующего файла. Угадать начало следующей записи нельзя. При допустимой длине, но ошибке проверки блока или несовпадении дня, увеличьте `rejected` и продолжите с объявленной границы. Не обрезайте исходные файлы автоматически.
-4. Для каждой позиции (ключ устройства, номер) примите первый прошедший проверку блок. Полное совпадение байтов даёт `duplicates`, другие подписанные байты на той же позиции дают `conflicts`. Проверьте с обоих концов связи с уже известными соседями по номеру, отправителю, хешу и неубывающему времени. Несогласованность означает конфликт. Пропуск допустим, связь через него пока не проверена. Счётчик `indexed` учитывает только уникальные принятые блоки.
-5. Для чтения диапазона одного устройства верните не более запрошенного числа блоков в порядке убывания номеров, включая обе границы. Чтение последней записи не требует расшифровки предыдущих.
+1. Scan all segments at startup. The reference client refuses to open invalid `.lot` names, unsupported headers, oversized files and I/O failures. Leave unrelated files unchanged.
+2. If EOF interrupts a valid header prefix, length or block, preserve earlier complete records, increment `incomplete` and stop scanning this part. An empty file is a truncated header. A complete header with zero records is valid.
+3. For an out-of-range length increment `rejected` and stop until the next part. Do not guess the next boundary. For a valid length with a bad signature, other verification failure or wrong day, increment `rejected` and continue at the declared boundary. Do not truncate files automatically.
+4. Accept the first verified block at each (device key, sequence). Identical bytes increment `duplicates`. Different signed bytes at the same position increment `conflicts`. Check known neighbors on both sides for sequence, sender, hash and nondecreasing time. Mismatches are conflicts. Missing neighbors leave unverified gaps. Only accepted unique blocks count towards `indexed`.
+5. Read a journal range in descending sequence order, inclusive at both ends, up to the requested count. Reading the newest record does not require decrypting older messages.
 
-Формат сегмента не задаёт способ синхронизации, срок хранения и внутреннее представление таблицы в другом клиенте. Разные устройства могут упаковать одинаковые записи в разные сегменты.
+The format leaves sync, retention and offset table representation to separate policies. Devices can pack the same records into different segments.

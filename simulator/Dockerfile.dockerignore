@@ -2,6 +2,8 @@
 **
 !Cargo.toml
 !Cargo.lock
+!api/Cargo.toml
+!api/src/**/*.rs
 !core/Cargo.toml
 !core/src/**/*.rs
 !node/Cargo.toml

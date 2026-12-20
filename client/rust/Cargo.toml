@@ -1,6 +1,6 @@
 [package]
 name = "lotsofus_bridge"
-version = "0.7.2"
+version = "0.8.0"
 edition = "2024"
 rust-version = "1.99"
 publish = false
@@ -13,9 +13,8 @@ resolver = "3"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-zeroize = "1.9"
 flutter_rust_bridge = "=2.13.0"
-lotsofus-core = { path = "../../core" }
+lotsofus-api = { version = "1", path = "../../api", default-features = false }
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }

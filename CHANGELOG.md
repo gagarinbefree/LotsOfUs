@@ -1,66 +1,74 @@
-# Изменения LotsOfUs
+# LotsOfUs changelog
 
-## 0.7.2. Восстановление аккаунта в приложении
+## 0.8.0. Public Client API
 
-- На первом экране можно ввести 24 английских слова без никнейма, пароля и старого устройства. Проверка выполняется в Rust без сети. Неверный ввод не создаёт новый аккаунт.
-- После регистрации и восстановления видны публичные идентификаторы аккаунта и журнала устройства. Восстановление сохраняет первый и заново создаёт второй.
-- Поле скрывает ввод, подсчитывает слова и очищается при смене приложения или отправке. Сеанс живёт только в памяти.
-- В интерфейсе пока нет синхронизации, загрузки никнейма и переписки. Протоколы, формат LOT и совместимость со сторонними клиентами сохранены.
+- Added [Client API 1.0.0](docs/API.md) for nickname previews, registration, backup confirmation, recovery, public identifiers and signed record inspection. Build the Rust library independently of Flutter.
+- Routed Messenger through the public API in the same repository. Added a CI dependency check and separate coverage thresholds for the library and optional local process.
+- Added a private JSON-RPC process, a [Python example](examples/python/check_client.py) and [Node.js contract tests](interop/client-api.test.mjs). Documented all ten methods in the [README](README.md).
+- Converted project documentation, contribution instructions and architecture decisions to English. Preserved multilingual fixtures.
+- Sessions remain in memory. Messenger has no network or archive access yet. No changes to block 0.2, LOT v1, P2P v1 or account recovery. No archive migration required.
 
-## 0.7.1. Регистрация в приложении
+## 0.7.2. Account recovery in Messenger
 
-- После предпросмотра можно создать тестовый аккаунт без сети. Имя и устройство обрабатывает общее ядро. Регистрация запускается в фоновом потоке.
-- До создания аккаунта видны предупреждение о доступе по фразе и ограничение сеанса. Отдельная кнопка показывает 24 пронумерованных слова. При потере фокуса фраза скрывается.
-- Подтверждение освобождает исходную фразу в Rust и открывает публичный идентификатор. Приложение пока не сохраняет устройство после закрытия и не поддерживает ввод фразы для восстановления.
-- Проверены восстановление идентификатора из созданной фразы в ядре, обработка ошибок, повторные нажатия и завершение сеанса. Форматы протокола и файлов не изменены.
+- Enter 24 English words from the initial screen without a nickname, password or old device. Rust validates offline without creating an account on failure.
+- Display both public identifiers after registration and recovery. Recovery preserves the account and renews the device journal.
+- Obscure input, count words and clear on app switch or submission. Keep sessions in memory.
+- Synchronization, nickname lookup and history were still pending. Protocols, LOT and independent client compatibility stayed unchanged.
 
-## 0.7.0. Мост Flutter и Rust
+## 0.7.1. In-app registration
 
-- Приложение Windows и Android использует проверку никнейма из ядра через flutter_rust_bridge 2.13.0. Доступен локальный предпросмотр. Регистрация и обмен сообщениями в интерфейсе пока не подключены.
-- Интерфейс и все README переведены на английский. Никнеймы поддерживают разные письменности Unicode. Прежняя граница в 255 байт UTF-8 после удаления пробельных символов по краям сохранена.
-- Добавлены проверки нативной библиотеки, потока верификации бинарных записей, отказа на повреждённых данных, отмены подписки и состава APK. Обновлены комментарии параметров и результатов рукописных функций.
-- Владелец публикует свои изменения в main после проверок до появления других контрибьютеров. Вклад сторонних участников проходит через Pull Request.
-- Форматы данных, протокол сети и правила восстановления сохранены. Миграция архива не нужна.
+- Added offline test account creation after preview. The shared engine handles the nickname and device on a background worker.
+- Warn before registration about phrase access and session limits. Show 24 numbered words separately and hide them on blur.
+- Confirmation releases the original phrase in Rust and shows the public ID. No persistent device or recovery form in this release.
+- Tested identity recovery in the engine, failures, duplicate taps and session disposal. File and protocol formats stayed unchanged.
 
-## 0.6.0. Симулятор синхронизации
+## 0.7.0. Flutter and Rust bridge
 
-- Добавлен [сценарий разрыва и восстановления связи](simulator/README.md) для 10, 100 и 1000 узлов. Проверка сравнивает хеши блоков отдельно для каждого срока хранения до и после воссоединения групп.
-- Для повторения событий предусмотрены управляемые часы, выбор начального значения генератора и журнал доставки. Постоянный разрыв и полная потеря пакетов служат отрицательными проверками.
-- Сборка и запуск симуляторов выполняются в Docker на Linux. Разработчики могут использовать свой Linux или запустить проверку через SSH из PowerShell. Хост и ключи остаются локальными.
-- Форматы блоков, файлов, сетевых запросов и правила восстановления сохранены. Обновление не требует миграции архива.
+- Added Windows and Android nickname preview through flutter_rust_bridge 2.13.0. In-app registration and messaging were pending.
+- Switched the UI and all READMEs to English. Preserved multilingual nicknames and the 255-byte UTF-8 limit after trimming.
+- Tested native loading, binary verification streams, corrupt input, cancellation and APK contents. Documented handwritten parameters and results.
+- Adopted direct publication to main for the sole owner after checks and pull requests for external contributors.
+- Preserved formats, network and recovery rules without archive migration.
 
-## 0.5.0. Срок хранения истории
+## 0.6.0. Synchronization simulator
 
-- У консольного узла появился параметр `--history N` или `--history all`. Команда `history` показывает локальный выбор, а `history N` и `history all` меняют его без перезапуска.
-- Срок считается в календарных днях UTC, включая сегодняшний. Уменьшение удаляет проверенные старые сегменты только из выбранного архива. Расширение запрашивает отсутствующие записи у доступных соседей. [Правила и ограничения](docs/adr/0007-history.md) описывают восстановление после сбоя.
-- Проверены 90 дней истории в двух журналах, восстановление по фразе, смена суток, запоздалый ответ, сохранность архивной копии и совместимость с JavaScript.
-- Без явного выбора по-прежнему хранится вся история. Форматы блоков, LOT и P2P не изменились. Миграция не нужна. Настройки Flutter ещё не подключены.
+- Added a [partition and recovery scenario](simulator/README.md) for 10, 100 and 1000 nodes. Compare hash sets per retention window before and after reunion.
+- Added controlled time, a random seed and a delivery trace. Use permanent isolation and total packet loss as negative controls.
+- Build and run in Docker on Linux, locally or through PowerShell over SSH. Keep host settings and keys private.
+- Preserved block, file, request and recovery formats without migration.
 
-## 0.4.0. Репликация по libp2p
+## 0.5.0. History retention
 
-- Новый режим `--serve` поддерживает TCP с Noise и Yamux, QUIC v1, явные подключения и опциональный mDNS. По умолчанию слушает только loopback.
-- [Синхронизация v1](docs/P2P.md) получает записи от новых к старым, восполняет пропуски и передаёт новые блоки через GossipSub. Срок хранения пока не ограничен. Форматы блоков и LOT сохранились. Миграция не нужна.
-- Добавлены тест восстановления через третий процесс, независимые векторы и проверка живого обмена между Rust и JavaScript по TCP. Описание решения приведено в [ADR 0006](docs/adr/0006-p2p.md).
-- Сетевой режим работает в консольной программе. Интерфейс Flutter пока не связан с ядром. Работа через NAT, публичный поиск соседей и устойчивость к фильтрации не проверены.
+- Added `--history N` and `--history all` to the node. Inspect with `history` or change live with `history N` and `history all`.
+- Count UTC calendar days including today. Shortening removes verified older segments locally. Expanding requests missing records from peers. See [policy and crash recovery](docs/adr/0007-history.md).
+- Tested 90 days in two journals, phrase recovery, midnight, delayed replies, archive preservation and JavaScript compatibility.
+- Retained full history by default. No block, LOT or P2P migration. Flutter settings were pending.
 
-## 0.3.0. Локальный архив LOT
+## 0.4.0. libp2p replication
 
-- Rust сохраняет подписанные блоки 0.2 без изменения их байтов в [сегментах LOT v1](docs/LOT.md). Каждое открытие заново строит таблицу в памяти. Дискового индекса и зависимости от SQLite нет.
-- Команды `--import-block DIR FILE` и `--archive-check DIR` позволяют проверить импорт, повторы и восстановление после оборванной записи. Сегменты с повреждённым окончанием сохраняются.
-- Добавлены образец `lotSegmentHex`, независимая реализация сегментов на JavaScript и двусторонняя проверка с Rust. Включены проверки документации публичного API Rust и Dart.
-- Миграция из 0.2.0 не требуется. Эта версия не добавляет сетевую доставку, настройку срока хранения или мост Flutter.
+- Added `--serve` with TCP, Noise, Yamux, QUIC v1, explicit connections and opt-in mDNS. Default to loopback.
+- [Synchronization v1](docs/P2P.md) fetches newest first, repairs gaps and publishes through GossipSub. Initially unlimited history. No block or LOT migration.
+- Added recovery through a third process, independent vectors and live Rust and JavaScript TCP exchange. See [ADR 0006](docs/adr/0006-p2p.md).
+- Console networking only. Flutter integration, NAT traversal, public discovery and filtering resilience remained untested.
 
-## 0.2.0. Учётные записи и автономная переписка
+## 0.3.0. Local LOT archive
 
-- Добавлены регистрация с никнеймом, генерация 24 слов BIP39 и восстановление идентичности в Rust. Каждая установка создаёт независимый ключ подписи.
-- Реализованы подписанные карточки контактов и бинарные блоки. Отправитель и получатель могут открыть одну запись без предыдущих сообщений. Добавлена команда `--recovery-check`.
-- Опубликованы в составе исходного дерева [описание формата](docs/CLIENTS.md), [векторы](interop/vectors.json) и пример на JavaScript с автономной проверкой. В CI добавлены двусторонние тесты и проверка структуры README.
-- Обновлены схема внесения изменений и шаблон Pull Request.
-- Интерфейс пока ограничен локальным предпросмотром. Нет подключения Flutter к ядру, сетевой доставки, сегментов на диске и независимого аудита протокола.
+- Stored unchanged signed 0.2 records in [LOT v1](docs/LOT.md). Rebuild offsets in memory at each open without SQLite or a disk index.
+- Added `--import-block DIR FILE` and `--archive-check DIR` for imports, duplicates and torn writes. Preserve damaged tails.
+- Added `lotSegmentHex`, independent JavaScript segment handling, two-way Rust checks and public Rust and Dart documentation checks.
+- No migration from 0.2.0. No networking, retention preference or Flutter bridge in this release.
 
-## 0.1.0. Основа разработки
+## 0.2.0. Accounts and offline messages
 
-- Созданы Cargo workspace, хранилище в памяти и консольная проверка LotsOfUs Node.
-- Добавлен Flutter-клиент с локальным предпросмотром никнейма, Material 3, двумя языками и системной темой.
-- Добавлены строгие проверки Dart и Rust, тесты, отчёты LCOV и конфигурация GitHub Actions для Windows и Android.
-- Согласованы [протокол 0.2](PROTOCOL.md), [архитектура](ARCHITECTURE.md), [стек](TECH_STACK.md) и [восстановление](docs/adr/0002-recovery.md).
+- Added nickname registration, 24-word BIP39 generation and identity recovery in Rust. Each installation generates a separate signing key.
+- Added signed contact cards, binary blocks and `--recovery-check`. Both parties can open an isolated record.
+- Included the [profile](docs/CLIENTS.md), [vectors](interop/vectors.json), offline JavaScript example, two-way CI checks and README structure checks.
+- Revised the contribution process and pull request template.
+- UI limited to local preview. Flutter integration, networking, disk segments and independent audit were pending.
+
+## 0.1.0. Foundations
+
+- Created the Cargo workspace, in-memory store and LotsOfUs Node console check.
+- Added a Flutter nickname preview with Material 3, two languages and system theme.
+- Added strict Dart and Rust checks, tests, LCOV reports and GitHub Actions for Windows and Android.
+- Agreed on [protocol 0.2](PROTOCOL.md), [architecture](ARCHITECTURE.md), [stack](TECH_STACK.md) and [recovery](docs/adr/0002-recovery.md).

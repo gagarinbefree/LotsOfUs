@@ -1,14 +1,12 @@
-# Как вносить изменения в LotsOfUs
+# Contributing to LotsOfUs
 
-Одна задача проходит путь от воспроизводимого примера до проверки сопровождающим. Для исправления опечатки достаточно небольшого Pull Request. Для нового протокола или несовместимого изменения сначала опишите цель, варианты и влияние на действующие клиенты в обсуждении или Issue.
+For a typo, submit a small pull request. For a new protocol or a breaking change, start with an issue or discussion covering goals, alternatives and the impact on existing clients.
 
-## 1. Выберите способ публикации
+## 1. Choose a workflow
 
-Пока владелец работает один, он публикует свои изменения непосредственно в main после проверок без отдельной ветки или Pull Request. Внешние участники всегда открывают Pull Request. После появления первого стороннего контрибьютера владелец также переходит на общий процесс с ветками и ревью. Не используйте принудительную перезапись общей истории.
+While the owner is the only contributor, the owner publishes directly to `main` after applicable checks. External contributors always open pull requests. Once the first external contributor joins, the owner also uses branches and review. Never force-push shared history.
 
-### Для сторонних участников
-
-При работе через GitHub создайте форк под своей учётной записью. В локальном клоне форка origin указывает на форк, upstream на основной проект. Если у вас есть права записи и вы работаете в общем репозитории, используйте origin вместо upstream. Адреса берите из реально опубликованного проекта.
+Fork the project on GitHub. In your clone, `origin` points to your fork and `upstream` to the main repository. If working in the shared repository with write access, substitute `origin` for `upstream`. Check the actual remote URLs.
 
 ```sh
 git remote -v
@@ -16,51 +14,51 @@ git fetch upstream
 git switch -c fix/42-nickname-length upstream/main
 ```
 
-Имя ветки в примере условное. Используйте `feat/`, `fix/`, `docs/` или `test/` и короткое название задачи. При работе только в локальном репозитории с существующим коммитом main используйте `git switch -c docs/client-guide main`. Прямые изменения основной ветки сторонними участниками не предусмотрены.
+Use a short branch name starting with `feat/`, `fix/`, `docs/` or `test/`. For a local repository with an existing main commit, try `git switch -c docs/client-guide main`. External contributors must work on a branch.
 
-## 2. Реализуйте и проверьте
+## 2. Implement and verify
 
-| Изменение | Что приложить к проверке |
+Use TDD for behavior changes. Demonstrate the expected failure, make the smallest change that passes, then refactor and rerun checks. Follow [README](README.md) and [Quality](QUALITY.md). Preserve thresholds and diagnostics. Investigate differences before updating reference fixtures.
+
+| Change | Evidence for review |
 |---|---|
-| Поведение ядра | Падающий до исправления тест, результат после исправления, форматирование, Clippy, тесты и покрытие |
-| Интерфейс | Виджет-тесты, результаты анализа и снимки изменений с вымышленными данными, проверка доступности и тем |
-| Протокол или формат | Спецификация, векторы, тесты в обе стороны на другом языке, совместимость версий и план перехода |
-| Симулятор или репликация | Запуск [серии в Docker на своём Linux](simulator/README.md), версия сценария, параметры, число пропусков и лишних блоков, результат отрицательного теста |
-| Архитектура | Нумерованный ADR в docs/adr с контекстом, вариантами, решением и последствиями |
-| Документация | Проверенные ссылки, команды и ожидаемый результат примеров |
-| Выпуск | Номер версии, обновлённые README и CHANGELOG, результаты проверки выпуска |
+| Engine or API | Failing and passing test, formatting, Clippy, tests and coverage |
+| UI | Widget tests, analysis, synthetic screenshots, accessibility and theme checks |
+| External contract | Specification, vectors, two-way tests in another language, version compatibility and migration plan |
+| Simulator or replication | [Docker suite on your Linux machine](simulator/README.md), scenario version, parameters, missing and unexpected counts and negative control |
+| Architecture | Numbered decision in `docs/adr` covering context, alternatives, decision and consequences |
+| Documentation | Verified links, commands and expected example output |
+| Release | Version, revised READMEs and changelog, release check results |
 
-Для рукописных функций, методов и конструкторов на английском поясните каждый параметр, результат, возможные ошибки и побочные эффекты. Для асинхронного кода опишите значение после завершения. Интерфейс приложения ведите на английском. Никнеймы должны поддерживать все письменности Unicode.
+Write documentation, UI text and comments in English. Support all Unicode scripts in nicknames. Document every handwritten declaration, including private helpers and tests. Explain each callable's purpose, each parameter by name, result on completion, relevant errors and side effects.
 
-Для изменения поведения используйте TDD. Покажите, почему тест падал, внесите минимальное исправление и упростите код после успешного прогона. Команды приведены в [README](README.md) и [QUALITY.md](QUALITY.md). Не снижайте пороги, не заглушайте ошибки и не заменяйте эталонные данные без разбора различий.
+Keep real keys, recovery phrases, local data and conversations out of patches and reports. Report potential vulnerabilities privately through an available maintainer channel. Do not post sensitive details publicly.
 
-Никогда не прикладывайте реальные фразы, ключи, локальные базы и переписку. Для сообщений о возможной уязвимости используйте доступный приватный канал сопровождающего. Не размещайте секретные детали в публичной задаче.
+## 3. Submit the pull request
 
-## 3. Откройте Pull Request
-
-Проверьте `git status --short`, добавьте только относящиеся к задаче файлы, затем проверьте `git diff --cached --check` и `git diff --cached`. Пример команд для уже подготовленной ветки
+Check `git status --short`. Stage only related files. Inspect `git diff --cached --check` and `git diff --cached` before committing.
 
 ```sh
 git commit -m "fix(core): validate nickname length in UTF-8 bytes"
 git push -u origin HEAD
 ```
 
-Создайте Pull Request из своей ветки в main основного репозитория. Заполните [шаблон](.github/pull_request_template.md). Опишите пользовательский результат, шаги воспроизведения, проверки и влияние на старые версии. Укажите номер задачи, если он есть. Независимые изменения разделяйте.
+Open a pull request against the project's `main` branch. Fill out the [template](.github/pull_request_template.md) and link the issue when available. Describe user impact, reproduction, checks and compatibility. Keep unrelated changes separate.
 
-## 4. Ревью и слияние
+## 4. Review and merge
 
-1. Автор исправляет ошибки CI и отвечает на замечания в той же ветке. Обновляйте ветку из main до разрешения конфликтов. После изменения кода перезапускайте проверки.
-2. Сопровождающий проверяет воспроизводимость, тесты, совместимость, приватность и соответствие задаче. Для криптографии и внешних форматов привлекайте профильного рецензента. Внешний PR не должен требовать секретов CI.
-3. После успешных применимых проверок и одобрения сопровождающим объедините изменения через Squash and merge. Сохраните связь с задачей и описание миграции. Закройте задачу после проверки основной ветки. Для отката используйте отдельное изменение через git revert с повторными тестами.
+1. Address feedback and CI failures on the same branch. Update from main before resolving conflicts. Rerun checks after changes.
+2. Maintainers verify reproducibility, tests, compatibility, privacy and scope. Involve a specialist for cryptography or external formats. External pull requests must run without CI secrets.
+3. After applicable checks pass and a maintainer approves, use Squash and merge. Retain issue links and migration notes. Verify main before closing the issue. Roll back with a separate tested `git revert` change.
 
-Это процесс проекта. Защита ветки и права участников на GitHub настраиваются отдельно владельцем опубликованного репозитория.
+The owner configures GitHub permissions and branch protection separately.
 
-## 5. Каждая новая версия
+## 5. Release checklist
 
-В том же коммите или Pull Request, что и смена версии, перепишите README.md под текущее состояние приложения. Все README пишите только на английском. Проверьте разделы Users, Developers и Contributors в установленном порядке.
+Rewrite the root README in the release commit or pull request. Use this order throughout the project.
 
-1. Пользователям нужны доступные функции, запуск, ограничения и последствия для данных.
-2. Разработчикам нужны актуальные зависимости, команды, спецификация и пример независимого клиента.
-3. Контрибьютерам нужны порядок внесения изменений и проверяемые критерии приёмки.
+1. Users need current features, launch instructions, limitations and data implications.
+2. Developers need dependencies, verified commands, the public API, specifications and an independent client example.
+3. Contributors need a submission process and verifiable acceptance criteria.
 
-Обновите локальные README затронутых компонентов и CHANGELOG.md, сверяйте Cargo.toml, Cargo.lock и client/pubspec.yaml. Версии приложения, блока и сетевого протокола независимы. Из корня запустите `./tools/check-release.ps1`. Скрипт проверяет заголовки и версии. Сопровождающий проверяет содержание и выполняет примеры перед выпуском.
+Update affected component READMEs and [CHANGELOG.md](CHANGELOG.md). Synchronize application versions in both Cargo manifests and lockfiles, Flutter's pubspec and the interop npm manifest and lockfile. Version the API, block format and network protocol independently. Run `./tools/check-release.ps1` from the root to check headings and versions. Maintainers review the content and run examples before release.

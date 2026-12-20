@@ -1,19 +1,19 @@
-# Сторонний клиент LotsOfUs. Профиль 0.2
+# Independent LotsOfUs clients, profile 0.2
 
-Здесь описан автономный обмен личными сообщениями. Можно написать клиент на Kotlin, Swift, Go, Python, C#, JavaScript или другом языке. Реализация на Rust, мост FFI и Flutter для этого не требуются. Мобильное приложение, файл сегмента, транспорт и формат одного блока являются разными уровнями системы.
+For a ready-made engine, start with the [local API](API.md). This guide covers a separate path. You can implement compatible software in Kotlin, Swift, Go, Python, C#, JavaScript or another language without Rust, FFI or Flutter.
 
-| Уровень | Что можно проверить сейчас |
+| Layer | Current interoperability tests |
 |---|---|
-| Аккаунт, устройство и карточка | Воспроизведение ID по фразе, подтверждение привязки устройства |
-| Отдельный бинарный блок | Разбор, проверка подписей, шифрование, чтение отправителем и получателем |
-| Локальная цепочка | Номер и хеш предыдущей записи, восстановление с конца |
-| [Сегменты LOT v1](LOT.md) | Формирование, разбор, восстановление целых записей и обмен файлами с Rust |
-| [Обмен P2P v1](P2P.md) | Синхронизация и GossipSub через TCP между JavaScript и Rust. QUIC между узлами Rust |
-| Поиск узлов | Явное подключение по адресу и опциональный mDNS в Rust. Публичный поиск пока не подключён |
+| Account, device and card | Reproduce an account ID and authenticate a device binding |
+| Binary message | Parse, verify signatures, encrypt and read from either side |
+| Local chain | Verify sequence numbers and predecessor hashes, recover newest first |
+| [LOT v1](LOT.md) | Encode, parse, recover complete records and exchange files with Rust |
+| [P2P v1](P2P.md) | TCP sync and GossipSub between JavaScript and Rust, QUIC between Rust nodes |
+| Discovery | Explicit addresses and optional mDNS in Rust. Public discovery is pending |
 
-## 1. Запустите пример
+## 1. Run the example
 
-Для самостоятельной проверки достаточно Node.js 24 и npm. Из корня проекта выполните
+Use Node.js 24 and npm. From the repository root run
 
 ```sh
 cd interop
@@ -23,63 +23,63 @@ node -e "const v=require('./vectors.json'); require('node:fs').writeFileSync('sa
 node check-block.mjs sample.bin
 ```
 
-Ожидаются семь успешных тестов и строка `LotsOfUs 0.2: ok`. Утилита также принимает один бинарный блок через стандартный ввод. Ошибка даёт код выхода 1 и `LotsOfUs 0.2: rejected`. Без аргументов и без данных на входе программа ждёт окончания ввода.
+Expect seven passing tests and `LotsOfUs 0.2: ok`. The checker also accepts a single raw block on stdin and waits for EOF. Failure prints `LotsOfUs 0.2: rejected` and exits with status 1.
 
-Чтобы проверить собственный клиент, повторите последнюю команду с путём к своему файлу. Используйте публичные тестовые аккаунты Боба и Алисы, направление Боб → Алиса и UTF-8 текст `Привет!` без перевода строки. Передайте сырые байты одного блока без заголовка файла, префикса длины, JSON и hex. Не передавайте утилите реальные ключи и переписку.
+Test your own binary file with the final command. Use the public Bob and Alice test identities, Bob to Alice, and the UTF-8 bytes of `Привет!` without a newline. Supply exactly one raw block without LOT framing, a length prefix, JSON or hex encoding. Never submit real keys or correspondence.
 
-[Открытые векторы](../interop/vectors.json) содержат искусственную энтропию BIP39, ID, карточку, блоки и сегмент. Все поля с суффиксом Hex и оба ID записаны шестнадцатеричными строками, по два знака на байт. Удалять начальные нули нельзя. Никакие тестовые ключи не пригодны для реального аккаунта.
+[Public vectors](../interop/vectors.json) include synthetic BIP39 entropy, identifiers, a card, records and a segment. Decode both IDs and fields ending in Hex using two digits per byte. Preserve leading zeros. These identities are public and unsuitable for real accounts.
 
-## 2. Получите тестовый ID
+## 2. Derive a test account ID
 
-1. Возьмите 32 байта из `aliceEntropyHex` или `bobEntropyHex`. Примените [BIP39](https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki) с английским словарём, 24 словами и проверкой контрольной суммы. Для восстановления принимайте 24 английских слова в исходном порядке. Используйте каноническую строку с одинарными пробелами и пустую дополнительную парольную фразу.
-2. Получите 64 байта BIP39 seed. Для двух независимых 32-байтовых значений примените HKDF-SHA256 к seed с salt `LotsOfUs/v1`. Метки info равны `account` и `archive`. Все строковые метки в этом документе кодируются в ASCII без кавычек, перевода строки и завершающего нуля.
-3. Используйте первое значение как 32-байтовый seed Ed25519. ID аккаунта равен необработанному открытому ключу Ed25519 длиной 32 байта. Сравните с `aliceId` или `bobId`.
-4. Передайте второе значение как IKM в функцию DeriveKeyPair для DHKEM(X25519, HKDF-SHA256) из [RFC 9180](https://www.rfc-editor.org/rfc/rfc9180.html#section-7.1.3). Простая интерпретация этих байтов как закрытого ключа X25519 даст другой результат.
-5. Для каждой установки создавайте отдельный случайный ключ подписи Ed25519. Старое устройство не требуется для чтения. После восстановления создаётся новый журнал с номером 1. Никнейм можно выбрать перед первой отправкой, он не участвует в получении ID.
+1. Read 32 bytes from `aliceEntropyHex` or `bobEntropyHex`. Use the English [BIP39](https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki) list, 24 words and checksum validation. Use the original order, one space between words and an empty BIP39 passphrase.
+2. Derive the 64-byte BIP39 seed. Apply HKDF-SHA256 with salt `LotsOfUs/v1` and separate info strings `account` and `archive` to produce two 32-byte values. All labels here use ASCII without quotes, line endings or a terminating zero.
+3. Use the first value as an Ed25519 seed. Compare its raw 32-byte public key with `aliceId` or `bobId`.
+4. Pass the second value as IKM to DHKEM(X25519, HKDF-SHA256) DeriveKeyPair in [RFC 9180](https://www.rfc-editor.org/rfc/rfc9180.html#section-7.1.3). Using it directly as an X25519 private key gives a different result.
+5. Generate a fresh random Ed25519 signing key per installation. Recovery needs no old device. A fresh journal starts at 1. Choose a nickname before sending. It does not contribute to the ID.
 
-Пример ожидаемого результата для Алисы
+Expected Alice ID
 
 ```text
 c01c3a231446010de8d050fdc1e22aeb5dfc7da45e1e0ed38bd908ced74ed45c
 ```
 
-## 3. Проверьте карточку контакта
+## 3. Verify a contact card
 
-Все диапазоны байтов начинаются с нуля и не включают правую границу. Символ `||` означает конкатенацию байтов. Длины фиксированы. Открытые ключи представлены необработанными байтами без DER, PEM и Base64.
+Offsets start at zero and exclude the right endpoint. `||` concatenates bytes. Keys are fixed-length raw bytes without DER, PEM or Base64.
 
-| Байты карточки | Содержимое |
+| Card bytes | Contents |
 |---|---|
-| [0,32) | D, открытый ключ устройства Ed25519 |
-| [32,33) | Версия привязки 0x01 |
-| [33,65) | A, ID аккаунта |
-| [65,97) | E, открытый ключ шифрования аккаунта X25519 |
-| [97,161) | S, подпись аккаунта Ed25519 |
+| [0,32) | D, device Ed25519 public key |
+| [32,33) | Binding version 0x01 |
+| [33,65) | A, account ID |
+| [65,97) | E, account X25519 encryption public key |
+| [97,161) | S, account Ed25519 signature |
 
-Сначала проверьте длину 161 и версию. Проверьте подпись S ключом A по байтам `"LotsOfUs/device/v1" || 0x01 || A || E || D`. Обозначим `B = 0x01 || A || E || S`. Карточка равна `D || B`.
+Check length 161 and version first. Verify S with A over `"LotsOfUs/device/v1" || 0x01 || A || E || D`. Define `B = 0x01 || A || E || S`. The card is `D || B`.
 
-Успешная проверка подтверждает привязку ключей. Чтобы узнать конкретного человека, сверьте ID аккаунта по доверенному каналу. Никнеймы могут совпадать. Используйте библиотечную строгую проверку Ed25519 и отклоняйте недопустимые или слабые ключи. Никогда не сериализуйте закрытые ключи в карточке.
+This authenticates the binding. Check the expected account ID over a trusted channel to identify a person. Names can repeat. Use strict Ed25519 verification and reject invalid or weak keys. Never serialize private keys in the card.
 
-## 4. Прочитайте один блок
+## 4. Read a block
 
-Полный порядок полей задан также в [PROTOCOL.md](../PROTOCOL.md). Числа без знака, старший байт первым. Блок состоит из заголовка H, тела M и подписи устройства длиной 64 байта.
+See [PROTOCOL.md](../PROTOCOL.md). Integers are unsigned and big-endian. The block contains header H, body M and a 64-byte device signature.
 
-| Смещение | Длина | Поле |
+| Offset | Size | Field |
 |---:|---:|---|
-| 0 | 1 | Версия блока 0x02 |
+| 0 | 1 | Block version 0x02 |
 | 1 | 32 | D |
-| 33 | 8 | Номер от 1, сохранять как uint64 или BigInt |
-| 41 | 4 | Время UTC в секундах Unix |
-| 45 | 32 | BLAKE3-256 всего предыдущего блока с подписью. Для первого блока 32 нулевых байта |
-| 77 | 1 | N, длина никнейма в байтах |
-| 78 | N | Никнейм в UTF-8, от 1 до 255 байт после удаления крайних пробельных символов Unicode White_Space |
-| 78+N | 32 | ID получателя |
-| 110+N | 2 | L, длина тела M |
+| 33 | 8 | Sequence starting at 1, use uint64 or BigInt |
+| 41 | 4 | UTC Unix seconds |
+| 45 | 32 | BLAKE3-256 of the full signed predecessor or 32 zero bytes for the first block |
+| 77 | 1 | N, nickname byte length |
+| 78 | N | Nickname, 1 to 255 UTF-8 bytes after trimming Unicode White_Space |
+| 78+N | 32 | Recipient account ID |
+| 110+N | 2 | L, body length |
 | 112+N | L | M |
-| 112+N+L | 64 | Подпись устройства |
+| 112+N+L | 64 | Device signature |
 
-Проверяйте границы до чтения и выделения памяти. Длина записи строго `176 + N + L`. Неверный UTF-8, неканонические пробелы по краям, неизвестные версии и лишние байты отклоняются. Заголовок H заканчивается сразу после L. Проверьте подпись Ed25519 ключом D по `"LotsOfUs/block/v2" || H || M`. Формат использует обычный Ed25519 без внешнего предварительного хеширования.
+Validate bounds before reading or allocating. Require exactly `176 + N + L` bytes. Reject invalid UTF-8, surrounding whitespace, unknown versions and trailing bytes. H ends immediately after L. Verify ordinary Ed25519 with D over `"LotsOfUs/block/v2" || H || M` without an external prehash.
 
-Минимальный разбор на Python 3, без проверки подлинности. Запустите в каталоге interop.
+Run this Python 3 framing example in interop. It does not authenticate the record.
 
 ```python
 import json
@@ -98,62 +98,62 @@ assert (packet[1:33] + body[:129]).hex() == v["bobCardHex"]
 print(len(packet), n, length)
 ```
 
-Ожидаемый вывод `516 10 330`. У `opaqueBlockHex` другое назначение. Это 284-байтовый тест внешней подписи с никнеймом Анна и искусственным телом из 100 байт 0x09. Проверка внешнего формата проходит, открытие как шифрованного сообщения должно завершиться отказом.
+Expect `516 10 330`. The 284-byte `opaqueBlockHex` fixture tests only the outer signature. Its nickname is `Анна` and its artificial body contains 100 bytes of 0x09. Outer verification passes, but opening as an encrypted message must fail.
 
-## 5. Откройте тело M
+## 5. Open M
 
-| Байты относительно начала M | Содержимое |
+| Body bytes | Contents |
 |---|---|
-| [0,129) | Привязка B, включая версию 0x01 |
-| [129,209) | Защищённая копия ключа для автора |
-| [209,289) | Защищённая копия ключа для получателя |
-| [289,301) | 12 байт nonce для сообщения |
-| [301,L) | Шифротекст, затем тег длиной 16 байт |
+| [0,129) | Binding B including version 0x01 |
+| [129,209) | Sender's wrapped content key |
+| [209,289) | Recipient's wrapped content key |
+| [289,301) | 12-byte message nonce |
+| [301,L) | Ciphertext followed by a 16-byte tag |
 
-Профиль требует L от 317 до 65535. Проверьте карточку `D || M[0:129]`. Если ваш ID и ключ E совпадают с данными автора, используйте первую копию и info `LotsOfUs/out/v1`. Иначе ваш ID должен совпасть с получателем, используйте вторую копию и info `LotsOfUs/in/v1`. При совпадении отправителя и получателя приоритет имеет первая копия.
+Require L from 317 through 65535. Verify the card `D || M[0:129]`. If both your ID and E match the sender, select the first copy and info `LotsOfUs/out/v1`. Otherwise require your ID to match the recipient and select the second copy and info `LotsOfUs/in/v1`. For self-messages the sender copy takes precedence.
 
-Каждая копия длиной 80 байт состоит из enc длиной 32 байта и ciphertext с тегом длиной 48 байт. Откройте её библиотекой HPKE в режиме Base с KEM 0x0020, KDF 0x0001, AEAD 0x0003. Это DHKEM(X25519, HKDF-SHA256), HKDF-SHA256 и ChaCha20-Poly1305. Используйте независимый одноразовый контекст для каждой копии, порядковый номер 0 и AAD `H || B`.
+Each 80-byte copy contains a 32-byte enc and a 48-byte ciphertext including its tag. Use HPKE Base mode with KEM 0x0020, KDF 0x0001 and AEAD 0x0003. These select DHKEM(X25519, HKDF-SHA256), HKDF-SHA256 and ChaCha20-Poly1305. Use a separate single-use context per copy, sequence 0, AAD `H || B`.
 
-Результат должен занимать 32 байта. Этим ключом откройте `M[301:L]` через ChaCha20-Poly1305 с nonce `M[289:301]` и AAD `H || M[0:301]`. Только после проверки тега передавайте результат интерфейсу. Для опубликованного блока ожидается `Привет!` в UTF-8. Подпись можно проверить без расшифровки. Узел вне диалога не получает ключа сообщения.
+Require a 32-byte result. Open `M[301:L]` with this key using ChaCha20-Poly1305, nonce `M[289:301]` and AAD `H || M[0:301]`. Release plaintext to the UI only after authenticating the tag. The fixture yields UTF-8 `Привет!`. A nonparticipant can verify the signature without obtaining a message key.
 
-## 6. Отправьте тестовую запись
+## 6. Send a test record
 
-Используйте идентичности из векторов, никнейм Борис, время 1700000000, первый номер и нулевой предыдущий хеш. Вычислите L как 317 плюс длина открытого сообщения в байтах. Максимальный размер открытых данных составляет 65218 байт.
+Use the vector identities, nickname `Борис`, timestamp 1700000000, sequence 1 and a zero predecessor hash. L is 317 plus plaintext length, allowing at most 65218 plaintext bytes.
 
-Сформируйте H и B. Для каждого сообщения генерируйте свежие случайные ключ и nonce. Запечатайте один и тот же ключ отдельно для отправителя и получателя с указанными выше параметрами HPKE и независимой случайностью. Зашифруйте сообщение, подпишите собранную запись и передайте её проверяющей программе. Успешные шифротексты разных запусков будут отличаться. Сравнивайте поля и результат открытия.
+Build H and B. Generate a fresh random key and nonce per message. Wrap the same content key separately for both roles with independent randomness. Encrypt, sign and submit to the checker. Compare fields and decrypted contents because ciphertext varies between runs.
 
-Для следующей записи сохраняйте ключ этого устройства, увеличивайте номер на единицу, используйте хеш предыдущих байтов и не уменьшайте время. При чтении с конца отсутствие предшественника обозначает непроверенный участок. Позже сравните номер, D и хеш, отдельно сообщайте о конфликте. Не заменяйте подписанные данные молча.
+Keep the same device key on subsequent sends. Increment the sequence by one, hash the full previous block and never decrease time. While reading backwards, mark missing predecessors as gaps. Later verify D, sequence and hash. Report conflicts separately and never silently replace signed data.
 
-## 7. Прочитайте и запишите файл LOT
+## 7. Exchange LOT files
 
-Разберите `lotSegmentHex` по [спецификации LOT v1](LOT.md). Извлеките единственную запись, сравните её с `bobToAliceHex` и проверьте подписи. Упакуйте этот же блок заново. Полученные 524 байта должны полностью совпасть с вектором. При записи своего сообщения используйте фактическую длину подписанного блока. Для нескольких записей повторяйте только длину и данные. Заголовок у файла один.
+Parse `lotSegmentHex` using [LOT v1](LOT.md). Compare the single record to `bobToAliceHex`, verify the signatures and reproduce all 524 bytes. Use the actual signed length of each block. Repeat only length and data after the single file header.
 
-Пример из каталога `interop` выводит число записей и размер первого блока. Ожидается `1 516`.
+Run in interop and expect `1 516`.
 
 ```sh
 node --input-type=module -e "import {parseSegment} from './segment.mjs'; import v from './vectors.json' with {type:'json'}; const a=parseSegment(Buffer.from(v.lotSegmentHex,'hex')); console.log(a.length,a[0].length)"
 ```
 
-[Код на JavaScript](../interop/segment.mjs) проверяет границы целого файла. Для локального архива реализуйте также восстановление оборванной записи. Проверьте копию без последнего байта. Неполный блок не должен появиться в истории. Ни один файл базы данных для обмена не нужен.
+The [JavaScript parser](../interop/segment.mjs) validates complete files. Local archives must recover interrupted writes too. Remove the last byte in a disposable copy and verify that the incomplete block stays out of history. Exchange files directly without database files.
 
-## 8. Подключитесь по libp2p
+## 8. Connect via libp2p
 
-Сначала реализуйте запросы [профиля P2P v1](P2P.md). Пример [sync.mjs](../interop/sync.mjs) строит описания, отвечает на запросы и читает поток до EOF. В каталоге `interop` выполните `node --test sync.test.mjs`, чтобы проверить точные байты одного обмена без запуска Rust.
+Implement [P2P v1](P2P.md) requests first. [sync.mjs](../interop/sync.mjs) constructs descriptors, replies and reads to EOF. Run `node --test sync.test.mjs` in interop to compare exact bytes without Rust.
 
-Затем используйте TCP, Noise и Yamux и полный адрес от `lotsofus-node --serve DIR`. Зарегистрируйте обработчик входящих запросов до подключения. Отправьте начальный байт 0x00 в потоке `/lotsofus/sync/1.0.0`, закройте только направление записи и прочитайте ответ. Запросите неизвестные записи. Каждый блок проверяйте до сохранения.
+Use TCP, Noise, Yamux and the full address printed by `lotsofus-node --serve DIR`. Register the inbound handler before connecting. Send 0x00 on `/lotsofus/sync/1.0.0`, half-close the write side and read the reply. Request unknown records and verify each before storing.
 
-Для мгновенных объявлений подключите GossipSub с параметрами из спецификации. [network.test.mjs](../interop/network.test.mjs) запускает узел Rust, получает и отдаёт разные подписанные блоки по запросам, затем проверяет публикацию в обе стороны. Проверка использует временный каталог, TCP на 127.0.0.1 и публичные тестовые данные. Она не включает mDNS и не требует публичной сети.
+For immediate publication use GossipSub as specified. [network.test.mjs](../interop/network.test.mjs) starts a Rust node, exchanges distinct signed records in both directions via requests and verifies two-way publication. It uses disposable storage, TCP on 127.0.0.1 and public fixtures without mDNS or public internet access.
 
-## 9. Ограничьте глубину истории
+## 9. Limit history
 
-Правило [календарных дней UTC](adr/0007-history.md) применяется независимо с каждой стороны. Никаких дополнительных полей в запросах нет. Используйте фиксированную метку времени с локальных часов. Включайте блоки от полуночи UTC первого дня выбранного периода. При получении страницы, пересекающей нижнюю границу, запросите только нужные записи и не переходите к следующей странице. Проверяйте срок и для публикаций GossipSub, и для уже отправленных запросов.
+Apply [UTC calendar days](adr/0007-history.md) independently on each side without adding request fields. Take a consistent snapshot of local time. Include blocks from midnight UTC on the first retained day. On a page crossing the cutoff, fetch only eligible records and stop pagination. Recheck GossipSub and in-flight responses.
 
-Для проверки с клиентом Rust запустите `node --test network.test.mjs` из каталога `interop`. После переключения на один день архив с образцами 2023 года должен отвечать `02` на первую страницу и `04` на прямой запрос старого блока. После переключения на всю историю убедитесь, что запись из независимого источника вернулась на диск. Кроме проверки совместимости, этот тест требует установленный Cargo.
+Run `node --test network.test.mjs` in interop with Cargo installed. With a one-day window the 2023 fixture archive returns `02` for the first page and `04` for a direct old-block request. Restore unlimited history and verify an independent source repopulates disk.
 
-## 10. Граница совместимости
+## 10. Scope
 
-[Пример JavaScript](../interop/reference.mjs) использует только две общедоступные тестовые идентичности, показывает отправку первой записи и чтение любого отдельного блока этого профиля. Утилита проверяет конкретный позитивный сценарий и отказы при повреждениях. Это не аудит безопасности и не сертификация сетевого клиента.
+The [JavaScript reference](../interop/reference.mjs) uses two public identities, creates the first block and reads individual records. Positive and corruption tests do not constitute an audit or certification.
 
-Полная локальная проверка `npm test` дополнительно требует Cargo. Она передаёт запись из JavaScript программе Rust, а затем проверяет две записи Rust в обратном порядке. Четыре байта длины, добавленные [тестовым адаптером](../core/examples/interop.rs) перед первым ответом, существуют только для разделения двух блоков в stdout. Отдельный [адаптер LOT](../core/examples/lot_exchange.rs) принимает сегмент JavaScript, открывает архив, проверяет и читает сообщение, дописывает ответ в тот же файл и возвращает его JavaScript. В полном наборе десять тестов, включая сетевой обмен.
+Full `npm test` in interop requires Cargo. It passes a JavaScript record to Rust and checks two Rust records in reverse order. Four length bytes before the first [test adapter](../core/examples/interop.rs) reply only delimit stdout. The [LOT adapter](../core/examples/lot_exchange.rs) imports a JavaScript segment, opens the archive, verifies and reads a message, appends a reply and returns it to JavaScript. The ten tests include network exchange.
 
-При несовместимом изменении согласуйте новую версию согласно [ADR 0003](adr/0003-independent-clients.md). Версия приложения 0.7.2, версия блока 0x02, версия привязки 0x01 и версия сегмента 0x01 меняются независимо. Для прототипа используйте только тестовые данные. Восстановление по одной фразе открывает её владельцу доступ к сохранившейся истории.
+Version incompatible changes under [ADR 0003](adr/0003-independent-clients.md). Application 0.8.0, Client API 1.0.0, block 0x02, binding 0x01 and segment 0x01 evolve separately. Use test data only. Possession of the phrase gives access to available history.

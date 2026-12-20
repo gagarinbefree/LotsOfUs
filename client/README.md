@@ -1,4 +1,14 @@
-# LotsOfUs client 0.7.2
+# LotsOfUs client 0.8.0
+
+## Public API
+
+This Flutter app is the reference client of [LotsOfUs Client API 1.0.0](../README.md#client-api-100). The engine, API and app share one repository. The native bridge depends only on the public API crate and flutter_rust_bridge. The optional JSON process is for other clients and is never needed by Flutter.
+
+```text
+Widgets -> AccountCore / ClientApi -> native_core.dart -> client/rust -> lotsofus-api -> lotsofus-core
+```
+
+The application loads the packaged library, checks the generated bridge and requires API major 1. If initialization fails, registration and recovery stay disabled. Inject the account interface into screens. Use the [Dart API](lib/client_api.dart) for version and verified-name streams. Do not import generated bindings outside [the adapter](lib/native_core.dart).
 
 ## What works
 
@@ -17,6 +27,7 @@ Use Flutter 3.50.1, Dart 3.14 and Rust 1.99.0. Commands below start in `client/`
 ```sh
 flutter pub get --enforce-lockfile
 flutter gen-l10n
+cargo build --manifest-path ../Cargo.toml -p lotsofus-api --locked
 cargo fmt --manifest-path rust/Cargo.toml -- --check
 cargo clippy --manifest-path rust/Cargo.toml --locked --all-targets -- -D warnings
 cargo test --manifest-path rust/Cargo.toml --locked
@@ -76,7 +87,7 @@ This test uses the application's own library loader. It rejects a long draft, re
 
 ## Change the native API
 
-Keep protocol rules in [the Rust core](../core/src/lib.rs). Add typed client operations in [rust/src/api.rs](rust/src/api.rs). Keep generated types inside the adapter. The editor uses [AccountCore](lib/nickname.dart) and keeps only the public draft in Riverpod. Registration and recovery run asynchronously. An opaque Rust handle owns the native device and pending phrase. Each route releases its handle on disposal. A recovered device has no pending backup. Dart strings cannot be guaranteed to disappear from memory immediately. A synchronous check is appropriate for the small nickname field. Block verification runs through an asynchronous stream.
+Add client operations and contract tests in [the shared API](../api/src/v1.rs) first. Keep protocol rules in the engine. Adapt calls in [rust/src/api.rs](rust/src/api.rs) and run `../tools/check-client-api.ps1`. Keep generated types inside the adapter. The editor uses [AccountCore](lib/nickname.dart) and keeps only the public draft in Riverpod. Registration and recovery run asynchronously. An opaque Rust handle owns the native device and pending phrase. Each route releases its handle on disposal. A recovered device has no pending backup. Dart strings cannot be guaranteed to disappear from memory immediately. A synchronous check is appropriate for the small nickname field. Block verification runs through an asynchronous stream.
 
 Install flutter_rust_bridge_codegen 2.13.0, cargo-expand and libclang. Keep the Rust dependency, Dart dependency and generator versions aligned. Set LIBCLANG_PATH to the libclang directory if automatic discovery fails.
 

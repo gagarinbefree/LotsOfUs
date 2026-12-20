@@ -1,21 +1,21 @@
-# ADR 0008. Воспроизводимая проверка синхронизации
+# ADR 0008. Reproducible synchronization tests
 
-Принято для 0.6.0.
+Accepted for 0.6.0.
 
-## Контекст
+## Context
 
-После разделения сети два участника могут законно хранить разные множества блоков. Равное число записей не доказывает совпадение содержимого. Нужна воспроизводимая проверка, учитывающая время UTC, потерю запросов и ответов, повторные доставки и локальный срок.
+After a partition, two peers can legitimately retain different sets. Equal counts cannot prove equality. Test UTC time, request and response loss, duplicates and per-peer retention reproducibly.
 
-## Решение
+## Decision
 
-[Симулятор](../../simulator/README.md) создаёт в одном процессе от 10 до 1000 экземпляров Replica с отдельными DiskArchive. В каждой группе есть полная копия локального журнала. Архивные узлы образуют единственный мост. У остальных узлов срок выбирается из полной истории, одного дня, семи и тридцати дней.
+The [simulator](../../simulator/README.md) runs 10 to 1000 replicas in one process with separate disk archives. Each group holds a complete copy of its local journal. Archive nodes form the only bridge. Other nodes retain all history or 1, 7 or 30 days.
 
-Часы Tokio остановлены и продвигаются явно. При совпадении срока доставки порядок определяет последовательный номер. Генератор ChaCha8 с заданным начальным значением управляет только ошибками транспорта. Для сравнения используются два журнала из зафиксированных подписанных блоков. Исходная генерация ключей остаётся случайной.
+Pause Tokio time and advance it explicitly. Break delivery ties by sequence. Seeded ChaCha8 controls only transport faults. Compare two journals of fixed signed blocks. Original key generation remains random.
 
-События передают настоящие запросы и ответы sync v1 и байты публикаций. Потеря ответа завершает попытку без продвижения соответствующего запроса. Следующий раунд восстанавливает недостающие записи через обычный Pull. После полуночи проверка вычисляет ожидаемые хеши независимо от механизма очистки, по известному возрасту записей. Восемь блоков умещаются в одну страницу описаний. При расширении набора за предел страницы проверку нужно адаптировать к постраничному обходу.
+Events carry actual sync v1 requests, replies and publication bytes. A lost reply ends an attempt without advancing that request. The next round repairs gaps with the ordinary `Pull`. After midnight calculate expected hashes independently from known ages. Eight blocks fit one descriptor page. A larger fixture must support pagination.
 
-Собирать и запускать симуляторы только в Docker на Linux. На рабочем месте владельца сервер задаётся в локальной конфигурации Git. Любой разработчик может использовать собственный Linux. Публичный CI проверяет ядро, сетевой узел, совместимость и Flutter. Результаты симуляции прикладываются к изменению отдельно.
+Build and run only in Docker on Linux. On the owner's workstation use the host from local Git configuration. Other developers use their own Linux machines. Public CI checks the engine, client API, node, interoperability and Flutter. Attach simulation results separately.
 
-## Альтернативы и последствия
+## Alternatives and consequences
 
-Сеть из отдельных процессов даёт настоящие соединения, но усложняет повторение одинакового порядка событий. Для проверки транспорта сохраняются тесты libp2p в отдельных процессах. Упрощённая модель архива могла бы пропустить расхождения реальной очистки и проверки блоков. Выбранные временные файлы требуют памяти и открытых дескрипторов. Симулятор не меняет внешний протокол, не требует миграции и не является обязательной частью стороннего клиента.
+Separate processes exercise real transports with less repeatable order. Keep separate-process libp2p tests. A simplified archive could hide pruning and validation errors. Temporary files consume memory and open descriptors. The simulator requires no migration, protocol change or third-party client dependency.

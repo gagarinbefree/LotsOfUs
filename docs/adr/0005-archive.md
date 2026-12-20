@@ -1,17 +1,17 @@
-# ADR 0005. Файловый архив без дискового индекса
+# ADR 0005. File archive without a disk index
 
-Статус принят для версии 0.3.0 по решению владельца.
+Accepted for 0.3.0 by the owner.
 
-## Решение
+## Decision
 
-Единственный источник сохранённых блоков в основном клиенте составляют [сегменты LOT v1](../LOT.md). Не подключаем SQLite и не создаём другой постоянный индекс. В Rust порт `Archive` объединяет доступ к памяти и файлам. Привязка к конкретной структуре таблицы остаётся внутри реализации.
+[LOT v1 segments](../LOT.md) are the sole source of persisted blocks. Use no SQLite or other persistent index. The Rust `Archive` port covers both memory and disk and hides the table layout.
 
-При открытии `DiskArchive` проверяет сегменты и строит в памяти отображение от ключа устройства и номера записи к пути, смещению, длине и хешу. Чтение повторно сверяет длину и хеш. Контакты и ключи в архив не входят. Если в каталоге остался сторонний файл `catalog.sqlite`, приложение его не читает, не обновляет и не удаляет.
+On open, `DiskArchive` verifies segments and maps device key and sequence to path, offset, length and hash in memory. Reads recheck length and hash. Contacts and private keys stay outside the archive. Leave any unrelated `catalog.sqlite` file untouched, including on reads.
 
-## Последствия
+## Consequences
 
-Не требуется согласование двух долговременных источников при сбое. Для переноса архива достаточно скопировать каталог `history` при закрытом экземпляре. Все сообщения остаются зашифрованными. Для чтения своего диалога нужны ключи.
+Crashes require no reconciliation between persistent sources. To transfer an archive, close the instance and copy `history`. Messages remain encrypted and require keys to read.
 
-Каждое открытие требует полного просмотра доступной истории и проверки подписей. Память под таблицу растёт с числом записей. Максимум 8 МиБ относится только к одному сегменту. Предел выбран для прототипа, его нужно проверить на мобильных устройствах.
+Each open scans available history and checks signatures. Memory grows with record count. The prototype's 8 MiB limit applies per segment and needs mobile validation.
 
-После измерения времени запуска, пиковой памяти и расхода энергии на больших архивах можно отдельно обсудить постоянный кеш. Такой кеш должен быть восстанавливаемым из сегментов. Изменения внутренней структуры не должны требовать изменения подписанных блоков или формата обмена.
+Consider a persistent cache only after measuring startup, peak memory and energy on large archives. Any cache must be rebuildable from segments. Internal changes must preserve signed blocks and exchange formats.

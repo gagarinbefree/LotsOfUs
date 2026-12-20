@@ -1,23 +1,19 @@
-# ADR 0002. Восстановление по одной фразе
+# ADR 0002. Single-phrase recovery
 
-Статус решения. Принято для первой версии. Уточняет [ADR 0001](0001-foundations.md).
+Accepted for the first version. Extends [ADR 0001](0001-foundations.md).
 
-## Задача
+## Goal
 
-После потери всех устройств человек вводит только секретную фразу и получает доступ к своей учётной записи, а также к сохранившимся входящим и исходящим сообщениям. Последнее сообщение должно открываться без загрузки начала диалога.
+After losing every device, recover the account and surviving incoming and outgoing messages using only a secret phrase. Open the latest message without loading the start of the conversation.
 
-## Выбор
+## Decision and alternatives
 
-Приложение генерирует фразу BIP39 из 24 слов. Дополнительная парольная фраза BIP39 не используется. Из одного секрета должны воспроизводиться идентичность и доступ к истории. Хранение фразы является ответственностью владельца. Старый телефон, пароль к архиву и централизованное восстановление не требуются. Код разблокировки и биометрия относятся только к локальному устройству.
+Generate 24 [BIP39](https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki) words with an empty BIP39 passphrase. The same secret must reproduce identity and access to history. The owner safeguards it. No previous phone, archive password or central service is required. Unlock codes and biometrics are local only.
 
-Устройство после восстановления получает новый ключ подписи и начинает новую цепочку для прежней учётной записи. Нужные для чтения данные должны приходить вместе с доступными блоками и публичными сведениями о ключах. В самой фразе сообщений нет.
+Recovery creates a new signing key and journal for the existing account. Blocks and public key information must supply everything else needed for reading. The phrase contains no messages.
 
-## Рассмотренные варианты
+An archive password adds a second secret. Identity-only recovery loses access to past messages. The chosen design grants full access through the phrase. The envelope in field M and device key management require separate verification.
 
-Дополнительный пароль для архива требует помнить второй секрет. Восстановление только личности не позволяет читать старую переписку. Для первой версии выбран полный доступ по фразе. Это решение определяет требования к реализации. Формат шифрования внутри поля M и управление ключами устройств предстоит проверить отдельно.
+## Consequences
 
-## Последствия
-
-Любой, кто получит фразу и доступ к архиву, сможет действовать от имени владельца и читать сохранившуюся переписку. Защита старых сообщений от утечки этой фразы не обеспечивается. Ни локальная очистка, ни смена PIN-кода не лишат другого владельца фразы такого доступа. Предупреждать об этом при создании учётной записи.
-
-Приёмочный тест описан в [плане](../../ROADMAP.md). Для происхождения секрета см. [BIP39](https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki).
+Anyone holding the words can impersonate the owner and read available history. Local cleanup and PIN changes cannot revoke that access. Warn users at registration. See the [acceptance plan](../../ROADMAP.md).

@@ -1,21 +1,19 @@
-# ADR 0010. Локальная регистрация и время жизни сеанса
+# ADR 0010. Local registration and session lifetime
 
-Принято для 0.7.1.
+Accepted for 0.7.1.
 
-## Контекст
+## Context and decision
 
-В [ядре](../../core/src/identity.rs) уже реализованы создание устройства и восстановление по [одной фразе](0002-recovery.md). Клиенту требуется показать резервную копию один раз в процессе регистрации. Защищённое постоянное хранение ключей пока не реализовано.
+The [engine](../../core/src/identity.rs) already creates a device and supports [one-phrase recovery](0002-recovery.md). Show the initial backup during registration. Protected persistent storage is pending.
 
-## Решение
+Preview the nickname without creating keys. Explain phrase theft, visible metadata and session lifetime. On explicit action run registration on a Rust worker. Ignore repeated taps until completion. Reusing a name creates another account.
 
-Предпросмотр проверяет никнейм без создания ключей. На этом шаге видны предупреждение о последствиях кражи фразы, открытые метаданные и ограничение времени жизни сеанса. По явной команде пользователя фоновый поток Rust вызывает Device::register. Повторные нажатия до завершения запроса игнорируются. Повторная регистрация с тем же никнеймом создаёт новый аккаунт.
+The [bridge](0009-bridge.md) exposes an opaque enrollment handle. Rust owns the device and pending phrase. Request a display copy only on explicit action on the active screen. On blur, manual hiding or exit remove the words and reset confirmation. Repeated reveals before confirmation show the same words.
 
-Объект Enrollment через [мост](0009-bridge.md) предоставляет непрозрачный дескриптор. Устройство и ожидающая подтверждения фраза принадлежат Rust. Интерфейс запрашивает копию фразы для показа по отдельной команде на активном экране. При потере фокуса, ручном скрытии или выходе из экрана приложение убирает слова и сбрасывает отметку о сохранении. Повторный показ до подтверждения возвращает те же слова.
+Confirmation records intent without testing a written copy. Rust releases the original phrase and returns the public ID. Further reveal and confirm calls fail. Dispose of the handle on exit, including results arriving after closure.
 
-Отметка пользователя подтверждает его намерение. Проверки бумажной копии нет. После подтверждения Rust освобождает исходную фразу и возвращает публичный идентификатор. Повторные запросы фразы или подтверждения не возвращают данных. Закрытие экрана освобождает дескриптор. Если результат запроса приходит после закрытия, приложение сразу освобождает его.
+## Limitations
 
-## Ограничения
+Riverpod retains the public nickname. Flutter and bridge copies may linger. Screenshots, recordings, memory dumps and widget diagnostics can disclose words. Android requests [FLAG_SECURE](https://developer.android.com/security/fraud-prevention/activities) with no universal guarantee. Windows capture remains possible.
 
-В Riverpod остаётся публичный никнейм. Копии слов во Flutter и буферах моста нельзя гарантированно стереть сразу. Снимки, запись экрана, дампы памяти и диагностический вывод дерева виджетов могут раскрыть секрет. Окно Android запрашивает [FLAG_SECURE](https://developer.android.com/security/fraud-prevention/activities). Это не гарантирует защиту во всех средах. Захват экрана Windows не блокируется.
-
-Ключи не записываются приложением на диск. После завершения сеанса для восстановления понадобится фраза. До появления отдельного экрана восстановления и защищённого хранилища использовать только одноразовые тестовые аккаунты. Форматы сети, блоков, карточек и файлов не изменены.
+The app does not persist keys. Recovery after exit requires the phrase. Use only disposable test accounts. Network, block, contact and file formats remain unchanged.

@@ -25,11 +25,14 @@ jobs:
           rustup toolchain install "$RUST_VERSION" --profile minimal --component rustfmt,clippy,llvm-tools-preview
           rustup override set "$RUST_VERSION"
           cargo install cargo-llvm-cov --version 0.9.4 --locked
+      - name: Enforce the client API boundary
+        shell: pwsh
+        run: ./tools/check-client-api.ps1
       - run: cargo fmt --all -- --check
-      - run: cargo clippy --workspace --exclude lotsofus-simulator --all-targets --locked -- -D warnings
+      - run: cargo clippy --workspace --exclude lotsofus-simulator --features lotsofus-api/stdio --all-targets --locked -- -D warnings
       - name: Run unit tests and local multi-process P2P scenarios
-        run: cargo test --workspace --exclude lotsofus-simulator --locked
-      - run: cargo build --workspace --exclude lotsofus-simulator --locked
+        run: cargo test --workspace --exclude lotsofus-simulator --features lotsofus-api/stdio --locked
+      - run: cargo build --workspace --exclude lotsofus-simulator --features lotsofus-api/stdio --locked
       - run: cargo run --locked -p lotsofus-node -- --self-test
       - run: cargo run --locked -p lotsofus-node -- --recovery-check
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -40,10 +43,16 @@ jobs:
         run: |
           npm ci --ignore-scripts
           npm test
-      - run: cargo llvm-cov --workspace --exclude lotsofus-simulator --locked --lcov --output-path target/rust.lcov
+      - name: Exercise process clients through API v1
+        run: |
+          node --test interop/client-api.test.mjs
+          python3 -B examples/python/check_client.py target/debug/lotsofus-api
+      - run: cargo llvm-cov --workspace --exclude lotsofus-simulator --features lotsofus-api/stdio --locked --lcov --output-path target/rust.lcov
       - name: Check line coverage by component
         shell: pwsh
         run: |
+          ./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'api/src/v1.rs' -Minimum 95
+          ./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'api/src/main.rs' -Minimum 85
           ./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'core/src/lib.rs' -Minimum 95
           ./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'core/src/identity.rs' -Minimum 95
           ./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'core/src/wire.rs' -Minimum 100

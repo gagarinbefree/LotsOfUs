@@ -1,19 +1,17 @@
-# ADR 0009. Типизированная граница Flutter и Rust
+# ADR 0009. Typed Flutter and Rust boundary
 
-Принято для 0.7.0.
+Accepted for 0.7.0. [ADR 0012](0012-client-api.md) updates the adapter dependency.
 
-## Контекст
+## Context and decision
 
-В форме и при регистрации действовало одно ограничение длины, реализованное дважды. При обновлении платформ эти реализации могли по-разному трактовать пробелы и длину Unicode. Для будущей работы с архивом нужна передача бинарных данных и ошибок через ту же границу.
+Duplicate editor and registration rules could disagree on Unicode whitespace and length. Future archive operations also need binary data and typed failures.
 
-## Решение
+The [adapter](../../client/rust/src/api.rs) has its own Cargo workspace and lockfile. Its original engine path dependency now points to the public API. The node and simulator need no client tools. flutter_rust_bridge 2.13.0 generates FFI and typed Dart bindings. Commit both sides together and check compatibility on startup.
 
-Адаптер [client/rust](../../client/rust/src/api.rs) оформлен как самостоятельный Cargo workspace с собственным Cargo.lock и зависимостью от общего ядра по пути. Клиентские инструменты не требуются консольному узлу или симулятору. Генератор flutter_rust_bridge 2.13.0 создаёт FFI и типизированный Dart API. Обе стороны хранятся в Git и обновляются вместе. При запуске проверяется совместимость привязок.
+`preview_nickname` invokes registration validation synchronously without disk, secrets or network. A second operation accepts binary test records and streams verified public names in order until the first error. It never decrypts content. After cancellation the next failed send stops processing.
 
-Операция preview_nickname синхронно вызывает правило регистрации. Она не читает диск, не создаёт секреты и не подключается к сети. Вторая операция передаёт в ядро тестовые бинарные записи, выдаёт проверенные публичные имена по порядку и завершает поток при ошибке. Проверка записи не расшифровывает её содержимое. После отмены подписки следующая неудачная отправка прекращает обработку.
+Load the Windows DLL beside the executable. Gradle packages selected Android ABIs. Block editing when loading fails. Keep the UI in English for every locale and preserve nickname script, case and Unicode composition.
 
-Приложение загружает DLL из каталога исполняемого файла Windows. На Android Gradle добавляет в APK библиотеки для выбранных ABI. При недоступном мосте редактирование блокируется. Язык интерфейса английский при любой системной локали. В никнеймах сохраняются письменность, регистр и состав Unicode.
+## Alternatives and consequences
 
-## Альтернативы и последствия
-
-Ручной FFI потребовал бы отдельного контроля времени жизни буферов и таблицы типов ошибок. Копирование правил на Dart сохранило бы риск расхождения с регистрацией. Выбранный подход требует сборки нативной библиотеки для каждой архитектуры и тестов с фактической библиотекой. Привязки не являются внешним протоколом. Сторонние клиенты используют [независимый профиль](../CLIENTS.md) без Flutter и Rust.
+Handwritten FFI would require explicit buffer lifetime and error mappings. Dart duplication risks divergent validation. Build and test a native library for each architecture. Generated bindings are internal. The [independent profile](../CLIENTS.md) remains available without Flutter or Rust.

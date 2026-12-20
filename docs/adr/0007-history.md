@@ -1,31 +1,31 @@
-# ADR 0007. Срок локального хранения
+# ADR 0007. Local history retention
 
-Принято для 0.5.0. Правило применяется отдельно к каждому архиву. Клиент хранит записи всех журналов за выбранный период. Настройка не меняет подпись, кодирование блока, [формат файла](../LOT.md) или [сетевой протокол](../P2P.md).
+Accepted for 0.5.0. Each archive applies one period to every journal. Signatures, block encoding, [files](../LOT.md) and [network protocol](../P2P.md) remain unchanged.
 
-## Выбор периода
+## Window
 
-Режим `all` хранит всю доступную историю и действует по умолчанию. Значение N от 1 до 4 294 967 295 означает N календарных дней UTC, включая текущий. День записи определяется по её подписанному времени, даже если сообщение доставлено позже. Для локального времени T в целых секундах Unix первая включённая секунда равна
+Default `all` retains all available history. An integer N from 1 through 4294967295 selects N UTC calendar days including today. Use the signed timestamp regardless of arrival time. For local Unix time T in whole seconds, the first included second is
 
 ```text
 max(0, floor(T / 86400) - (N - 1)) * 86400
 ```
 
-Например, при T = 7 777 234 и N = 7 граница равна 7 257 600. Запись за секунду до границы не запрашивается, запись ровно на границе включается. Выбор календарных дней позволяет освобождать место целыми суточными сегментами.
+For T = 7777234 and N = 7 the cutoff is 7257600. Include that second and skip the preceding one. Calendar days allow whole daily segments to be removed.
 
-Смена часового пояса эту формулу не меняет. За границу отвечает местное системное время. Если часы устройства уйдут сильно вперёд, очистка может произойти раньше ожидаемого. Перевод часов назад не восстанавливает уже удалённые файлы. До испытаний используйте отдельные архивы с тестовыми данными.
+Time zones do not affect the calculation. An advanced local clock can prune early. Moving it back cannot restore deleted files. Test only with disposable archives.
 
-## Настройка и очистка
+## Preference and pruning
 
-Узел читает файл `history-days` в корне архива под исключительной блокировкой. Формат состоит из ASCII-токена `all` или положительного десятичного числа без ведущих нулей и одного байта LF. Отсутствие файла означает `all`. При неверном формате запуск сетевого режима прерывается до очистки. В файле нет указателей на сообщения. Индекс по-прежнему живёт только в памяти.
+Read `history-days` in the archive root under exclusive lock. Accept ASCII `all` or a positive decimal integer without leading zeros followed by a single LF. Absence means `all`. Invalid settings abort network startup before pruning. This file contains no pointers to messages. The index stays in memory.
 
-Новый выбор записывается во временный файл в том же каталоге, синхронизируется и заменяет предыдущую настройку до начала очистки. Узел проверяет срок при запуске, изменении выбора и смене суток UTC в рабочем цикле. В отсутствие событий периодический таймер срабатывает каждые 10 секунд.
+Write the new choice to a temporary file in the same directory, sync it and replace the old preference before pruning. Check at startup, on changes and at UTC rollover in the event loop. An idle timer runs every ten seconds.
 
-При сокращении срока проверяются границы записей, подписи, день сегмента и хеши известных блоков. Удаляются только подходящие старые локальные файлы `.lot`. Оборванные или повреждённые части, которые можно распознать при сканировании, сохраняются для диагностики. Старые записи из них не выдаются по сети. Неподдерживаемый заголовок или ошибка ввода-вывода могут прервать открытие архива. Посторонние файлы, ключи и контакты не входят в очистку.
+Before pruning check record boundaries, signatures, segment day and known hashes. Remove only eligible old local `.lot` files. Keep identifiable damaged or truncated parts for diagnosis and exclude expired entries from network service. Unsupported headers or I/O errors can abort opening. Leave unrelated files, keys and contacts alone.
 
-Удаление нескольких файлов не является общей транзакцией. При ошибке нужно устранить её и заново открыть архив. Проверка при запуске повторит очистку по сохранённому выбору. Удаление файла не является гарантией физического стирания данных на носителе.
+Removal across files is not atomic. After an error fix the cause and reopen to retry with the saved choice. File deletion cannot guarantee physical erasure.
 
-## Последствия для обмена
+## Replication
 
-Узел пересоздаёт представление доступных записей в памяти и сбрасывает старые запросы. После расширения он повторяет обход от новых сообщений к старым, пропуская известные блоки. Подпись и хеш предшественника в первой доступной записи сохраняются. Сверка связи с предыдущей записью возможна при её последующей загрузке.
+Rebuild the in-memory view and reset outstanding requests. On expansion restart newest first and skip known records. Preserve the signature and predecessor hash at the oldest available record. Check the link when the predecessor arrives.
 
-Сосед не получает команду очистки. Если больше нет ни одной копии блока, расширение срока или фраза восстановления не вернут его. Сохранение доступности старых данных зависит от участников, добровольно хранящих всю историю.
+Never instruct peers to prune. Neither extending a window nor restoring a phrase recovers a lost final copy. Volunteer full archives support long-term availability.

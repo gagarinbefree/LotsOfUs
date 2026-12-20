@@ -1,39 +1,37 @@
-# LotsOfUs. Безопасность и восстановление
+# Security and recovery
 
-## Границы приватности
+## Privacy limits
 
-Приватность первого уровня означает сквозное шифрование содержимого. При репликации блоков видны никнейм отправителя, ключ устройства, идентификатор получателя, время и размер. Наблюдатели могут сопоставить эти данные с сетевой активностью. Устойчивость к блокировкам, конфиденциальность текста и анонимность имеют разные критерии. Приложение поясняет эти ограничения при регистрации.
+Level 1 privacy means end-to-end encryption of message contents. Replicas see the sender's nickname, device key, recipient identifier, timestamp and size. Observers may correlate these with network activity. Resilience to blocking, confidentiality and anonymity have different criteria. Explain these limits at registration. Never promise anonymity or guaranteed delivery.
 
-Не помещать ключи, фразы и содержимое переписки в журналы, тестовые образцы, снимки экрана для CI и отчёты об ошибках. Использовать искусственные тестовые данные. Приватные ключи защищать средствами платформы, личные индексы шифровать. Проверять размеры до выделения памяти, подписи и непрерывность цепочки. Не доверять никнейму как доказательству личности.
+Use only synthetic data. Keep real keys, phrases and messages out of logs, fixtures, CI screenshots and bug reports. Validate sizes before allocation. Verify signatures and chain continuity. Nicknames do not prove identity. Persistent implementations must use platform protection for private keys and encrypt personal indexes.
 
-## Требование к восстановлению
+## Recovery requirements
 
-Пользователь с секретной фразой и доступом к сохранившимся данным сети должен восстановить учётную запись и прочитать последние входящие и исходящие сообщения без старого телефона. Историю загружать с конца в пределах выбранного срока. Новому устройству нужен собственный ключ подписи и новая цепочка. Восстановление не должно создавать вторую ветку прежнего журнала.
+With the secret phrase and surviving network data, a user must be able to recover the account and recent incoming and outgoing messages without the old device. Fetch newest first within the chosen period. Always create a new device signing key and journal so recovery cannot fork the old journal.
 
-Отдельно проверять потерю устройства, утечку фразы, отзыв полномочий, появление старой копии состояния, доступность данных восстановления при коротком окне и невозможность прочитать чужой текст на архивном узле. Утрата последней копии блока необратима.
+Test device loss, phrase disclosure, revocation, stale state, recovery data availability under short retention and the inability of an archive node to read third-party plaintext. Losing the final copy of a block is irreversible.
 
-## Восстановление в первой версии
+The [single-phrase design](docs/adr/0002-recovery.md) requires a warning before the user confirms the backup.
 
-Принят [вариант с одной фразой](docs/adr/0002-recovery.md). Показать при регистрации до подтверждения сохранения фразы следующий текст.
+> Keep your 24 words in a safe place. Anyone who obtains them can access your account and read surviving messages. A PIN or biometrics can protect only this device. If you lose the phrase and access to every device, support cannot recover your account.
 
-> Сохраните 24 слова в безопасном месте. Любой, кто получит эти слова, сможет войти в ваш аккаунт и прочитать сохранившуюся переписку. PIN-код и биометрия защищают только это устройство. Если вы потеряете фразу и доступ ко всем устройствам, восстановить аккаунт через службу поддержки нельзя.
+Require neither the old device nor a separate password. Protect local secrets and never send the phrase to peers. Two clients have opened [prototype records](docs/adr/0004-offline-envelope.md). Review the [HPKE limitations](https://www.rfc-editor.org/rfc/rfc9180.html#section-9.7.4). Platform key storage, revocation and rollback protection are pending. The prototype has had no independent security audit.
 
-Проверить, что приложение не требует старого устройства и дополнительного пароля при восстановлении. Само приложение должно защищать секреты на устройстве. Не передавать фразу соседним узлам.
+## Messenger and the local API
 
-В [прототипе](docs/adr/0004-offline-envelope.md) проверено чтение записей двумя клиентами. Учитывайте [ограничения HPKE](https://www.rfc-editor.org/rfc/rfc9180.html#section-9.7.4). Хранение ключей средствами платформы, отзыв устройства и защита от отката состояния пока не реализованы. Пользуйтесь исключительно синтетическими данными до отдельной проверки безопасности.
+[Registration](docs/adr/0010-registration.md) creates an in-memory device. Users confirm backup manually. Losing focus hides the words and resets the confirmation. The app does not copy them to a clipboard, log or file. Avoid recording the screen or dumping widget trees while words are visible. Dart memory cleanup timing is uncertain.
 
-## Регистрация в приложении
+[Recovery](docs/adr/0011-recovery-ui.md) runs locally. Only enter disposable LotsOfUs test words. Never use a wallet or other application's phrase. Compare the public account ID because another valid phrase opens another account. The app clears input on submission and when switching apps. Third-party keyboard behavior and immediate buffer erasure cannot be guaranteed.
 
-С версии 0.7.1 [регистрация](docs/adr/0010-registration.md) создаёт устройство только в памяти. Пользователь подтверждает сохранение фразы вручную. Потеря фокуса убирает слова с экрана и сбрасывает подтверждение. Приложение не копирует слова в буфер обмена, журнал или файл. Не записывайте экран и не выгружайте дерево виджетов с открытой фразой. Время очистки копий в памяти Dart не гарантируется.
+The optional [Client API process](docs/API.md) trusts its parent. Use private pipes and prohibit request logging, shell arguments containing secrets, shared output files and network forwarding. Anyone with access to the pending backup can recover the account. Confirmation closes access in that session. It cannot revoke copies already made.
 
-В версии 0.7.2 [восстановление](docs/adr/0011-recovery-ui.md) выполняется локально. Вводите исключительно одноразовые слова тестового аккаунта LotsOfUs. Никогда не вводите фразу кошелька или другого приложения. Проверьте прежний публичный идентификатор аккаунта, поскольку другая корректная фраза откроет другой аккаунт. Приложение очищает ввод при смене приложения и отправке. Гарантировать поведение сторонних клавиатур и немедленное стирание всех буферов нельзя.
+## Prototype network mode
 
-## Сетевой режим прототипа
+`--serve` makes available signed records within the selected period, including public metadata, accessible to connected peers. Use a separate test directory. The default listener binds to 127.0.0.1. An external `--listen` address exposes the service on that interface. Enable `--mdns` only when local announcements are acceptable. Consider who can access your data when choosing peers and addresses.
 
-Команда `--serve` предоставляет подключённым участникам доступные подписанные блоки за выбранный период, включая открытые метаданные. Запускайте её с отдельным тестовым каталогом. По умолчанию слушатель привязан к 127.0.0.1. Опция `--listen` с внешним адресом делает сервис доступным через выбранный интерфейс. Не включайте `--mdns`, если нельзя объявлять присутствие в локальной сети. При выборе внешних адресов или явных соседей оцените, кому будут доступны ваши данные.
+PeerId lasts until process restart and identifies a connection peer. Verify account keys separately. [Network profile v1](docs/P2P.md) limits packet sizes. Spam, disk exhaustion and complete isolation from honest peers remain possible.
 
-PeerId действует до перезапуска процесса. Это идентификатор соединения, он не заменяет проверку ключа аккаунта. Обмен по [профилю v1](docs/P2P.md) ограничивает размеры отдельных пакетов, но пока не защищает от спама, переполнения диска или полной изоляции от честных соседей.
+## Local pruning
 
-## Локальная очистка
-
-При выборе короткого срока старые проверенные файлы удаляются с этого устройства, в том числе из уже существующего архива. Убедитесь в правильности системных часов до смены срока. Храните отдельную полную копию для нужных данных. [Локальная очистка](docs/adr/0007-history.md) не отзывает другие копии и не гарантирует стирания всех следов с носителя.
+Choosing a shorter period deletes older verified files locally, including from existing archives. Check the system clock first and keep a separate complete copy of important data. [Local pruning](docs/adr/0007-history.md) cannot revoke remote copies or guarantee secure erasure.

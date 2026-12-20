@@ -45,4 +45,10 @@ foreach ($crate in 'lotsofus_bridge','lotsofus-core') {
     $record = 'name = "' + $crate + '"\r?\nversion = "' + [regex]::Escape($version) + '"'
     if ((Get-ProjectText 'client/rust/Cargo.lock') -notmatch $record) { throw "Bridge lock mismatch for $crate" }
 }
-Write-Output "Release documents match $version"
+$apiVersion = [regex]::Match((Get-ProjectText 'api/Cargo.toml'), '(?m)^version = "([0-9]+\.[0-9]+\.[0-9]+)"').Groups[1].Value
+if (!$apiVersion -or !$readme.Contains("Client API $apiVersion")) {throw 'Update the Client API section in README.md'}
+foreach ($file in 'Cargo.lock','client/rust/Cargo.lock') {
+    $record = 'name = "lotsofus-api"\r?\nversion = "' + [regex]::Escape($apiVersion) + '"'
+    if ((Get-ProjectText $file) -notmatch $record) { throw "API version mismatch in $file" }
+}
+Write-Output "Release documents match $version and Client API $apiVersion"

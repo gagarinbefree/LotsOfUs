@@ -1,17 +1,15 @@
-# ADR 0001. Основа LotsOfUs
+# ADR 0001. Foundations
 
-Статус решения. Принято для разработки.
+Accepted for development.
 
-## Контекст
+## Context and decision
 
-Переписка должна продолжаться при разделении сети. Пользователь выбирает глубину хранения, а новый узел сначала получает свежие сообщения. Между всеми диалогами нет необходимости задавать единый порядок.
+Conversations should survive network partitions. Users choose their retention period and new peers fetch recent messages first. There is no need to order unrelated conversations globally.
 
-## Решение
+Each device signs an independent journal. Replicate every journal within the selected period. Each [format 0.2](../../PROTOCOL.md) block contains one message. Verify links and detect conflicts without global consensus.
 
-Каждое устройство ведёт подписанный журнал. Участники реплицируют все журналы за свой период. Один блок содержит одно сообщение. Применяется [протокол 0.2](../../PROTOCOL.md). Вместо общей цепочки с глобальным консенсусом используются независимые цепочки с проверкой связей и обнаружением конфликтов.
+The Flutter client, console node and simulator share the Rust engine through ports and adapters. Follow the [stack](../../TECH_STACK.md) and [quality rules](../../QUALITY.md), including TDD, SOLID, Material 3 and mandatory static analysis.
 
-Flutter-клиент, консольный узел и симулятор используют общее Rust-ядро через порты и адаптеры. Приняты [стек](../../TECH_STACK.md) и [правила качества](../../QUALITY.md), включая TDD, SOLID, Material 3 и обязательный статический анализ.
+## Consequences
 
-## Последствия
-
-Узлы могут писать данные при разделении сети. Стоимость хранения и передачи зависит от общей активности. Сведения о связях между участниками публичны. Возможность восстановить прошлое зависит от доступности блоков и ключей. Выбор механизма восстановления потребует отдельного решения.
+Devices can write during partitions. Storage and bandwidth depend on total activity. Relationships between participants are public. Recovery depends on available blocks and keys. [ADR 0002](0002-recovery.md) defines recovery.

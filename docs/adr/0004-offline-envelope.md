@@ -1,17 +1,17 @@
-# ADR 0004. Автономный обмен сообщениями в версии 0.2.0
+# ADR 0004. Offline messages
 
-Статус решения. Принято для тестового прототипа. Уточняет [восстановление](0002-recovery.md) и [независимость клиентов](0003-independent-clients.md).
+Accepted for the 0.2.0 test prototype. Extends [recovery](0002-recovery.md) and [independent clients](0003-independent-clients.md).
 
-## Задача и варианты
+## Problem and alternatives
 
-Новый клиент должен читать сообщение из середины архива, включая собственную исходящую переписку. Шифрование ключа только для адресата исключает восстановление отправленной копии. Постоянное хранение двух полных шифротекстов удваивает объём полезных данных. Для тестового профиля выбран один зашифрованный текст с двумя защищёнными копиями ключа.
+A new client must open any available record, including outgoing messages. Encrypting the message key only for the recipient prevents the sender from recovering a sent copy. Keeping two complete ciphertexts doubles payload storage. Store one ciphertext with two protected copies of the key.
 
-## Решение
+## Decision
 
-Идентификатор совпадает с публичным ключом подписи аккаунта. Из одной мнемоники BIP39 выводятся отдельные ключи аккаунта и шифрования. Аккаунт подтверждает ключ конкретного устройства и публичный ключ шифрования. Каждая запись содержит эту привязку для проверки при неполной истории.
+The account signing public key serves as its identifier. Derive separate signing and encryption keys from one BIP39 mnemonic. The account certifies its device key and public encryption key. Each record includes the binding so a partial history can be verified.
 
-Внутри поля M используются HPKE в режиме Base и ChaCha20-Poly1305. Снаружи устройство подписывает запись Ed25519. Поля и байтовые метки зафиксированы в [профиле](../CLIENTS.md). Границы ответственности проверяются двумя реализациями и открытыми тестовыми векторами.
+Field M uses HPKE Base mode and ChaCha20-Poly1305. The device signs the outer record with Ed25519. The [profile](../CLIENTS.md) defines fields and byte labels. Two implementations and public vectors exercise the boundaries.
 
-## Последствия
+## Consequences
 
-Тело M содержит 317 байт служебных данных. Блок занимает 493 байта плюс байты никнейма и открытого сообщения. Обмен не требует работающего сервера. Получение доверенной карточки контакта, хранение ключей на устройстве, отзыв полномочий и сетевое распространение требуют дальнейшей работы. История не защищена от обладателя фразы. Проверки совместимости не являются криптографическим аудитом.
+M adds 317 bytes. A block takes 493 bytes plus nickname and plaintext bytes. Exchange works offline. Trusted contact acquisition, local key storage, revocation and network distribution require further work. Phrase holders can read history. Interoperability tests cannot establish cryptographic security.

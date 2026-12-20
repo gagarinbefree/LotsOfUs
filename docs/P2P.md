@@ -1,86 +1,86 @@
-# LotsOfUs. Обмен между узлами v1
+# LotsOfUs peer exchange v1
 
-Профиль версии приложения 0.7.2 дополняет [блок 0.2](CLIENTS.md) и [файлы LOT v1](LOT.md). Соседи передают по одной подписанной записи в исходном виде. Содержимое локальной таблицы смещений, имена сегментов, ключи для расшифровки и фразы восстановления по сети не передаются.
+The application 0.8.0 profile complements [block 0.2](CLIENTS.md) and [LOT v1](LOT.md). Peers exchange individual signed records unchanged. Keep local offsets, filenames, decryption keys and recovery words off the network.
 
-## Соединение
+## Connection
 
-Используйте libp2p с мультиадресом, который заканчивается на `/p2p/<PeerId>`. Явно указанный PeerId проверяется при подключении. Совместимые транспорты основного узла перечислены ниже.
+Use libp2p multiaddresses ending in `/p2p/<PeerId>`. Verify the specified PeerId on connect.
 
-| Адрес до PeerId | Транспорт |
+| Address before PeerId | Transport |
 |---|---|
-| `/ip4/127.0.0.1/tcp/PORT` | TCP с Noise и мультиплексированием Yamux |
-| `/ip4/127.0.0.1/udp/PORT/quic-v1` | QUIC v1 со встроенными защищёнными потоками |
+| `/ip4/127.0.0.1/tcp/PORT` | TCP with Noise and Yamux |
+| `/ip4/127.0.0.1/udp/PORT/quic-v1` | QUIC v1 with built-in secure streams |
 
-Замените PORT на выбранный порт. При прослушивании порт 0 означает свободный порт, назначенный ОС. Публикуемый в консоли адрес уже содержит выбранный порт. Каждый запуск основного узла создаёт временный PeerId. Этот идентификатор не удостоверяет личность автора сообщения. Настройка `--peer` повторяема, адреса используются для подключения и повторных попыток в рамках процесса.
+Replace PORT with the desired port. Listen port 0 lets the OS allocate one. The console prints the resolved port. A fresh PeerId on each start identifies a connection endpoint independently of the message author. Repeat `--peer` for multiple addresses and reconnection attempts during this process.
 
-По умолчанию узел слушает только TCP на 127.0.0.1. Для обмена между машинами оператор явно выбирает достижимый адрес интерфейса. Опциональный `--mdns` включает стандартное обнаружение libp2p mDNS в локальной сети и попытки прямого соединения с обнаруженными адресами. Обе стороны могут набрать друг друга. Отсутствие mDNS не препятствует явному подключению. Доступ к архиву получают все подключившиеся участники протокола. Приватной группы с контролем доступа здесь нет.
+The default listener uses TCP on 127.0.0.1. Explicitly select a reachable interface for cross-machine tests. Optional `--mdns` enables standard local libp2p mDNS discovery and direct dialing. Both sides may dial. Explicit addresses work without mDNS. Any connected protocol participant can access the retained archive. There is no private group access control.
 
-## Синхронизация по запросу
+## Request synchronization
 
-Для каждого обмена откройте отдельный двунаправленный поток libp2p, согласовав точное имя `/lotsofus/sync/1.0.0`. Запишите один запрос и закройте направление записи. В ответ прочитайте один пакет до EOF. Нет внешней длины, JSON, заголовка LOT или перевода строки. Сервер завершает свою половину потока после отправки ответа. Пустой пакет, неизвестная операция, лишние байты, недопустимая длина или версия означают отказ. Не интерпретируйте ошибку транспорта как пустую страницу.
+Negotiate `/lotsofus/sync/1.0.0` on a fresh bidirectional libp2p stream for each exchange. Write one request, half-close the write side, then read one response to EOF. The server closes its side after replying. Omit outer length, JSON, LOT header and newline. Reject empty packets, unknown operations, trailing bytes, bad lengths and unsupported versions. Never interpret transport failure as an empty page.
 
-В таблицах коды приведены в hex, размеры в байтах. Все целые числа без знака, старший байт первым.
+Codes are hexadecimal. Sizes are bytes. All integers are unsigned big-endian.
 
-### Описание записи K
+### Record descriptor K
 
-| Диапазон | Размер | Источник в подписанном блоке B |
+| Range | Size | Source in signed block B |
 |---|---:|---|
-| [0,4) | 4 | Время отправки UTC в секундах Unix, B[41:45] |
-| [4,12) | 8 | Номер записи от 1, B[33:41] |
-| [12,44) | 32 | Открытый ключ журнала, B[1:33] |
-| [44,76) | 32 | BLAKE3 всего B с подписью |
+| [0,4) | 4 | UTC Unix send time in seconds, B[41:45] |
+| [4,12) | 8 | Sequence starting at 1, B[33:41] |
+| [12,44) | 32 | Public journal key, B[1:33] |
+| [44,76) | 32 | BLAKE3 of all B including signature |
 
-Сравнивайте все 76 байт лексикографически как беззнаковые байты. Порядок выдачи строго убывающий, сначала по времени, затем по номеру, ключу и хешу. Номера одного журнала с одинаковой меткой времени идут от большего к меньшему. Номер может превосходить безопасный диапазон Number в JavaScript. Сравнение байтов устраняет эту проблему.
+Compare all 76 bytes lexicographically as unsigned bytes. Serve strictly descending by time, sequence, key and hash. Within one journal and timestamp, higher numbers come first. Comparing bytes avoids JavaScript Number precision limits.
 
-### Запросы и ответы
+### Requests and responses
 
-| Запрос | Размер | Ответ |
+| Request | Size | Expected response |
 |---|---:|---|
-| `00` | 1 | Первая страница |
-| `00` + K | 77 | Страница строго меньше K, независимо от наличия K у сервера |
-| `01` + K | 77 | Блок точно с таким K или код отсутствия |
+| `00` | 1 | First page |
+| `00` + K | 77 | Page strictly below K even if the server lacks K |
+| `01` + K | 77 | Exact block or missing response |
 
-| Ответ | Размер | Значение |
+| Response | Size | Meaning |
 |---|---:|---|
-| `02` + подряд идущие K | 1 + 76 × N | Страница из N описаний, от 0 до 16 |
-| `03` + B | 495..65 967 | Один блок 0.2 из 494..65 966 байт |
-| `04` | 1 | Запрошенного блока нет |
+| `02` + concatenated K values | 1 + 76 × N | Page of 0 through 16 descriptors |
+| `03` + B | 495..65967 | One block 0.2 of 494..65966 bytes |
+| `04` | 1 | Requested block unavailable |
 
-Установите границы чтения до накопления пакета. Максимум запроса равен 77 байтам, ответа 65 967 байтам. У эталонного узла тайм-аут запроса 10 секунд, до восьми одновременно обрабатываемых потоков запросов на соединение и один активный обход на соседа.
+Bound reads before accumulation to 77 request bytes and 65,967 response bytes. The reference node allows ten seconds per request, up to eight concurrent request streams per connection and one active scan per peer.
 
-### Алгоритм клиента
+### Client algorithm
 
-1. Подключившись, начните с `00`. Обе стороны могут независимо начать обход. Примите только страницу правильной длины со строго убывающими K без нулевых номеров. Если задана граница, первый K должен быть меньше неё.
-2. Запомните последний K страницы, включая пропущенные записи. Сравните с локальным набором проверенных K. Для прототипа пропускайте время больше местного Unix-времени плюс 300 секунд. Повторный обход сможет подобрать блок позже. Время соседа не изменяет локальные часы.
-3. По очереди запросите неизвестные K с помощью `01`. Обрабатывайте `04` как отсутствие у данного соседа. При `03` сначала проверьте подписи и привязку, заново вычислите K из полученного блока, сравните все 76 байт с запросом и повторно проверьте время.
-4. Перед сохранением проверьте соседние номера, отправителя, порядок времени и хеши согласно [правилам архива](LOT.md). Повтор не дописывайте. При конфликте сохраните прежнюю запись и прервите обход этого соседа. При некорректном ответе, тайм-ауте или разрыве отбросьте незавершённый запрос. Уже принятые блоки сохраняются.
-5. Если на странице 16 элементов, запросите следующую через `00` и последний K. Более короткая страница завершает текущий обход. Пустой ответ `02` допустим. Объявление соседа не доказывает полноту истории.
-6. Основной узел каждые 10 секунд начинает новый обход свободных соединений. Это позволяет найти изменения во время обхода и восстановить пропущенные объявления. Передаются повторные описания записей. Сами известные блоки не запрашиваются повторно при очередном обходе. При параллельной доставке из разных источников возможны повторы в пути.
+1. Start with `00` on connect. Both sides may independently start a scan. Validate the entire page length, strictly decreasing descriptors and nonzero sequences. The first K must be below any supplied cursor.
+2. Keep the final K as the cursor even when skipping records. Compare with verified local descriptors. Skip timestamps more than 300 seconds beyond local Unix time. A later scan can retrieve them. Never set the local clock from peer time.
+3. Request unknown K values sequentially with `01`. Treat `04` as missing at this peer. For `03`, verify signatures and binding, recompute K, compare all 76 bytes to the request and recheck time.
+4. Before storing, validate adjacent numbers, sender, time and hashes under [archive rules](LOT.md). Suppress duplicates. Preserve existing records and stop scanning the peer on conflict. Discard pending requests on invalid response, timeout or disconnect. Keep accepted blocks.
+5. For 16 descriptors request another page with `00` and the last K. A shorter page ends this scan. A single byte `02` is a valid empty page. A peer's inventory cannot establish global completeness.
+6. Every ten seconds the reference node begins another scan on idle connections. This catches changes during scans and missed announcements. Descriptors repeat, but known blocks are skipped. Concurrent transfers can still deliver duplicates.
 
-### Ограничение по дням с версии приложения 0.5.0
+### Day limits since 0.5.0
 
-Формат пакета не изменён. Выбранный срок не передаётся по сети. Обе стороны соединения могут хранить разные интервалы. Используйте [формулу границы UTC](adr/0007-history.md) и следующие правила.
+The wire format stays unchanged. Each side chooses a local period without sending that setting. Apply the [UTC cutoff](adr/0007-history.md).
 
-- Сервер исключает записи до границы из списка доступных K. На точный запрос старого K отвечает `04`, даже если часть файла сохранена для диагностики.
-- Получатель проверяет всю страницу, но запрашивает только отсутствующие записи в своём интервале. Если страница содержит время строго меньше границы, обработайте доступный префикс и завершите обход без запроса следующей страницы. Описания более старых записей могут оказаться на последней полученной странице.
-- При изменении срока отмените прежние курсоры. При получении ответа снова сверьте дату с действующей границей. Игнорируйте устаревшие ответы и старые публикации GossipSub. На расширении повторите обход с первой страницы.
-- Отсутствие доступных записей у конкретного соседа не доказывает, что история полна. Клиенты 0.4.0 продолжают работать, но не умеют применять срок локально.
+- Omit expired descriptors from inventory and return `04` for exact requests outside the window, including records in files kept for diagnosis.
+- Validate the whole page. Fetch missing in-window blocks only. If any timestamp is strictly below the cutoff, process the eligible prefix and stop without requesting another page.
+- Changing retention invalidates cursors. Check responses against the current cutoff again. Ignore outdated responses and old GossipSub messages. Restart at page one after extending the window.
+- One peer may have no records for the requested period. Version 0.4.0 peers remain compatible but cannot apply a local window.
 
-## Новые сообщения
+## New messages
 
-Подпишитесь на тему GossipSub с буквальным именем `/lotsofus/blocks/1.0.0`. Тело сообщения равно B. Идентификатор сообщения равен 32 сырым байтам BLAKE3(B). В оболочке GossipSub не заполняйте автора, порядковый номер, ключ и подпись (StrictNoSign). Подпись устройства внутри B обязательна. Настройка оболочки не скрывает сетевые адреса и поля B. Основной узел ограничивает размер пакета GossipSub 70 000 байтами.
+Subscribe to the literal GossipSub topic `/lotsofus/blocks/1.0.0`. Use B as payload and the 32 raw BLAKE3(B) bytes as message ID. Leave author, sequence, key and signature absent in the GossipSub wrapper (StrictNoSign). The device signature inside B is mandatory. Network addresses and public block fields remain visible. The reference GossipSub packet limit is 70,000 bytes.
 
-При локальном импорте в работающий узел сохраните B до публикации. При получении по GossipSub проверьте B и цепочку до разрешения дальнейшей пересылки. Отсутствие подключённых подписчиков или потерю объявления компенсирует очередной обход. Не публикуйте заново всю догруженную историю.
+Store a local import before publishing. Verify incoming B and chain links before authorizing forwarding. Later scans cover missed announcements and times without subscribers. Do not republish a whole backfill.
 
-## Независимая проверка
+## Independent tests
 
-[Векторы](../interop/vectors.json) фиксируют обмен на `bobToAliceHex`. Все поля с суффиксом Hex требуется декодировать в байты.
+[Vectors](../interop/vectors.json) use `bobToAliceHex`. Decode all Hex fields to bytes.
 
-| Вход | Ожидаемые байты |
+| Input | Expected bytes |
 |---|---|
 | `syncFirstHex` | `syncPageHex` |
 | `syncNextHex` | `02` |
 | `syncGetHex` | `syncBlockHex` |
-| `syncGetHex` при пустом архиве | `syncMissingHex` |
+| `syncGetHex` with an empty archive | `syncMissingHex` |
 
-[JavaScript](../interop/sync.mjs) служит компактным примером для заранее проверенных тестовых данных. [Сквозной тест](../interop/network.test.mjs) проверяет запросы, ответы и публикации в обе стороны через TCP с Noise и Yamux. QUIC проверяется двумя процессами Rust. Независимый клиент может использовать только запросы и обойтись без мгновенных объявлений. Версии протоколов согласуются независимо. При несовместимом изменении требуется новое имя протокола или темы.
+The [JavaScript codec](../interop/sync.mjs) illustrates the exchange on preverified fixtures. The [integration test](../interop/network.test.mjs) checks requests, responses and publication both ways over TCP with Noise and Yamux. QUIC tests use two Rust processes. A compatible client may support requests alone and forgo immediate announcements. Negotiate protocol versions independently. Breaking changes require a new protocol or topic name.

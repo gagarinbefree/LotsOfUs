@@ -1,9 +1,10 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show ExternalLibrary;
 
-import 'nickname.dart';
+import 'client_api.dart';
 import 'src/rust/api.dart' as api;
 import 'src/rust/frb_generated.dart';
 
@@ -19,7 +20,7 @@ String packagedLibraryPath({
 ///
 /// Returns the validator on a matching bridge or null if initialization fails.
 /// No details from the loader or the device filesystem reach the UI.
-Future<AccountCore?> openNativeCore({String? libraryPath}) async {
+Future<ClientApi?> openNativeCore({String? libraryPath}) async {
   try {
     final path =
         libraryPath ??
@@ -28,16 +29,28 @@ Future<AccountCore?> openNativeCore({String? libraryPath}) async {
           windows: Platform.isWindows,
         );
     await RustLib.init(externalLibrary: ExternalLibrary.open(path));
-    return const _RustCore();
+    const client = _RustCore();
+    return client.version.startsWith('1.') ? client : null;
   } on Object {
     return null;
   }
 }
 
 /// Keep the generated DTO private to the infrastructure adapter.
-final class _RustCore implements AccountCore {
+final class _RustCore implements ClientApi {
   /// Create a stateless adapter for the already initialized library.
   const _RustCore();
+
+  /// Return the contract version compiled into the loaded library.
+  @override
+  String get version => api.apiVersion();
+
+  /// Forward [records] and map rejected blocks to the public error type.
+  @override
+  Stream<String> verifiedNicknames(List<Uint8List> records) =>
+      api.verifiedNicknames(records: records).handleError((Object error) {
+        throw const InvalidBlock();
+      });
 
   /// Pass [input] unchanged to Rust and return the two editor fields.
   @override

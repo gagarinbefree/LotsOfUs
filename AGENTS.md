@@ -1,50 +1,50 @@
-# LotsOfUs. Обязательные правила работы
+# LotsOfUs project rules
 
-Эти правила действуют для всего проекта и будущих сессий. Решения согласованы с владельцем проекта. Соблюдай их при планировании, реализации и ревью. Новые явные решения владельца отражай в соответствующих документах. Не запрашивай повторное согласование уже принятых решений.
+These decisions apply to the entire project and future sessions. Use them in planning, implementation and review. Record new explicit decisions in the relevant documentation. Do not ask for approval again for decisions the owner has already made.
 
-## Перед изменениями
+## Before editing
 
-- По указанию владельца все симуляторы собирай и запускай только в Docker на Linux. На рабочей машине владельца используй только узел из `git config --local --get lotsofus.simulatorHost`. Не публикуй значение и не меняй его без указания владельца. Другие разработчики используют Docker на своём Linux по [инструкции](simulator/README.md). Местные исходники редактируй в рабочей папке. Для симулятора используй `tools/simulator.ps1` по SSH. Не отправляй на сервер ключи, реальные архивы или пользовательские настройки. На других машинах при сборке, тестировании, Clippy и проверке покрытия Rust исключай `lotsofus-simulator`. Нативный мост проверяй отдельно в `client/rust`. Не запускай сборку симуляторов на публичных исполнителях CI.
+- Build and run all simulators exclusively in Docker on Linux. On the owner's workstation use the host from `git config --local --get lotsofus.simulatorHost` through `tools/simulator.ps1` over SSH. Never publish or change the value without instructions. Other developers use Docker on their own Linux machine as described in the [simulator guide](simulator/README.md). Edit local sources in this checkout. Send only the allowlisted inputs. Never transfer keys, real archives or user settings. Exclude `lotsofus-simulator` from Rust builds, tests, Clippy and coverage everywhere else, including public CI. Test the native bridge separately in `client/rust`.
+- On the owner's Windows machine install tools directly under the directory from `git config --local --get lotsofus.windowsTools`, without adding a LotsOfUs subdirectory. Keep sources and build outputs in the project workspace.
+- Read [PROTOCOL.md](PROTOCOL.md) and [QUALITY.md](QUALITY.md). Consult the [architecture](ARCHITECTURE.md), [stack](TECH_STACK.md), [security requirements](SECURITY.md) and [contribution process](CONTRIBUTING.md) for the task.
+- Follow the [roadmap](ROADMAP.md) and [decisions](docs/adr/0001-foundations.md). Distinguish accepted requirements from implemented features.
+- Use English for project files, documentation, examples, comments, UI and diagnostics. Preserve multilingual user input and interoperability fixtures. Use UTF-8. Avoid U+2014, U+00AB and U+00BB in text, responses and progress updates. Use straight double quotes.
 
-- На рабочей машине Windows новые инструменты устанавливай в каталог из `git config --local --get lotsofus.windowsTools` без подкаталога LotsOfUs. Исходники и результаты сборки оставляй в рабочей папке проекта.
+## Repository and API
 
-- Прочитай [PROTOCOL.md](PROTOCOL.md) и [QUALITY.md](QUALITY.md). Сверься с [архитектурой](ARCHITECTURE.md), [стеком](TECH_STACK.md), [требованиями безопасности](SECURITY.md) и [процессом разработки](CONTRIBUTING.md) по теме задачи.
-- Учитывай [план](ROADMAP.md) и [принятые решения](docs/adr/0001-foundations.md). Различай согласованные требования и фактическую готовность кода.
-- В ответах, сообщениях о ходе работы и подготавливаемых текстах не используй символы U+2014, U+00AB и U+00BB. Для кавычек используй прямые двойные кавычки. Сохраняй текстовые файлы в UTF-8.
+- Keep Core and Messenger in the single [LotsOfUs repository](https://github.com/gagarinbefree/LotsOfUs). Flutter stays in `client/`. Do not split Git history or introduce another remote.
+- The [public client API](docs/API.md) is the exclusive route from Messenger to Core. Expose a use case through `api/` before using it in a client. Keep Flutter and its generator out of the public Rust library. The bridge adapts transport types only. Do not depend directly on engine types, private files or cryptographic libraries from the client. Check the boundary with `tools/check-client-api.ps1`.
+- Keep all official client operations available to third-party clients. Document public methods, inputs, outputs, errors, lifecycle and compatibility. Test contracts and an independent caller. Version the API independently from the application and wire formats.
+- Developers must also be able to implement a compatible client in any language without Flutter, Rust, FFI or reading reference sources. Follow [ADR 0003](docs/adr/0003-independent-clients.md). When an external contract changes, update the language-neutral specification, version, compatibility rules, reference vectors and bidirectional tests in a second language. Cover identity, encryption, blocks, LOT files, sync and P2P. Check interoperability in CI. Claim only verified levels of support.
 
-## Что сохранять
+## Product invariants
 
-- Главная цель проекта состоит в устойчивости переписки к блокировкам, отключениям и разделению сети. Приложение работает локально без обязательного центрального сервера. Не обещай анонимность или гарантированную доставку.
-- На каждое устройство приходится отдельная цепочка. Одно сообщение образует один подписанный блок. Соблюдай формат 0.2, расширение `.lot`, полные ключи и подписи, обязательный никнейм в каждом блоке и открытое время UTC. Приватность первого уровня. Содержимое шифруется для участников переписки.
-- Храни сообщения в сегментах [LOT v1](docs/LOT.md). По решению владельца пока работаем без SQLite, другой базы и дискового индекса. Таблицу смещений строй только в оперативной памяти при открытии архива. Возможное изменение описано в [ADR 0005](docs/adr/0005-archive.md).
-- Реплицируй все журналы за выбранное число дней или всю историю. Синхронизация идёт от новых записей к старым. Локальная очистка по сроку не отзывает чужие копии. Майнинг, комиссии и удаление сообщений не предусмотрены. Антиспам отложен.
-- Применяй [срок истории](docs/adr/0007-history.md) локально для всех журналов. Без явного выбора срок не ограничен. N календарных дней UTC включают сегодняшний день. При сокращении проверяй старые сегменты перед очисткой, сохраняй повреждённые части для диагностики и не удаляй данные соседей. Проверяй смену срока только на временных тестовых архивах.
-- Соблюдай [сетевой профиль v1](docs/P2P.md) и [ADR 0006](docs/adr/0006-p2p.md). Входящие блоки проверяй до сохранения и пересылки. По умолчанию слушай только loopback. Не включай публичное обнаружение или mDNS без явного выбора пользователя. Проверяй совместимость и восстановление после разрыва на отдельных процессах.
-- Для первой версии принято [восстановление по 24 словам BIP39](docs/adr/0002-recovery.md). Одной фразы и доступных в сети данных достаточно для возврата аккаунта, входящих и исходящих сообщений. Не требуй дополнительного пароля или прежнего устройства. Предупреждай о последствиях кражи фразы. Тестовый профиль задан в [docs/CLIENTS.md](docs/CLIENTS.md). Совместимость двух реализаций не заменяет проверку безопасности.
+- Keep communication usable through blocking, outages and partitions. Work locally without a mandatory central server. Do not promise anonymity or guaranteed delivery.
+- Each device has a separate chain. One signed block holds one message. Preserve format 0.2, the `.lot` extension, full keys and signatures, mandatory nickname in each block and public UTC timestamp. Level-one privacy encrypts message contents for the participants.
+- Use [LOT v1](docs/LOT.md) segments. Do not introduce SQLite, another database or a disk index. Build offsets in memory at archive open. See [ADR 0005](docs/adr/0005-archive.md) for a possible future change.
+- Replicate every journal for the chosen number of days or all available history. Fetch newest first. Local expiry cannot retract other copies. No mining, fees or message deletion. Spam prevention is deferred.
+- Apply [retention](docs/adr/0007-history.md) locally across all journals. Default to unlimited. N UTC calendar days include today. Verify old segments before pruning. Keep damaged parts for diagnosis and never delete peer data. Test changes only on disposable archives.
+- Follow [P2P v1](docs/P2P.md) and [ADR 0006](docs/adr/0006-p2p.md). Verify incoming blocks before storing or forwarding. Default to loopback. Public discovery and mDNS require explicit user choice. Test compatibility and reconnection across separate processes.
+- Use [24-word BIP39 recovery](docs/adr/0002-recovery.md). The phrase and available network data must restore the account and both directions of history. Require neither a second password nor the original device. Warn about phrase theft. Use the [test profile](docs/CLIENTS.md). Interoperability does not constitute a security audit.
 
-## Как работать
+## Workflow
 
-- Пока владелец работает один, его изменения после применимых проверок публикуй непосредственно в main без отдельной ветки и Pull Request. Сторонние участники вносят изменения через Pull Request. С появлением первого стороннего контрибьютера верни общий процесс с отдельными ветками и ревью. Не перезаписывай общую историю.
-- TDD обязателен для изменений поведения. Сначала напиши тест и проверь причину падения, затем реализуй поведение, добейся прохождения теста и проведи рефакторинг. Для дефекта начни с воспроизводящего теста.
-- Применяй SOLID, DRY, KISS, YAGNI, Clean Architecture, порты и адаптеры, внедрение зависимостей, Offline First, Security by Design и защитное программирование.
-- Правила протокола и хранения реализуй один раз в Rust. Flutter использует Material 3, Riverpod и типизированный мост. Клиент, консольный узел и симулятор используют общее ядро.
-- Запускай применимые проверки из QUALITY.md. Не ослабляй анализаторы, тесты и эталоны ради зелёной сборки. Не раскрывай секреты и переписку в логах, тестовых данных и отчётах.
-- При изменении протокола проверяй совместимость и обновляй спецификацию. Существенные архитектурные решения документируй в ADR. Отражай заметные изменения в CHANGELOG.md.
-- Перед завершением проверь результат, перечисли выполненные проверки и явно отметь непройденные или недоступные проверки и оставшиеся ограничения.
+- While the owner works alone, push the owner's changes directly to main after checks without a separate branch or Pull Request. External contributors submit Pull Requests. Once the first external contributor joins, use shared branches and review for the owner too. Never rewrite shared history.
+- Use TDD for behavior changes. Write and run the test first, confirm why it fails, implement the smallest passing change, then refactor and rerun. Start bug fixes with a reproduction.
+- Apply SOLID, DRY, KISS, YAGNI, Clean Architecture, ports and adapters, dependency injection, offline-first design, security by design and defensive programming.
+- Implement protocol and storage rules once in Rust. Flutter uses Material 3, Riverpod and a typed bridge. The app, CLI and simulator share the engine.
+- Between stages run the applicable tests, static checks and builds in [QUALITY.md](QUALITY.md). Do not weaken analyzers, tests or vectors to pass. Keep secrets and correspondence out of logs, fixtures and reports.
+- Update specifications and check compatibility for protocol changes. Record significant architecture decisions in ADRs and notable changes in CHANGELOG.md.
+- Verify results before finishing. Report checks, failures, unavailable tests and remaining limitations.
 
-## Независимые клиенты на других языках
+## Versions and README order
 
-- Обязательное требование владельца проекта для всех этапов закреплено в [ADR 0003](docs/adr/0003-independent-clients.md). Другие разработчики должны иметь возможность создать свой совместимый клиент на любом языке и стеке без Flutter, Rust, FFI и чтения исходников основного приложения.
-- При изменении любого внешнего контракта обновляй независимую от языка спецификацию, версию, правила совместимости, эталонные векторы и двусторонние тесты на другом языке. Это касается идентичности, шифрования, блоков, файлов LOT, синхронизации и P2P. Проверяй совместимость в CI. Не объявляй непроверенные уровни реализованными.
+- Rewrite the root README for actual capabilities with every release. Review all commands, examples, links, restrictions and migration notes. A version bump alone is insufficient. Include the update in the same commit or Pull Request.
+- All README files and UI text must be in English. Device locale must not switch the interface language. Allow nicknames in every writing system. Preserve spelling, case and Unicode composition. Limit names to 255 UTF-8 bytes after trimming surrounding whitespace.
+- Start the root README with "Users" covering features, startup, privacy and limitations. Follow with "Developers" covering builds, tests, architecture and independent clients. Finish with "Contributors" and a link to [CONTRIBUTING.md](CONTRIBUTING.md).
+- Synchronize application versions in Cargo.toml, Cargo.lock, client/rust/Cargo.toml, client/rust/Cargo.lock, client/pubspec.yaml, interop/package.json, interop/package-lock.json, README.md and CHANGELOG.md. Keep the API version consistent in its manifest and both lockfiles. Version the protocol separately. Review component READMEs and run `tools/check-release.ps1`.
 
-## Новая версия и порядок README
+## Documentation in code
 
-- После каждой новой версии обязательно перепиши корневой README.md под её фактические возможности. Пересмотри весь текст, команды, примеры, ссылки, ограничения и сведения о миграции. Замены номера версии недостаточно. Включай обновление в тот же коммит или Pull Request, что и выпуск.
-- Все файлы README в проекте и весь пользовательский интерфейс пиши только на английском. Локаль устройства не переключает язык интерфейса. Никнеймы принимаются на любом языке и в любой письменности. Не заменяй буквы, не меняй регистр и не нормализуй состав Unicode. Граница составляет 255 байт UTF-8 после удаления пробельных символов по краям.
-- Сначала раздел "Users" с возможностями, запуском, приватностью и ограничениями. Затем "Developers" со сборкой, тестами, архитектурой и совместимостью сторонних клиентов. Последний раздел "Contributors" с порядком внесения изменений и ссылкой на CONTRIBUTING.md.
-- Синхронизируй версию приложения в Cargo.toml, Cargo.lock, client/rust/Cargo.toml, client/rust/Cargo.lock, client/pubspec.yaml, interop/package.json, interop/package-lock.json, README.md и CHANGELOG.md. Формат протокола версионируется отдельно. Обновляй затронутые локальные README. Проверь tools/check-release.ps1 и примени схему из CONTRIBUTING.md.
-
-## Комментарии в коде
-
-- Пиши содержательные комментарии на английском для каждой функции, метода, конструктора, класса, интерфейса, trait, структуры, перечисления, типа и модуля, включая приватные объявления, утилиты и тесты. В комментарии каждой функции, метода и конструктора описывай назначение, каждый параметр по имени и возвращаемый результат. Для асинхронных функций поясни результат завершения. Укажи существенные ошибки и побочные эффекты. Для функций без параметров или результата опиши выполняемое действие. Не выдавай один пересказ сигнатуры за документацию. Для публичного API используй формат документации языка. Сохраняй это правило при ревью.
-- Не редактируй вручную сгенерированные файлы и исходники зависимостей. Остальную документацию вне README веди на русском языке, если владелец не указал иное.
+- Write meaningful English comments for every handwritten function, method, constructor, class, interface, trait, struct, enum, type and module, including private declarations, utilities and tests. Explain every parameter by name, the return value or asynchronous completion, important errors and side effects. For a function without parameters or a return value, describe its action. Do not simply repeat a signature. Use language-native documentation for public APIs. Check compliance in review.
+- Never hand-edit generated files or dependency sources.
