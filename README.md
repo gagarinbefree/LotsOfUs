@@ -1,12 +1,12 @@
-# LotsOfUs 0.17.0
+# LotsOfUs 0.18.0
 
 ## Users
 
 LotsOfUs is a prototype messenger for communities that want to keep a shared encrypted history available through outages. Each participating device can retain all journals for a chosen period or keep a complete archive. No mining or transaction fees are involved.
 
-Messenger 0.17.0 can reconnect to a selected peer, update an open conversation and keep a chosen number of days of local history. **Networking starts only when you choose Start network.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
+Messenger 0.18.0 can retrieve surviving conversations on a replacement device. **Starting the network or starting history recovery requires your explicit action.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
 
-**Upgrading.** You can reopen saved devices from 0.9.0 through 0.16.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
+**Upgrading.** You can reopen saved devices from 0.9.0 through 0.17.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
 
 ### Find nearby nodes
 
@@ -28,6 +28,15 @@ Start **Peer network** and turn on **Background sync** while the app is visible.
 
 Turn off the switch to end the service, or use **Stop network** to close connections too. Closing the task or restarting the device ends the service. It never starts at boot. Keep the app open on Windows.
 
+### Recover messages on a replacement device
+
+1. Choose **Restore account** and enter the 24 words privately. Check the original account ID, then choose **Remember this device**. The new journal ID will differ.
+2. Open **Recover history**. Set **History settings** before connecting if you only want recent days. The default keeps everything available.
+3. Enter a peer's full reachable address, including its peer ID. Choose **Start recovery**. This starts a loopback listener if necessary and requests a connection without enabling discovery.
+4. Open **Conversations** as messages arrive. The block count covers all journals. The conversation count covers readable threads with messages. Neither count proves that the history is complete. Try another archive peer if records are missing. Obtain a public contact card again to reply.
+
+Closing the page leaves synchronization running. Choose **Stop network** to disconnect. The phrase stays local. A peer can only provide records it still holds.
+
 ### Create a test account
 
 Use a disposable LotsOfUs account. You can create one offline and restore it from 24 words on Windows or Android. **Saving keys is optional.** Keep a written backup before closing the app. Never enter a wallet seed or a phrase from another service.
@@ -48,7 +57,7 @@ Anyone with those words can use your account and read surviving messages. A PIN 
 2. Enter the words with spaces between them. The field masks them by default. Switching away from the app clears the field. Check the word counter and select **Restore**.
 3. Compare the **Public account ID** with the one from registration. It should match. The **Device journal ID** should be different. Each restoration creates an independent signing key and starts a fresh journal.
 
-A rejected phrase leaves you on the form with an empty field. A different valid phrase opens a different account. The app cannot determine which account you intended. Recovery works offline and does not download names or messages. The phrase restores access to available records but cannot recreate missing data. To retrieve surviving history, save the new device and connect to a peer holding those records.
+A rejected phrase leaves you on the form with an empty field. A different valid phrase opens a different account. The app cannot determine which account you intended. Restoring the identity works offline. Downloading history is a separate step. The phrase restores access to available records but cannot recreate missing data. To retrieve surviving history, save the new device and connect to a peer holding those records.
 
 ### Remember or forget a device
 

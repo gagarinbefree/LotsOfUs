@@ -1,4 +1,4 @@
-# LotsOfUs client 0.17.0
+# LotsOfUs client 0.18.0
 
 ## Public API
 
@@ -22,7 +22,7 @@ With an empty store, the Windows and Android apps show an English nickname edito
 
 **Restore account** opens a separate form on the first screen. No nickname or password is required. Enter the 24 English words from a disposable LotsOfUs backup. The editor masks the input, counts words and clears on focus loss or submission. Rust accepts extra whitespace, rejects inputs beyond 1024 UTF-8 bytes and validates the phrase. A rejected request creates no account.
 
-Compare the displayed public account ID with the original. Every restoration gets a different journal ID. A different valid phrase opens a different identity. Recovery does not fetch the nickname or message history. Use **Remember this device** to keep both IDs across restarts or **End session** for temporary use. Anyone who obtains the words can restore the account and read surviving history. Never use real credentials or sensitive data in this prototype. The [command-line node](../README.md) provides peer synchronization and history settings.
+Compare the displayed public account ID with the original. Every restoration gets a different journal ID. A different valid phrase opens a different identity. Restoring an identity alone does not fetch a nickname or messages. Use **Remember this device** to keep both IDs across restarts or **End session** for temporary use. Anyone who obtains the words can restore the account and read surviving history. Never use real credentials or sensitive data in this prototype. Choose **Recover history** on a saved device. Check the retention window before entering a peer address and selecting **Start recovery**. Open **Conversations** to read available threads. The total includes encrypted records for other accounts. Use **Stop network** to disconnect.
 
 ## Local messaging
 

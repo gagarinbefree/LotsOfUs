@@ -10,6 +10,7 @@ import 'client_api.dart';
 import 'chat.dart';
 import 'network.dart';
 import 'history.dart';
+import 'retrieve.dart';
 import 'l10n/generated/strings.dart';
 
 /// Show public archive counters separately from the active signing journal.
@@ -140,6 +141,23 @@ class _ArchivePanelState extends State<ArchivePanel> {
     }
   }
 
+  /// Start the guided retrieval screen for the current attachment. Complete
+  /// after refreshing the local listener and archive without closing either.
+  Future<void> _retrieve() async {
+    final session = widget.session;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => RetrievePage(
+          archive: session,
+          network: session as NetworkSession,
+          messages: session as MessagingSession,
+          history: session as HistorySession,
+        ),
+      ),
+    );
+    await _refresh();
+  }
+
   /// Open listener settings for [session] and finish after refreshing the archive card.
   Future<void> _network(NetworkSession session) async {
     await Navigator.of(context).push<void>(
@@ -220,6 +238,15 @@ class _ArchivePanelState extends State<ArchivePanel> {
                   onPressed: () => _network(widget.session as NetworkSession),
                   icon: const Icon(Icons.hub_outlined),
                   label: Text(_running ? text.networkActive : text.network),
+                ),
+              if (report != null &&
+                  widget.session is NetworkSession &&
+                  widget.session is HistorySession &&
+                  widget.session is MessagingSession)
+                OutlinedButton.icon(
+                  onPressed: _retrieve,
+                  icon: const Icon(Icons.cloud_download_outlined),
+                  label: Text(text.retrieve),
                 ),
               if (report != null && widget.session is HistorySession)
                 HistoryButton(

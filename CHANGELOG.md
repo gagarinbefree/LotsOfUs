@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.18.0. Recover available history from peers
+
+- Added a guided history download after offline account restoration. Choose a retention window and a pinned peer. The screen reports verified blocks and readable conversations separately.
+- Added clean-device tests with a new journal, the original session closed and both directions of a conversation surviving on a peer. Client API 1.7.0 and storage formats are unchanged.
+
 ## 0.17.0. Android background sync
 
 - Added an opt-in Android foreground service for a running peer session. Message activity notifications contain no sender, endpoint or message data. The service ends with the task and does not auto-start.

@@ -10,8 +10,37 @@ final class _Session extends Fake
     implements
         ArchiveSession,
         MessagingSession,
-        NetworkSession,
+        BootstrapSession,
         HistorySession {
+  bool online = true;
+  int attempt = 0;
+
+  /// Record a direct [listen] request with [peers] and no automatic [discover].
+  /// Return running state only after all addresses have been accepted.
+  @override
+  Future<NetworkSnapshot> bootstrap({
+    required String? listen,
+    required bool discover,
+    required List<String> peers,
+  }) async {
+    expect(listen, isNull);
+    expect(discover, isFalse);
+    if (peers.single != 'source') {
+      throw const ArchiveException('INVALID_ADDRESS');
+    }
+    online = true;
+    return networkStatus();
+  }
+
+  /// Count a new retry pin for the test [address]. Complete after acceptance.
+  @override
+  Future<void> connect(String address) async {
+    if (address != 'source') {
+      throw const ArchiveException('NETWORK_UNAVAILABLE');
+    }
+    attempt++;
+  }
+
   /// Return the default policy for this synthetic archive.
   @override
   Future<String> historyDays() async => 'all';
@@ -25,7 +54,7 @@ final class _Session extends Fake
   @override
   Future<NetworkSnapshot> networkStatus() async => state == "offline"
       ? throw const ArchiveException("ARCHIVE_CLOSED")
-      : (running: true, addresses: <String>[], peers: 1);
+      : (running: online, addresses: <String>[], peers: online ? 1 : 0);
 
   /// Return no local conversations so the page can render its empty state.
   @override
@@ -126,6 +155,38 @@ void main() {
       expect(find.textContaining(entry.value), findsOneWidget);
     }
     expect(session.closes, 5);
+    session.online = false;
+    await tester.tap(find.text('Recover history'));
+    await tester.pumpAndSettle();
+    expect(find.text('Readable conversations: 0'), findsOneWidget);
+    final start = find.text('Start recovery');
+    await tester.tap(start);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('valid peer address'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'source');
+    await tester.tap(start);
+    await tester.pumpAndSettle();
+    expect(session.online, isTrue);
+    await tester.enterText(find.byType(TextField), 'source');
+    await tester.tap(start);
+    await tester.pumpAndSettle();
+    expect(session.attempt, 1);
+    await tester.tap(find.text('History settings'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    session.state = 'offline';
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    session.state = 'empty';
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Verified blocks across all journals: 14'),
+      findsOneWidget,
+    );
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Conversations'));
     await tester.pumpAndSettle();
     expect(find.text('Start a conversation'), findsOneWidget);

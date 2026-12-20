@@ -225,6 +225,19 @@ void main() {
     await _press(tester, 'Forget this device');
     await _press(tester, 'Forget');
     expect(find.text('Your nickname'), findsOneWidget);
+    // A replacement device has neither the previous archive nor its credential.
+    final fresh = await Directory.systemTemp.createTemp('lots-recovered-');
+    addTearDown(() => fresh.delete(recursive: true));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      app.MainApp(
+        validator: core,
+        storage: core,
+        slot: slot,
+        archiveRoot: fresh.path,
+      ),
+    );
+    await tester.pumpAndSettle();
     await _press(tester, 'Restore account');
     await tester.enterText(field, 'abandon ' * 24);
     await tester.pumpAndSettle();
@@ -240,6 +253,33 @@ void main() {
     expect(find.byType(TextField), findsNothing);
     await _press(tester, 'End session');
     await _press(tester, 'Leave');
+    await _press(tester, 'Restore account');
+    await tester.enterText(field, backup);
+    await tester.pumpAndSettle();
+    await _press(tester, 'Restore');
+    await _press(tester, 'Remember this device');
+    await _press(tester, 'Recover history');
+    await _waitFor(tester, find.text('Verified blocks across all journals: 0'));
+    await tester.enterText(
+      find.byKey(const ValueKey('history-source')),
+      endpoint,
+    );
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await _press(tester, 'Start recovery');
+    await _waitFor(tester, find.text('Verified blocks across all journals: 2'));
+    await _waitFor(tester, find.text('Readable conversations: 1'));
+    await _press(tester, 'Conversations');
+    await _waitFor(tester, find.byType(ListTile));
+    await tester.tap(find.byType(ListTile).first);
+    await _waitFor(tester, find.text('Synthetic reply'));
+    expect(find.text('Synthetic local message'), findsOneWidget);
+    for (var i = 0; i < 3; i++) {
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+    }
+    await _press(tester, 'Forget this device');
+    await _press(tester, 'Forget');
     expect(find.text('Your nickname'), findsOneWidget);
   });
 }

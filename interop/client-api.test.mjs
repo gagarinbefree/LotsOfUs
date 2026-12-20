@@ -315,6 +315,42 @@ test('Relay transports authenticated messages and upgrades the path', {timeout: 
   }
 });
 
+/** Restore a phrase in a clean process for test context t. No old files or keys cross the network. */
+test('Fresh recovery reads both directions after original logout', {timeout:90000}, async t=>{
+  const root=await mkdtemp(join(tmpdir(),'lots-restore-'));
+  const original=await connect(t), source=await connect(t), fresh=await connect(t);
+  try{
+    const owner=await original.call('account.register',{nickname:'Origin'});
+    const {words}=await original.call('account.getRecoveryPhrase');
+    const remote=await source.call('account.register',{nickname:'Source'});
+    for(const [client,name] of [[original,'old'],[source,'source']]){
+      await client.call('account.confirmRecoveryPhrase');
+      await client.call('archive.open',{root:join(root,name)});
+    }
+    const {addresses:[endpoint]}=await source.call('network.start');
+    await original.call('network.bootstrap',{discover:false,peers:[endpoint]});
+    await original.call('messages.send',{...await source.call('account.getContactCard'),text:'outgoing'});
+    await eventually(async()=> (await source.call('archive.status')).indexed==='1');
+    await source.call('messages.send',{...await original.call('account.getContactCard'),text:'incoming'});
+    await eventually(async()=> (await original.call('archive.status')).indexed==='2');
+    await original.call('account.logout');
+    const account=await fresh.call('account.restore',{words});
+    assert.equal(account.accountId,owner.accountId);
+    assert.notEqual(account.journalId,owner.journalId);
+    assert.equal((await fresh.call('archive.open',{root:join(root,'new')})).indexed,'0');
+    await fresh.call('history.set',{days:'7'});
+    await fresh.call('network.bootstrap',{discover:false,peers:[endpoint]});
+    await eventually(async()=> (await fresh.call('archive.status')).indexed==='2');
+    const rows=await fresh.call('messages.list',{accountId:remote.accountId});
+    assert.ok(rows.some(row=>row.outgoing && row.text==='outgoing'));
+    assert.ok(rows.some(row=>!row.outgoing && row.text==='incoming'));
+    assert.equal((await fresh.call('archive.status')).chain,'empty');
+  }finally{
+    for(const client of [original,source,fresh])await client.call('account.logout');
+    await rm(root,{recursive:true,force:true});
+  }
+});
+
 /** Wait for the asynchronous condition probe and fail without logging peer data. */
 async function eventually(probe) {
   for (let attempt = 0; attempt < 300; attempt++) {

@@ -1,6 +1,6 @@
 # LotsOfUs roadmap
 
-LotsOfUs 0.17.0 adds Android background sync and private activity notices. Messenger supports session retries, live conversation updates and local history settings through [Client API 1.7.0](docs/API.md).
+LotsOfUs 0.18.0 retrieves surviving messages on a clean device after offline recovery. Messenger supports session retries, live conversation updates and local history settings through [Client API 1.7.0](docs/API.md).
 
 ## First checkpoint
 
@@ -28,7 +28,7 @@ Synthetic tests cover registration, identity recovery and reading recent incomin
 | 0.15.0, implemented | Opt-in LAN discovery and bootstrap. |
 | 0.16.0, implemented | Relay circuits, NAT traversal and direct connection upgrades. |
 | 0.17.0, implemented | Android foreground service and notifications. |
-| 0.18.0 | Network history retrieval after phrase recovery. |
+| 0.18.0, implemented | Network history retrieval after phrase recovery. |
 | 0.19.0 | Blocked paths and partition tests. |
 | 0.20.0 | Messenger navigation, conversations, contacts and settings. |
 | 9. Resilience | Test startup without default peers, LAN connectivity, relays, disk failures, interoperability and simulations at 10, 100 and 1000 peers. Repeat critical flows on real devices. |

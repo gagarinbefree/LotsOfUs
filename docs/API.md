@@ -1,6 +1,6 @@
 # LotsOfUs Client API 1.7.0
 
-LotsOfUs 0.17.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
+LotsOfUs 0.18.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
 
 ## Choose an adapter
 
@@ -79,6 +79,12 @@ Both public identifiers encode 32 bytes as 64 lowercase hexadecimal characters. 
 4. Log out before registering or restoring another account. Failed requests do not replace the active session. Recovery never reopens the original backup. Exiting releases live handles. A saved device remains available.
 
 Version lookup, discovery, preview and record inspection work with or without a session. For inspection pass exactly one complete format 0.2 signed block as even-length hexadecimal text, with no prefix, whitespace or LOT framing. Rust and Dart accept raw bytes. Success verifies the outer record and returns its signed display name. It says nothing about decryption, continuity with an archive or real-world identity.
+
+### Retrieval on a clean device
+
+Call `account.restore` locally and check the returned account ID. Open a new directory with `archive.open`. Apply the chosen `history.set` window before networking. After explicit consent call `network.bootstrap` with `discover: false` and a pinned endpoint in `peers`, or use `network.connect` on a running listener. Never send the words to the remote peer.
+
+Poll `archive.status` for the total block count. Count entries with a non-null timestamp in `conversations.list` to report readable threads. Use `messages.list` to page through each thread. Do not treat an unchanged count or an empty result as proof of completion. Closing the progress view need not stop replication. Expose `network.stop` to disconnect.
 
 ## Protected device storage
 
