@@ -1,6 +1,8 @@
 //! Opt-in libp2p adapter shared by the console's local and LAN modes.
 /// Lifecycle for clients sharing a locked archive with the swarm.
 pub mod embedded;
+/// Explicit opt-in to a stable transport identity and local bootstrap configuration.
+mod profile;
 use crate::codec::Codec;
 use futures::StreamExt;
 use libp2p::{
@@ -30,6 +32,7 @@ type Failure = Box<dyn Error + Send + Sync>;
 
 /// Restrict network activity to listeners and bootstrap peers explicitly selected by the operator.
 struct Options {
+    persistent: bool,
     listen: Multiaddr,
     peers: Vec<Multiaddr>,
     discover: bool,
@@ -50,6 +53,7 @@ fn remote(value: &str) -> Result<Multiaddr, Failure> {
 /// Return listener, history and peer options parsed from `args` or a usage error.
 fn options(args: &[OsString]) -> Result<Options, Failure> {
     let mut config = Options {
+        persistent: false,
         listen: "/ip4/127.0.0.1/tcp/0".parse()?,
         peers: Vec::new(),
         discover: false,
@@ -60,6 +64,10 @@ fn options(args: &[OsString]) -> Result<Options, Failure> {
         .map(|arg| arg.to_str().ok_or("invalid argument"));
     while let Some(arg) = args.next() {
         match arg? {
+            "--config" if !config.persistent => profile::configure(
+                &mut config,
+                Path::new(args.next().ok_or("missing config")??),
+            )?,
             "--listen" => config.listen = args.next().ok_or("missing address")??.parse()?,
             "--peer" => config
                 .peers
@@ -86,7 +94,16 @@ struct Behaviour {
 /// Generate a new transport identity per start, independent of message signing keys.
 /// Use `discover` to enable local discovery. Return the configured swarm or a setup error.
 fn build(discover: bool) -> Result<Swarm<Behaviour>, Failure> {
-    let mut swarm = SwarmBuilder::with_new_identity()
+    build_with(discover, libp2p::identity::Keypair::generate_ed25519())
+}
+
+/// Bind transport credentials from `identity` and enable mDNS only for `discover`.
+/// Return an idle swarm or a transport initialization failure.
+fn build_with(
+    discover: bool,
+    identity: libp2p::identity::Keypair,
+) -> Result<Swarm<Behaviour>, Failure> {
+    let mut swarm = SwarmBuilder::with_existing_identity(identity)
         .with_tokio()
         .with_tcp(
             tcp::Config::default().nodelay(true),
@@ -345,6 +362,13 @@ impl Server {
             self.swarm.dial(remote(addr)?)?;
         } else if line == "history" {
             println!("history={}", replica.history());
+        } else if line == "stats" {
+            println!(
+                "peers={} indexed={} history={}",
+                self.swarm.connected_peers().count(),
+                replica.count(),
+                replica.history()
+            );
         } else if line == "status" {
             self.report(replica);
         } else {
@@ -402,7 +426,11 @@ pub async fn serve(root: &Path, args: &[OsString]) -> Result<(), Failure> {
     if report.rejected + report.conflicts + report.incomplete > 0 {
         eprintln!("archive needs inspection");
     }
-    let mut swarm = build(opts.discover)?;
+    let mut swarm = if opts.persistent {
+        build_with(opts.discover, profile::identity(root)?)?
+    } else {
+        build(opts.discover)?
+    };
     swarm.listen_on(opts.listen)?;
     let (mut replica, stats) = Replica::resume(archive, opts.history, now())?;
     if stats.removed > 0 || stats.preserved > 0 {
@@ -429,7 +457,10 @@ pub async fn serve(root: &Path, args: &[OsString]) -> Result<(), Failure> {
         }
         tokio::select! {
             event=server.swarm.select_next_some()=>server.event(&mut replica,event)?,
-            _=interval.tick()=>server.tick(&opts.peers),
+            _=interval.tick()=>{
+                server.tick(&opts.peers);
+                if opts.persistent {server.command(&mut replica,"stats")?;}
+            },
             Some(line)=input.recv()=>{
                 if line=="quit" {break;}
                 if let Some(value)=line.strip_prefix("history ") {

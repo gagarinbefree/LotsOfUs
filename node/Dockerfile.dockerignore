@@ -1,0 +1,11 @@
+**
+!Cargo.toml
+!Cargo.lock
+!api/Cargo.toml
+!api/src/**/*.rs
+!core/Cargo.toml
+!core/src/**/*.rs
+!node/Cargo.toml
+!node/src/**/*.rs
+!simulator/Cargo.toml
+!simulator/src/**/*.rs

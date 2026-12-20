@@ -1,4 +1,4 @@
-# LotsOfUs client 0.13.0
+# LotsOfUs client 0.14.0
 
 ## Public API
 

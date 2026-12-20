@@ -1,6 +1,6 @@
 # LotsOfUs peer exchange v1
 
-The application 0.13.0 profile complements [block 0.2](CLIENTS.md) and [LOT v1](LOT.md). Peers exchange individual signed records unchanged. Keep local offsets, filenames, decryption keys and recovery words off the network.
+The application 0.14.0 profile complements [block 0.2](CLIENTS.md) and [LOT v1](LOT.md). Peers exchange individual signed records unchanged. Keep local offsets, filenames, decryption keys and recovery words off the network.
 
 ## Connection
 
@@ -13,7 +13,7 @@ Use libp2p multiaddresses ending in `/p2p/<PeerId>`. Verify the specified PeerId
 | `/ip4/127.0.0.1/tcp/PORT` | TCP with Noise and Yamux |
 | `/ip4/127.0.0.1/udp/PORT/quic-v1` | QUIC v1 with built-in secure streams |
 
-Replace PORT with the desired port. Listen port 0 lets the OS allocate one. The console prints the resolved port. A fresh PeerId on each start identifies a connection endpoint independently of the message author. Repeat `--peer` for multiple addresses and reconnection attempts during this process.
+Replace PORT with the desired port. Listen port 0 lets the OS allocate one. The console prints the resolved port. A PeerId identifies a transport independently of the message author. It is ephemeral unless a console node explicitly uses a [profile](../node/README.md). Repeat `--peer` for multiple addresses and reconnection attempts during this process.
 
 The default listener uses TCP on 127.0.0.1. Explicitly select a reachable interface for cross-machine tests. Optional `--mdns` enables standard local libp2p mDNS discovery and direct dialing. Both sides may dial. Explicit addresses work without mDNS. Any connected protocol participant can access the retained archive. There is no private group access control.
 

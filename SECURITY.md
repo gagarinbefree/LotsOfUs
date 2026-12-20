@@ -52,7 +52,7 @@ The [send reservation](docs/adr/0015-local-messaging.md) contains one encrypted 
 
 `--serve` makes available signed records within the selected period, including public metadata, accessible to connected peers. Use a separate test directory. The default listener binds to 127.0.0.1. An external `--listen` address exposes the service on that interface. Enable `--mdns` only when local announcements are acceptable. Consider who can access your data when choosing peers and addresses.
 
-PeerId lasts until process restart and identifies a connection peer. Verify account keys separately. [Network profile v1](docs/P2P.md) limits packet sizes. Spam, disk exhaustion and complete isolation from honest peers remain possible.
+With a [configured node](node/README.md) the unencrypted transport key requires a private operating system directory. Its identity persists across restarts and can be correlated. Otherwise PeerId lasts until process restart and identifies a connection peer. Verify account keys separately. [Network profile v1](docs/P2P.md) limits packet sizes. Spam, disk exhaustion and complete isolation from honest peers remain possible.
 
 When opting into retries, the same endpoint can observe periodic connection attempts while unreachable. Stop the listener to cancel every target. An address or peer ID change requires fresh consent.
 

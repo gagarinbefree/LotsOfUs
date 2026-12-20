@@ -1,12 +1,12 @@
-# LotsOfUs 0.13.0
+# LotsOfUs 0.14.0
 
 ## Users
 
 LotsOfUs is a prototype messenger for communities that want to keep a shared encrypted history available through outages. Each participating device can retain all journals for a chosen period or keep a complete archive. No mining or transaction fees are involved.
 
-Messenger 0.13.0 can reconnect to a selected peer, update an open conversation and keep a chosen number of days of local history. **Networking starts only when you choose Start network.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
+Messenger 0.14.0 can reconnect to a selected peer, update an open conversation and keep a chosen number of days of local history. **Networking starts only when you choose Start network.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
 
-**Upgrading.** You can reopen saved devices from 0.9.0 through 0.12.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
+**Upgrading.** You can reopen saved devices from 0.9.0 through 0.13.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
 
 ### Create a test account
 
@@ -76,6 +76,16 @@ There is no automatic peer discovery, background service, NAT traversal or deliv
 3. Check the device clock and back up any history you need. **Apply** opens a warning for a finite window. **Cancel** leaves the old preference unchanged. **Confirm** saves the choice and removes older verified local files. Damaged segments stay available for diagnosis.
 4. Messenger checks the saved preference on attachment and while running. Other devices keep their own copies. To request earlier records again, increase the period or choose **Keep all history**, apply it and connect to a peer that has those records.
 
+### Run an archive node
+
+You can support the network without an account. Start with a new private directory and the [example profile](node/example.conf).
+
+```sh
+lotsofus-node --serve my-archive --config node/example.conf
+```
+
+This example listens on loopback TCP port 4100. To join a trusted peer add a line beginning with `peer=` followed by its full address including the peer ID. The node retries on startup and every ten seconds. Type `stats` to see the peer count, indexed records and retention. Use `quit` to exit. Restart with the same directory and profile to keep the same ID. Protect `transport.key` from copying. The stable ID makes sessions linkable. See the [operator guide](node/README.md) for permissions, Docker and migration.
+
 ### Control a separate console archive
 
 Start the compiled node with `lotsofus-node --serve DIRECTORY` in a new directory. It listens on this computer by default. Enter the following commands in its console.
@@ -101,6 +111,8 @@ Existing retention settings still apply. The block, LOT file and P2P formats are
 - The prototype has no independent security audit. It cannot guarantee delivery, anonymity or resistance to any particular network filter. Read the [security notes](SECURITY.md), [change history](CHANGELOG.md) and [roadmap](ROADMAP.md).
 
 ## Developers
+
+Build the standalone node with `cargo build -p lotsofus-node --locked` or `docker build -f node/Dockerfile -t lotsofus-node .`. Test with `bash node/smoke.sh` on Linux. See [ADR 0018](docs/adr/0018-node.md).
 
 Clone the project and run commands from its root unless a section says otherwise. The reference toolchain uses Rust 1.99.0, Node.js 24, Flutter 3.50.1 with Dart 3.14 and JDK 17 for Android.
 
@@ -263,7 +275,7 @@ Copy the complete address after `listening`, including the PeerId. In terminal B
 cargo run --locked -p lotsofus-node -- --serve target/peer-b --peer ADDRESS
 ```
 
-After `connected` and `subscribed`, enter `import interop/sample.bin` in A. With empty archives and unlimited history both should reach `indexed=1`. Use `status` to check. Use `dial ADDRESS` to connect another peer. PeerId changes after restart.
+After `connected` and `subscribed`, enter `import interop/sample.bin` in A. With empty archives and unlimited history both should reach `indexed=1`. Use `status` to check. Use `dial ADDRESS` to connect another peer. PeerId changes after restart unless the node uses a configuration file.
 
 For QUIC use `--listen /ip4/127.0.0.1/udp/0/quic-v1`. To try retention use a separate directory and `--history 7`, then restart without that flag. Test shortening only on disposable archives. These tests cover offline senders, live QUIC, restart and history changes.
 

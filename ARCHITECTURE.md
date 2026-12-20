@@ -22,7 +22,7 @@ Console node and Linux simulator -----------------------------------------> engi
 | [interop/](interop/) and [examples/](examples/) | Cross-language checks and client examples |
 | [.github/workflows/](.github/workflows/) | Automated checks and builds |
 
-The domain owns block, chain, identity, message and synchronization rules. Use narrow interfaces for clocks, transports, cryptographic operations and storage where environments vary. Run the same contract tests against real adapters and test doubles. Node deployment packaging, including Docker, remains planned separately from the simulator.
+The domain owns block, chain, identity, message and synchronization rules. Use narrow interfaces for clocks, transports, cryptographic operations and storage where environments vary. Run the same contract tests against real adapters and test doubles. The [standalone node](node/README.md) has its own Linux Docker image.
 
 ## Client boundary
 
@@ -50,7 +50,7 @@ The optional `ReconnectSession` schedules pinned retries through Rust. `HistoryS
 
 The `Archive` port accepts verified records and reads a journal range newest first. `MemoryArchive` supports testing. `DiskArchive` writes [LOT segments](docs/LOT.md) by UTC day and verifies records while rebuilding an in-memory offset table on open. There is no separate database or disk index. The lock file stores no archive state. Contacts, settings and private keys stay outside the segments. See [ADR 0005](docs/adr/0005-archive.md).
 
-The [sync engine](core/src/sync.rs) consumes and emits packets independently of libp2p. `Replica` maintains ordered descriptors for verified entries. Each peer has a `Pull` with a page cursor. The [node adapter](node/src/network.rs) handles QUIC, TCP with Noise and Yamux, mDNS, GossipSub and request correlation. Reusing the network adapter in Messenger requires extracting it from the console program.
+The [sync engine](core/src/sync.rs) consumes and emits packets independently of libp2p. `Replica` maintains ordered descriptors for verified entries. Each peer has a `Pull` with a page cursor. The [node adapter](node/src/network.rs) handles QUIC, TCP with Noise and Yamux, mDNS, GossipSub and request correlation. Messenger and the console share this adapter through the public API and the node library.
 
 Peers exchange paged inventories across journals, then request missing records. The engine checks signatures and links to available neighbors. Automatic transport selection and signed tip comparison remain planned. See [ADR 0006](docs/adr/0006-p2p.md).
 

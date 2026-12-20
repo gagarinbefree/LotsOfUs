@@ -107,6 +107,36 @@ impl Drop for Peer {
     }
 }
 
+/// Require a stable transport ID, automatic bootstrap and fail-closed key loading.
+/// Return after two independent launches of a disposable configured node.
+#[test]
+fn configured_restart() -> Result<(), Box<dyn Error>> {
+    let dir = tempfile::tempdir()?;
+    let bind = "/ip4/127.0.0.1/tcp/0";
+    let seed = Peer::start(&dir.path().join("seed"), bind)?;
+    let root = dir.path().join("replica");
+    let file = dir.path().join("node.conf");
+    std::fs::write(&file, format!("history=7\npeer={}\n", seed.address))?;
+    let options = ["--config", file.to_str().ok_or("config")?];
+    let mut ids = Vec::new();
+    for _ in 0..2 {
+        let mut node = Peer::configured(&root, bind, &options)?;
+        node.until("synced")?;
+        node.command("stats")?;
+        node.until("peers=1 indexed=0 history=7")?;
+        ids.push(node.address.rsplit('/').next().ok_or("id")?.to_owned());
+        node.stop()?;
+    }
+    assert_eq!(ids[0], ids[1]);
+    let key = root.join("transport.key");
+    std::fs::write(&key, b"broken")?;
+    assert!(Peer::configured(&root, bind, &options).is_err());
+    assert_eq!(std::fs::read(key)?, b"broken");
+    std::fs::write(file.as_path(), "unknown=yes")?;
+    assert!(Peer::configured(&dir.path().join("bad"), bind, &options).is_err());
+    seed.stop()
+}
+
 /// Partition a recipient, fill a middle gap via a relay and merge the independent reply.
 /// Return success after the assertions or propagate the fixture or operation error.
 #[test]

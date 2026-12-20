@@ -3,6 +3,8 @@
 # Nodes selects the population unless Suite selects all sizes. Seed drives scheduling.
 # Loss is a percentage and Rounds bounds recovery. KeepPartition leaves the bridge down.
 # Trace emits event metadata. Return the remote exit status or throw on setup failure.
+# DockerContext selects a remote engine only for this invocation.
+# CheckNode builds and smoke-tests the standalone Docker image instead of simulating.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidatePattern('^[a-z_][a-z0-9_-]*$')][string]$Login,
@@ -13,7 +15,9 @@ param(
     [ValidateRange(1,64)][int]$Rounds = 48,
     [switch]$Suite,
     [switch]$KeepPartition,
-    [switch]$Trace
+    [switch]$Trace,
+    [ValidatePattern('^[a-zA-Z0-9][a-zA-Z0-9_.-]*$')][string]$DockerContext,
+    [switch]$CheckNode
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -37,6 +41,7 @@ foreach ($folder in 'core/src','api/src','node/src','simulator/src','simulator/t
     $inputs += Get-ChildItem -LiteralPath (Join-Path $root $folder) -Filter '*.rs' -Recurse -File |
         ForEach-Object { [IO.Path]::GetRelativePath($root, $_.FullName).Replace('\','/') }
 }
+if ($CheckNode) { $inputs += @('node/Dockerfile','node/Dockerfile.dockerignore','node/example.conf','node/smoke.sh') }
 $staging = Join-Path $root 'target'
 [void][IO.Directory]::CreateDirectory($staging)
 $file = Join-Path $staging ('simulator-' + [guid]::NewGuid().ToString('N') + '.tar.gz')
@@ -49,7 +54,9 @@ try {
     }
     scp.exe @options $file "${remote}:$dir/source.tar.gz"
     if ($LASTEXITCODE) { throw 'Source transfer failed' }
-    ssh.exe @options $remote "set -eu; cd $dir; tar -xzf source.tar.gz; bash simulator/run.sh $arguments"
+    $script = if ($CheckNode) { 'node/smoke.sh' } else { "simulator/run.sh $arguments" }
+    $context = if ($DockerContext) { "export DOCKER_CONTEXT=$DockerContext;" } else { '' }
+    ssh.exe @options $remote "set -eu; cd $dir; tar -xzf source.tar.gz; $context bash $script"
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
 } finally {
     if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file }

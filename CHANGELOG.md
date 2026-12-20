@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.14.0. Standalone archive node
+
+- Added optional profile v1, a persistent transport key, pinned startup peers and periodic public counters. Default sessions remain ephemeral. No changes to LOT, block, P2P or Client API formats.
+- Added a non-root [Docker image and restart test](node/README.md). Use a dedicated private directory. Configured retention applies on every launch.
+
 ## 0.13.0. Reconnect, live conversations and local history
 
 - Added optional pinned retries for the lifetime of the listener. Repeated requests share a pending connection to the same peer. One-shot dials keep their previous behavior.

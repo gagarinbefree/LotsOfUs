@@ -4,7 +4,7 @@ use lotsofus_node::{network, read_block};
 use std::{path::Path, process::ExitCode};
 
 /// Describe available commands without exposing arguments.
-const USAGE: &str = "Usage: lotsofus-node [--version | --self-test | --recovery-check | --archive-check DIR | --import-block DIR FILE | --serve DIR [--listen ADDRESS] [--peer ADDRESS]... [--mdns] [--history DAYS|all] | --help]";
+const USAGE: &str = "Usage: lotsofus-node [--version | --self-test | --recovery-check | --archive-check DIR | --import-block DIR FILE | --serve DIR [--config FILE] [--listen ADDRESS] [--peer ADDRESS]... [--mdns] [--history DAYS|all] | --help]";
 
 /// Dispatch commands without logging file contents or account secrets.
 /// Read process arguments and return an exit code indicating success, invalid usage or command failure.

@@ -1,6 +1,6 @@
 # LotsOfUs roadmap
 
-Messenger 0.13.0 supports session retries, live conversation updates and local history settings through [Client API 1.5.0](docs/API.md).
+LotsOfUs 0.14.0 adds a standalone archive node. Messenger supports session retries, live conversation updates and local history settings through [Client API 1.5.0](docs/API.md).
 
 ## First checkpoint
 
@@ -24,7 +24,13 @@ Synthetic tests cover registration, identity recovery and reading recent incomin
 | Direct peers, implemented in 0.12.0 | Start, inspect, dial and stop a [session listener](docs/adr/0016-session-network.md). Test bidirectional exchange between separate processes and catch-up on reconnect. |
 | Session controls, implemented in 0.13.0 | [Retry pinned peers, refresh active views and set local history](docs/adr/0017-foreground-sync.md). Verify real stream interruption, a protected expired checkpoint and restoration from a complete peer. |
 | Next client work | Test network changes and safe recovery on physical devices. Test accessibility, themes, background behavior, restarts and reading position. |
-| 8. Standalone node | Full archive support on Linux, Windows and Docker. |
+| 8. Standalone node, 0.14.0 | [Configured node](node/README.md) for Linux, Windows and Docker with restart checks. |
+| 0.15.0 | Opt-in LAN discovery and bootstrap. |
+| 0.16.0 | Relay circuits, NAT traversal and direct connection upgrades. |
+| 0.17.0 | Android foreground service and notifications. |
+| 0.18.0 | Network history retrieval after phrase recovery. |
+| 0.19.0 | Blocked paths and partition tests. |
+| 0.20.0 | Messenger navigation, conversations, contacts and settings. |
 | 9. Resilience | Test startup without default peers, LAN connectivity, relays, disk failures, interoperability and simulations at 10, 100 and 1000 peers. Repeat critical flows on real devices. |
 
 Develop the console archive node, simulator and nightly checks alongside the corresponding components. See [platform plans](TECH_STACK.md).

@@ -9,6 +9,7 @@
 history-days
 *.sqlite*
 *.key
+node.conf
 *.jks
 *.keystore
 .env
