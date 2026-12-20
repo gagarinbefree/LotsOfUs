@@ -12,7 +12,7 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `archive_error`, `archive_view`, `chat_error`, `chat_item`
+// These functions are ignored because they are not marked as `pub`: `archive_error`, `archive_view`, `chat_error`, `chat_item`, `network_error`, `network_view`
 
 /// Return the version of the shared client contract for compatibility checks.
 String apiVersion() => RustLib.instance.api.crateApiApiVersion();
@@ -73,6 +73,10 @@ abstract class Enrollment implements RustOpaqueInterface {
   /// Expose participant operations on the same opaque client session.
   Future<List<ChatPeer>> conversations();
 
+  /// Queue the pinned `address`. Return success on scheduling or a fixed failure.
+  /// Network operations use only the public session API.
+  Future<void> dial({required String address});
+
   /// Remove only this device from `slot` and return whether the operation succeeded.
   /// Expose public identifiers and restrict backup access to the review step.
   Future<bool> forgetDevice({required String slot});
@@ -92,6 +96,10 @@ abstract class Enrollment implements RustOpaqueInterface {
     String? before,
     required int limit,
   });
+
+  /// Return listener state and connected count, or a fixed failure.
+  /// Network operations use only the public session API.
+  Future<NetworkView> networkStatus();
 
   /// Open the absolute archive `root` and return its verified summary or a fixed failure.
   /// Expose public identifiers and restrict backup access to the review step.
@@ -129,6 +137,14 @@ abstract class Enrollment implements RustOpaqueInterface {
     required String text,
     String? nickname,
   });
+
+  /// Start listening on optional `listen`. Return bound endpoints or a fixed failure.
+  /// Network operations use only the public session API.
+  Future<NetworkView> startNetwork({String? listen});
+
+  /// Join the active listener and return success or a closed archive error.
+  /// Network operations use only the public session API.
+  Future<void> stopNetwork();
 
   /// Verify `card` and return its account ID. Persist only when `save` is true.
   /// Expose participant operations on the same opaque client session.
@@ -304,6 +320,36 @@ class ChatPeer {
           card == other.card &&
           nickname == other.nickname &&
           timestamp == other.timestamp;
+}
+
+/// Local listener state without disclosing remote peer addresses.
+class NetworkView {
+  /// True for an active listener.
+  final bool running;
+
+  /// Endpoints with the current transport identity.
+  final List<String> addresses;
+
+  /// Count of authenticated remote transports.
+  final int peers;
+
+  const NetworkView({
+    required this.running,
+    required this.addresses,
+    required this.peers,
+  });
+
+  @override
+  int get hashCode => running.hashCode ^ addresses.hashCode ^ peers.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is NetworkView &&
+          runtimeType == other.runtimeType &&
+          running == other.running &&
+          addresses == other.addresses &&
+          peers == other.peers;
 }
 
 /// A draft that is safe to preview, or the reason why the preview stays disabled.

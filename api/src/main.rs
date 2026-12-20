@@ -23,6 +23,10 @@ const METHODS: &[&str] = &[
     "account.rememberDevice",
     "account.resumeDevice",
     "account.forgetDevice",
+    "network.start",
+    "network.dial",
+    "network.status",
+    "network.stop",
     "archive.open",
     "archive.status",
     "archive.importBlock",
@@ -243,6 +247,9 @@ fn dispatch(session: &mut Option<Session>, method: &str, params: Value) -> Resul
             Ok(json!({"name":draft.name,"tooLong":draft.too_long}))
         }
         "messages.verifiedNickname" => inspect(&argument(params, "block")?),
+        "network.start" | "network.dial" | "network.status" | "network.stop" => {
+            networking(session.as_mut().ok_or(EMPTY)?, method, params)
+        }
         "archive.open" => {
             let root = argument(params, "root")?;
             session
@@ -400,4 +407,40 @@ fn main() -> std::process::ExitCode {
     } else {
         std::process::ExitCode::SUCCESS
     }
+}
+
+/// Apply `method` with strict named `params` to `session`. Return a public snapshot,
+/// acknowledgement or fixed error without transport diagnostics.
+fn networking(session: &mut Session, method: &str, mut params: Value) -> Result<Value, Failure> {
+    let outcome = match method {
+        "network.dial" => session
+            .dial(&argument(params, "address")?)
+            .map(|()| Value::Bool(true)),
+        "network.stop" if params == json!({}) => session.stop_network().map(|()| Value::Bool(true)),
+        "network.start" | "network.status" => {
+            let listen = if method == "network.start" {
+                optional(&mut params, "listen")?
+            } else {
+                None
+            };
+            if params != json!({}) {
+                return Err(PARAMS);
+            }
+            let result = if method == "network.start" {
+                session.start_network(listen.as_deref())
+            } else {
+                session.network_status()
+            };
+            result.map(|s| json!({"running":s.running,"addresses":s.addresses,"peers":s.peers}))
+        }
+        _ => return Err(PARAMS),
+    };
+    use v1::NetworkError::*;
+    outcome.map_err(|error| match error {
+        Closed => (-32012, "ARCHIVE_CLOSED"),
+        Running => (-32022, "NETWORK_RUNNING"),
+        Stopped => (-32023, "NETWORK_STOPPED"),
+        Address => (-32024, "INVALID_ADDRESS"),
+        Unavailable => (-32025, "NETWORK_UNAVAILABLE"),
+    })
 }

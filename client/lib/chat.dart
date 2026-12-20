@@ -123,6 +123,11 @@ class _ConversationsState extends State<ConversationsPage> {
         title: Text(t.conversations),
         actions: [
           IconButton(
+            tooltip: t.refresh,
+            onPressed: _reload,
+            icon: const Icon(Icons.refresh),
+          ),
+          IconButton(
             tooltip: t.myCard,
             onPressed: _share,
             icon: const Icon(Icons.badge_outlined),
@@ -417,8 +422,8 @@ class _ThreadState extends State<_Thread> {
     super.dispose();
   }
 
-  /// Append an older page after the last visible cursor and finish with retry state on error.
-  Future<void> _older() async {
+  /// Load the next page or the newest on [refresh]. Preserve drafts and show retry on failure.
+  Future<void> _older({bool refresh = false}) async {
     if (_busy) return;
     setState(() {
       _busy = true;
@@ -427,10 +432,11 @@ class _ThreadState extends State<_Thread> {
     try {
       final items = await widget.session.listMessages(
         widget.peer.accountId,
-        before: _rows.lastOrNull?.cursor,
+        before: refresh ? null : _rows.lastOrNull?.cursor,
       );
       if (mounted) {
         setState(() {
+          if (refresh) _rows.clear();
           _rows.addAll(items);
           _more = items.length == 20;
           _busy = false;
@@ -487,7 +493,7 @@ class _ThreadState extends State<_Thread> {
     }
   }
 
-  /// Build a reversed list, local-only status and keyboard-aware composer in [context].
+  /// Build a reversed list, delivery status and keyboard-aware composer in [context].
   @override
   Widget build(BuildContext context) {
     final t = Strings.of(context);
@@ -495,7 +501,16 @@ class _ThreadState extends State<_Thread> {
     final peer = widget.peer;
     final card = peer.card;
     return Scaffold(
-      appBar: AppBar(title: Text(peer.nickname ?? _short(peer.accountId))),
+      appBar: AppBar(
+        title: Text(peer.nickname ?? _short(peer.accountId)),
+        actions: [
+          IconButton(
+            tooltip: t.refresh,
+            onPressed: _busy ? null : () => _older(refresh: true),
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(

@@ -1,5 +1,12 @@
 # LotsOfUs changelog
 
+## 0.12.0. Direct peer exchange
+
+- Added [Client API 1.4.0](docs/API.md#peer-network) with explicit start, status, dial and stop operations for Rust, Flutter and private JSON-RPC clients.
+- Messenger can connect by IPv4 peer address, announce committed messages, catch up after reconnect and refresh conversations. Incoming connections default to loopback. Wider listening requires consent.
+- Shared the headless libp2p adapter between the CLI and client sessions. Tested TCP, QUIC, independent processes, connection shutdown and recovery of offline messages.
+- Kept saved devices, contact cards, protocol 0.2, LOT v1 and P2P v1 compatible. No migration. Automatic peer discovery in Messenger, unattended redial and delivery receipts remain out of scope.
+
 ## 0.11.0. Local text conversations
 
 - Added six [Client API 1.3.0 methods](docs/API.md#local-messaging) for signed public cards, local writes, participant reads, earlier pages and conversations. Verified bidirectional compatibility with the independent JavaScript codec.

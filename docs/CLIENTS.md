@@ -138,6 +138,8 @@ The [JavaScript parser](../interop/segment.mjs) validates complete files. Local 
 
 ## 8. Connect via libp2p
 
+Clients using the optional [network API](API.md#peer-network) can delegate connections and replication to the local process. See the [two-process test](../interop/client-api.test.mjs). The direct wire implementation below is unchanged.
+
 Implement [P2P v1](P2P.md) requests first. [sync.mjs](../interop/sync.mjs) constructs descriptors, replies and reads to EOF. Run `node --test sync.test.mjs` in interop to compare exact bytes without Rust.
 
 Use TCP, Noise, Yamux and the full address printed by `lotsofus-node --serve DIR`. Register the inbound handler before connecting. Send 0x00 on `/lotsofus/sync/1.0.0`, half-close the write side and read the reply. Request unknown records and verify each before storing.
@@ -152,10 +154,10 @@ Run `node --test network.test.mjs` in interop with Cargo installed. With a one-d
 
 ## 10. Scope
 
-For the optional [Client API 1.3.0](API.md#local-messaging) text profile, use one raw UTF-8 message per block. The local composer accepts 1 to 1024 bytes with at least one non-whitespace character. The binary wire limit has not changed. The [independent exchange test](../interop/client-api.test.mjs) imports JavaScript records into the API and reads a new API record with the JavaScript codec. Local address books, recovery reservations and pagination cursors never enter a signed block.
+For the optional [Client API 1.4.0](API.md#local-messaging) text profile, use one raw UTF-8 message per block. The local composer accepts 1 to 1024 bytes with at least one non-whitespace character. The binary wire limit has not changed. The [independent exchange test](../interop/client-api.test.mjs) imports JavaScript records into the API and reads a new API record with the JavaScript codec. Local address books, recovery reservations and pagination cursors never enter a signed block.
 
 The [JavaScript reference](../interop/reference.mjs) uses two public identities, creates the first block and reads individual records. Positive and corruption tests do not constitute an audit or certification.
 
 Full `npm test` in interop requires Cargo. It passes a JavaScript record to Rust and checks two Rust records in reverse order. Four length bytes before the first [test adapter](../core/examples/interop.rs) reply only delimit stdout. The [LOT adapter](../core/examples/lot_exchange.rs) imports a JavaScript segment, opens the archive, verifies and reads a message, appends a reply and returns it to JavaScript. The ten tests include network exchange.
 
-Version incompatible changes under [ADR 0003](adr/0003-independent-clients.md). Application 0.11.0, Client API 1.3.0, block 0x02, binding 0x01 and segment 0x01 evolve separately. Use test data only. Possession of the phrase gives access to available history.
+Version incompatible changes under [ADR 0003](adr/0003-independent-clients.md). Application 0.12.0, Client API 1.4.0, block 0x02, binding 0x01 and segment 0x01 evolve separately. Use test data only. Possession of the phrase gives access to available history.

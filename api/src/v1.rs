@@ -3,8 +3,11 @@
 mod archive;
 /// Signed contacts, local sends and participant history.
 mod messages;
+/// Opt-in networking over the attached session archive.
+mod network;
 pub use archive::{ArchiveFailure, ArchiveStatus, Checkpoint, ImportResult};
 pub use messages::{Conversation, Message, MessageError, hex, verify_card};
+pub use network::{NetworkError, NetworkStatus};
 /// Protected device persistence on supported hosts.
 mod device;
 pub use device::{DEVICE_STORAGE, StorageError};

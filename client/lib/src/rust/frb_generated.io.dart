@@ -88,6 +88,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ChatPeer dco_decode_chat_peer(dynamic raw);
 
   @protected
+  List<String> dco_decode_list_String(dynamic raw);
+
+  @protected
   List<ChatItem> dco_decode_list_chat_item(dynamic raw);
 
   @protected
@@ -101,6 +104,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
+
+  @protected
+  NetworkView dco_decode_network_view(dynamic raw);
 
   @protected
   NicknamePreview dco_decode_nickname_preview(dynamic raw);
@@ -195,6 +201,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ChatPeer sse_decode_chat_peer(SseDeserializer deserializer);
 
   @protected
+  List<String> sse_decode_list_String(SseDeserializer deserializer);
+
+  @protected
   List<ChatItem> sse_decode_list_chat_item(SseDeserializer deserializer);
 
   @protected
@@ -210,6 +219,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
+  NetworkView sse_decode_network_view(SseDeserializer deserializer);
 
   @protected
   NicknamePreview sse_decode_nickname_preview(SseDeserializer deserializer);
@@ -319,6 +331,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_chat_peer(ChatPeer self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_String(List<String> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_chat_item(List<ChatItem> self, SseSerializer serializer);
 
   @protected
@@ -338,6 +353,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     Uint8List self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_network_view(NetworkView self, SseSerializer serializer);
 
   @protected
   void sse_encode_nickname_preview(

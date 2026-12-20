@@ -1,6 +1,6 @@
-# LotsOfUs Client API 1.3.0
+# LotsOfUs Client API 1.4.0
 
-LotsOfUs 0.11.0 supports local accounts, protected devices, signed blocks, LOT archives, public contacts and local encrypted text. It has no network listener, message delivery or history download. For an implementation of the protocol in another language see [Independent clients](CLIENTS.md).
+LotsOfUs 0.12.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text and explicit peer connections. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
 
 ## Choose an adapter
 
@@ -25,7 +25,7 @@ Send exactly `jsonrpc` with value `"2.0"`, `id` as an unsigned 64-bit integer, `
 
 ```json
 {"jsonrpc":"2.0","id":1,"method":"core.getVersion"}
-{"jsonrpc":"2.0","id":1,"result":{"apiVersion":"1.3.0"}}
+{"jsonrpc":"2.0","id":1,"result":{"apiVersion":"1.4.0"}}
 {"jsonrpc":"2.0","id":2,"method":"account.getProfile"}
 {"jsonrpc":"2.0","id":2,"error":{"code":-32001,"message":"NO_SESSION"}}
 ```
@@ -56,10 +56,14 @@ Both public identifiers encode 32 bytes as 64 lowercase hexadecimal characters. 
 | `archive.close` | None | Release the directory lock and return `true` | `close_archive` |
 | `account.getContactCard` | None | Object with public `card` as 322 hex characters | `contact_card` |
 | `contacts.verifyCard` | `card`, optional `save` | Object with verified `accountId`. Only `"true"` stores the card locally | `v1::verify_card` or `add_contact` |
-| `messages.send` | `card`, `text`, optional `nickname` | Committed local message. No network delivery | `send_message` |
+| `messages.send` | `card`, `text`, optional `nickname` | Committed local message. No delivery receipt | `send_message` |
 | `messages.read` | `journalId`, `number` | Participant message or `null` | `read_message` |
 | `messages.list` | `accountId`, optional `before` and `limit` | Array of messages, newest first | `list_messages` |
 | `conversations.list` | None | Local contacts and readable threads in activity order | `conversations` |
+| `network.start` | Optional `listen` | Listener snapshot after binding | `start_network` |
+| `network.status` | None | `running`, `addresses` and `peers` | `network_status` |
+| `network.dial` | `address` with peer ID | `true` when scheduled | `dial` |
+| `network.stop` | None | `true` after shutdown. Archive remains open | `stop_network` |
 
 ### Account lifecycle
 
@@ -194,7 +198,56 @@ with TemporaryDirectory() as root, Client(Path("target/debug/lotsofus-api")) as 
     api.call("archive.close")
 ```
 
-For two archives transfer only the signed bytes from `archive.readBlock` into `archive.importBlock`. The [Node.js tests](../interop/client-api.test.mjs) cover both directions with another codec. [ADR 0015](adr/0015-local-messaging.md) describes the recovery boundary, public address book and private credential upgrade.
+For manual exchange between two archives transfer only the signed bytes from `archive.readBlock` into `archive.importBlock`. The [Node.js tests](../interop/client-api.test.mjs) cover both directions with another codec. [ADR 0015](adr/0015-local-messaging.md) describes the recovery boundary, public address book and private credential upgrade.
+
+## Peer network
+
+Client API 1.4.0 adds four optional methods. Require an active account and open archive. Check `core.getCapabilities` first and keep offline features available with older servers. Dart clients use `NetworkSession`. The Rust session owns the listener. It never gives peers access to the API pipes.
+
+| Operation | Contract |
+|---|---|
+| **`network.start`** | Omit `listen` for `/ip4/127.0.0.1/tcp/0`. Pass a string to bind a specific IPv4 interface. Port zero requests an available port. Starting twice fails. |
+| **`network.status`** | Read the same snapshot as start. Before startup and after stopping, return `{"running":false,"addresses":[],"peers":0}`. |
+| **`network.dial`** | Pass one `address` string. A `true` result means a single connection attempt was queued. A failed handshake or unreachable peer can leave the count unchanged. Retry explicitly. |
+| **`network.stop`** | Shut down the worker and all connections. Return `true` even when already stopped. Closing the archive, logging out or ending the process also stops it. |
+
+Use `/ip4/<IPv4>/tcp/<port>` for Noise and Yamux or `/ip4/<IPv4>/udp/<port>/quic-v1` for QUIC. Append `/p2p/<PeerId>` only when dialing. Use a nonzero destination port and a concrete address. Endpoints are limited to 256 UTF-8 bytes. DNS names, relays, additional protocols, multicast and limited broadcast are rejected. Only use the wildcard bind `0.0.0.0` with explicit consent. Loopback restricts incoming connections, while explicit outbound dials can reach other hosts.
+
+A snapshot contains `running` (boolean), `addresses` (array of local strings with the current transport ID) and `peers` (integer count of connected peers). Refresh after a wildcard bind as interfaces can appear later. A transport ID changes with each start. It does not verify a contact card. The default has no mDNS, peer directory, persisted endpoints or automatic redial.
+
+[Profile v1](P2P.md) compares inventories on connect and every ten seconds while connected. Peers fetch missing signed blocks newest first across all journals. Live announcements after durable sends are best effort. A connection or a local commit cannot prove recipient delivery. No new JSON notifications are emitted. Refresh archive counters and participant lists explicitly. Chain and tip describe the last local journal check. A local send rechecks continuity before signing. An incoming record never advances a signing checkpoint in the transport worker.
+
+### Two local processes
+
+After building the API, run this Python example from the repository root. Add `.exe` to the binary path on Windows. The second account catches up with an offline write using two separate temporary archives.
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from time import monotonic, sleep
+from examples.python.lotsofus import Client
+
+binary = Path("target/debug/lotsofus-api")
+with TemporaryDirectory() as root, Client(binary) as a, Client(binary) as b:
+    for peer, name in [(a, "one"), (b, "two")]:
+        peer.call("account.register", nickname=name)
+        peer.call("account.confirmRecoveryPhrase")
+        peer.call("archive.open", root=str(Path(root, name).resolve()))
+    account = a.call("account.getProfile")["accountId"]
+    card = b.call("account.getContactCard")["card"]
+    a.call("messages.send", card=card, text="sample")
+    endpoint = a.call("network.start")["addresses"][0]
+    b.call("network.start")
+    b.call("network.dial", address=endpoint)
+    deadline = monotonic() + 20
+    while not b.call("messages.list", accountId=account):
+        if monotonic() >= deadline:
+            raise TimeoutError("No matching record")
+        sleep(0.1)
+    assert b.call("network.status")["peers"] == 1
+    b.call("network.stop")
+    a.call("network.stop")
+```
 
 ## Failures
 
@@ -227,6 +280,10 @@ Branch on `error.code`. The fixed `error.message` contains no input. Parse and e
 | -32019 | `INVALID_TEXT` | Blank text or more than 1024 UTF-8 bytes |
 | -32020 | `UNSAFE_JOURNAL` | Continuity warning prevents a safe append |
 | -32021 | `CLOCK_ERROR` | Invalid system time or time before the signed tip |
+| -32022 | `NETWORK_RUNNING` | Stop the active listener before restarting |
+| -32023 | `NETWORK_STOPPED` | Start a listener before dialing |
+| -32024 | `INVALID_ADDRESS` | Unsupported listener or unpinned or malformed peer address |
+| -32025 | `NETWORK_UNAVAILABLE` | Binding, scheduling or worker failure. Stop and retry |
 
 `INVALID_NICKNAME` also applies to a missing or invalid sender nickname. `ARCHIVE_UNAVAILABLE` includes an uncertain commit or a failed address book operation. Reload the protected device when another session changed it.
 

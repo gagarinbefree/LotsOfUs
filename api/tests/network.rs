@@ -1,0 +1,70 @@
+//! Exercise real sockets through the public API without exposing any credentials.
+use lotsofus_api::v1::{NetworkError as E, Session, hex};
+
+/// Check consent, strict endpoint parsing, catch-up, publication and lock release.
+/// Return a fixed classification on unexpected failure.
+#[test]
+fn two_peers() -> Result<(), E> {
+    let dir = tempfile::tempdir().map_err(|_| E::Unavailable)?;
+    let mut a = Session::register("A").map_err(|_| E::Unavailable)?;
+    let mut b = Session::register("B").map_err(|_| E::Unavailable)?;
+    assert_eq!(a.start_network(None), Err(E::Closed));
+    assert_eq!(a.stop_network(), Err(E::Closed));
+    for (peer, name) in [(&mut a, "a"), (&mut b, "b")] {
+        peer.confirm().map_err(|_| E::Unavailable)?;
+        peer.open_archive(&dir.path().join(name))
+            .map_err(|_| E::Unavailable)?;
+        assert!(!peer.network_status()?.running);
+        assert_eq!(peer.dial("unknown"), Err(E::Stopped));
+    }
+    for bad in [
+        "/ip4/224.0.0.1/tcp/0",
+        "/ip6/::1/tcp/0",
+        "/ip4/127.0.0.1/udp/0",
+        "/ip4/127.0.0.1/tcp/0/ws",
+        &"x".repeat(257),
+    ] {
+        assert_eq!(a.start_network(Some(bad)), Err(E::Address));
+    }
+    let status = a.start_network(Some("/ip4/127.0.0.1/udp/0/quic-v1"))?;
+    let addr = status.addresses.first().ok_or(E::Unavailable)?;
+    assert!(a.start_network(None).is_err());
+    let owner = hex(a.account_id());
+    let card = b.contact_card();
+    a.send_message(&card, "offline", None)
+        .map_err(|_| E::Unavailable)?;
+    b.start_network(None)?;
+    assert_eq!(b.dial("/ip4/127.0.0.1/tcp/1"), Err(E::Address));
+    b.dial(addr)?;
+    for expected in [1, 2] {
+        if expected == 2 {
+            a.send_message(&card, "online", None)
+                .map_err(|_| E::Unavailable)?;
+        }
+        let mut count = 0;
+        for _ in 0..400 {
+            count = b
+                .list_messages(&owner, None, 10)
+                .map_err(|_| E::Unavailable)?
+                .len();
+            if count == expected {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        assert_eq!(count, expected);
+    }
+    assert_eq!(a.network_status()?.peers, 1);
+    a.stop_network()?;
+    a.stop_network()?;
+    assert!(!a.network_status()?.running);
+    b.close_archive().map_err(|_| E::Unavailable)?;
+    assert_eq!(b.network_status(), Err(E::Closed));
+    assert_eq!(
+        b.open_archive(&dir.path().join("b"))
+            .map_err(|_| E::Unavailable)?
+            .indexed,
+        2
+    );
+    Ok(())
+}

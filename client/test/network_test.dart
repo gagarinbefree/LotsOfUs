@@ -1,0 +1,96 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lotsofus/client_api.dart';
+import 'package:lotsofus/l10n/generated/strings.dart';
+import 'package:lotsofus/network.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Simulate a listener without real network access.
+final class _Session implements NetworkSession {
+  /// Chosen interface, absent for local loopback.
+  String? binding;
+
+  /// Current local listener state.
+  bool running = false;
+
+  /// Whether a test connection succeeded.
+  bool connected = false;
+
+  /// Return a snapshot of the simulated listener.
+  @override
+  Future<NetworkSnapshot> networkStatus() async => (
+    running: running,
+    addresses: running ? ['endpoint'] : <String>[],
+    peers: connected ? 1 : 0,
+  );
+
+  /// Start with [listen] and return the simulated address list.
+  @override
+  Future<NetworkSnapshot> startNetwork({String? listen}) async {
+    binding = listen;
+    running = true;
+    return networkStatus();
+  }
+
+  /// Accept only [address] equal to the test endpoint and finish after connecting.
+  @override
+  Future<void> dial(String address) async {
+    if (address == 'busy') throw const ArchiveException('NETWORK_UNAVAILABLE');
+    if (address != 'peer') throw const ArchiveException('INVALID_ADDRESS');
+    connected = true;
+  }
+
+  /// Finish after clearing all simulated connections.
+  @override
+  Future<void> stopNetwork() async {
+    running = false;
+    connected = false;
+  }
+}
+
+/// Tap a visible [label] with [tester] and finish once the request completes.
+Future<void> _press(WidgetTester tester, String label) async {
+  final target = find.text(label);
+  await tester.ensureVisible(target);
+  await tester.tap(target);
+  await tester.pumpAndSettle();
+}
+
+/// Register listener consent, error handling and lifecycle checks.
+void main() {
+  // Exercise explicit network consent and dial outcomes without revealing diagnostics.
+  testWidgets('Only a deliberate action binds beyond this device', (
+    tester,
+  ) async {
+    final session = _Session();
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [Strings.delegate],
+        home: NetworkPage(session: session),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(session.running, isFalse);
+    await _press(tester, 'Start network');
+    expect(session.binding, isNull);
+    expect(find.text('endpoint'), findsOneWidget);
+    for (final address in ['invalid', 'busy', 'peer']) {
+      await tester.enterText(find.byType(TextField), address);
+      await _press(tester, 'Connect');
+      expect(
+        find.text(switch (address) {
+          'invalid' => 'Enter a valid peer address with its peer ID.',
+          'busy' => 'Network unavailable. Check the address and try again.',
+          _ => 'Connected peers: 1',
+        }),
+        findsOneWidget,
+      );
+    }
+    await _press(tester, 'Refresh');
+    await _press(tester, 'Stop network');
+    await _press(tester, 'Allow connections on all interfaces');
+    await _press(tester, 'Start network');
+    expect(session.binding, '/ip4/0.0.0.0/tcp/0');
+    await _press(tester, 'Stop network');
+    expect(session.running, isFalse);
+  });
+}

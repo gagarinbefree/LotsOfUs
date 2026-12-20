@@ -1,12 +1,12 @@
-# LotsOfUs 0.11.0
+# LotsOfUs 0.12.0
 
 ## Users
 
 LotsOfUs is a prototype messenger for communities that want to keep a shared encrypted history available through outages. Each participating device can retain all journals for a chosen period or keep a complete archive. No mining or transaction fees are involved.
 
-Messenger 0.11.0 lets you add contacts, write encrypted text and reopen local conversations on Windows and Android. **Send saves a message on this device only.** Automatic exchange between devices is still under development. The command-line node supports separate replication experiments.
+Messenger 0.12.0 lets two Windows or Android installations exchange encrypted messages over a direct connection. **Networking starts only when you choose Start network.** Both sides can still write and read local history while disconnected. Use disposable accounts and synthetic messages for testing.
 
-**Upgrading.** Existing LOT files, history settings and saved devices from 0.9.0 and 0.10.0 remain readable. Finish pending writes before changing builds. Older clients cannot resume a device with an unfinished 0.11.0 write. Keep the 24 recovery words safe. A device from 0.8.0 requires recovery from words.
+**Upgrading.** You can reopen saved devices from 0.9.0 through 0.11.0 and keep your LOT files, contacts and history settings. No conversion is needed. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
 
 ### Create a test account
 
@@ -20,7 +20,7 @@ On Windows, keep the full application directory together and open `lotsofus.exe`
 4. Check **I saved all 24 words in order** and choose **Finish setup**. Note the public account ID and the device journal ID. You cannot display the words again after confirmation.
 5. Choose **Remember this device** on a trusted device, or **End session** and **Leave** to discard the temporary session.
 
-Anyone with those words can use your account and read surviving messages. A PIN or biometrics protect only the local device. If you lose the words and every device, support cannot restore access. Use the command-line node with synthetic data to try replication.
+Anyone with those words can use your account and read surviving messages. A PIN or biometrics protect only the local device. If you lose the words and every device, support cannot restore access.
 
 ### Restore a test account
 
@@ -28,7 +28,7 @@ Anyone with those words can use your account and read surviving messages. A PIN 
 2. Enter the words with spaces between them. The field masks them by default. Switching away from the app clears the field. Check the word counter and select **Restore**.
 3. Compare the **Public account ID** with the one from registration. It should match. The **Device journal ID** should be different. Each restoration creates an independent signing key and starts a fresh journal.
 
-A rejected phrase leaves you on the form with an empty field. A different valid phrase opens a different account. The app cannot determine which account you intended. Recovery works offline and does not download names or messages. The phrase restores access to available records but cannot recreate missing data. Use the command-line tools below to exercise archive recovery with synthetic messages.
+A rejected phrase leaves you on the form with an empty field. A different valid phrase opens a different account. The app cannot determine which account you intended. Recovery works offline and does not download names or messages. The phrase restores access to available records but cannot recreate missing data. To retrieve surviving history, save the new device and connect to a peer holding those records.
 
 ### Remember or forget a device
 
@@ -46,17 +46,28 @@ Look for **Local archive** under **Saved device**. Messenger uses its own applic
 
 - **Verified blocks across all journals** counts unique signed records, including other people's encrypted messages. A new device can have zero blocks of its own even in a large archive.
 - **Last trusted block on this device** is the last position Core could confirm in this device's chain. A gap, conflict, damaged file or older copy leaves that position unchanged.
-- Choose **Rescan** to check the files again. If another process has the directory open, close it and choose **Try again**. Keep the original files if the warning persists. Rescanning does not fetch missing blocks or delete damaged data.
+- Stop the network and choose **Rescan** to check the files again. If another process has the directory open, close it and choose **Try again**. Keep the original files if the warning persists. Rescanning does not fetch missing blocks or delete damaged data.
 
 ### Write and reopen a conversation
 
 1. Choose **Remember this device** on a trusted test installation. Open **Conversations** under **Local archive**.
 2. Select the badge icon **My card** and **Copy card** to share your public contact details. The clipboard contains your public card. Never paste recovery words into a contact field.
 3. Choose **Add contact**, paste a public card and select **Verify**. Compare the full account ID with the intended person through a trusted channel before choosing **Save contact**. To try the flow on one device, use your own card.
-4. Open the contact. Enter up to 1024 UTF-8 bytes and press **Send**. A recovered account may ask for a new public nickname on the first send. The message stays in the local archive until a separate replication step moves its signed block.
+4. Open the contact. Enter up to 1024 UTF-8 bytes and press **Send**. A recovered account may ask for a new public nickname on the first send. A successful send confirms local storage only.
 5. Reopen Messenger and choose **Conversations** again. The newest page appears first, with recent text at the bottom. Scroll up and choose **Load older** to read earlier pages. Incoming and outgoing messages from the same account share one thread across devices.
 
 If a write is uncertain, reopen the archive and check history before trying again. A repeated send creates a new message. Keep the original data when continuity warnings appear. **Forget this device** removes the credential, including any unfinished write. It leaves local public contact cards and LOT files in place.
+
+### Connect two devices
+
+1. Save a test device on each installation and exchange public contact cards as described above. A contact card identifies an account. A peer address tells the app where to connect.
+2. On the first device open **Peer network** under **Local archive**. For two clients on the same computer, keep the default. For another device on a trusted network, enable **Allow connections on all interfaces**. This can expose the listener on public interfaces too. Choose **Start network**.
+3. Select and copy the full reachable address, including the final `/p2p/` and peer ID. A `127.0.0.1` address only works on the same device. Share the address privately. It changes on restart.
+4. On the other device choose **Peer network**, then **Start network**. Paste the first device's address and choose **Connect**. Use **Refresh** to check the connected peer count. A dial request alone does not establish a connection.
+5. Return to **Conversations**. Send a test message and use **Refresh** on the receiving device to see new activity or update an open thread. Each connection exchanges available signed records from **every journal** in the local history window. Only participants can open the message text.
+6. Choose **Network active**, then **Stop network** to disconnect. To catch up after a break, reconnect with a current address. Leaving the settings page keeps networking active. Restarting Messenger leaves it off.
+
+There is no automatic peer discovery, background service, NAT traversal or delivery receipt. A firewall or a network that isolates devices may prevent a connection. A reachable peer may have only part of the history.
 
 ### Control local history
 
@@ -91,7 +102,7 @@ git clone https://github.com/gagarinbefree/LotsOfUs.git
 cd LotsOfUs
 ```
 
-### Client API 1.3.0
+### Client API 1.4.0
 
 LotsOfUs Core and LotsOfUs Messenger live in **one repository**. Use [the public API](docs/API.md) to build your own client without implementing the protocol. The Flutter app in [client/](client/README.md) uses this same API through a typed native adapter. Its screens never access engine keys, archives or generated bindings directly.
 
@@ -132,10 +143,14 @@ Each process owns at most one live session. Calls use a request-only JSON-RPC 2.
 | `archive.close` | None | Release the directory lock and return `true` |
 | `account.getContactCard` | None | Object with public `card` as 322 hex characters |
 | `contacts.verifyCard` | `card`, optional `save` | Object with verified `accountId`. Only `"true"` stores the card locally |
-| `messages.send` | `card`, `text`, optional `nickname` | Committed local message. No network delivery |
+| `messages.send` | `card`, `text`, optional `nickname` | Committed local message. No delivery receipt |
 | `messages.read` | `journalId`, `number` | Participant message or `null` |
 | `messages.list` | `accountId`, optional `before` and `limit` | Array of messages, newest first |
 | `conversations.list` | None | Local contacts and readable threads in activity order |
+| `network.start` | Optional `listen` | Listener snapshot after binding |
+| `network.status` | None | `running`, `addresses` and `peers` |
+| `network.dial` | `address` with peer ID | `true` when scheduled |
+| `network.stop` | None | `true` after shutdown. Archive remains open |
 
 For example, write this line to the child process.
 
@@ -157,7 +172,7 @@ For persistence, use a unique application slot of 1 to 48 lowercase ASCII letter
 
 Confirm the backup, restore an account or resume a device. Call `archive.open` with an absolute, private directory. Import one signed format 0.2 block as hex. Read it with the 64-character hexadecimal journal ID and one-based decimal sequence string such as `"1"`. Use `archive.close` before switching directories. Logout releases the lock too.
 
-The [archive contract and runnable Python example](docs/API.md#local-archives) explain the counters, `chain` status, trusted `tip` and errors. Use the [local messaging contract](docs/API.md#local-messaging) to verify cards, write a message, read participant text and continue a page with the last `cursor`. A saved contact is a local public card. Network control is pending. The node below has a separate CLI. To implement the wire protocol independently, follow [the client profile](docs/CLIENTS.md).
+The [archive contract and runnable Python example](docs/API.md#local-archives) explain the counters, `chain` status, trusted `tip` and errors. Use the [local messaging contract](docs/API.md#local-messaging) to verify cards, write a message, read participant text and continue a page with the last `cursor`. A saved contact is a local public card. Use the [network contract and Python example](docs/API.md#peer-network) to attach a listener to the same locked archive. Discover all four methods with `core.getCapabilities`. Start with `network.start` and empty parameters for loopback. Call `network.dial` with a complete address from another process. Poll `network.status` and reload `conversations.list` or `messages.list`. Stop with `network.stop`. API 1.3 and earlier clients may continue working offline. To implement the wire protocol independently, follow [the client profile](docs/CLIENTS.md).
 
 ### Run a simulation on your own Linux machine
 

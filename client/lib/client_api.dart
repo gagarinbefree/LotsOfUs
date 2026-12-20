@@ -119,3 +119,21 @@ abstract interface class MessagingSession {
   /// Return local contacts and conversations, most recent first.
   Future<List<ChatPeer>> conversations();
 }
+
+/// Public listener state and currently authenticated transport connections.
+typedef NetworkSnapshot = ({bool running, List<String> addresses, int peers});
+
+/// Opt-in network controls on an open archive. Errors use [ArchiveException].
+abstract interface class NetworkSession {
+  /// Bind [listen] or ephemeral loopback and return the active listener state.
+  Future<NetworkSnapshot> startNetwork({String? listen});
+
+  /// Return bound addresses and the number of connected peers.
+  Future<NetworkSnapshot> networkStatus();
+
+  /// Finish when a dial to [address] is queued. Connection success is asynchronous.
+  Future<void> dial(String address);
+
+  /// Finish when the listener and connections have closed, keeping local history open.
+  Future<void> stopNetwork();
+}

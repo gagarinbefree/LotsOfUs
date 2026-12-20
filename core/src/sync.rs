@@ -91,6 +91,65 @@ impl Replica {
         replica
     }
 
+    /// Build a non-destructive serving view over locked `archive` at UTC seconds `now`.
+    /// Return the replica or an error reading the local retention preference.
+    pub fn attach(archive: DiskArchive, now: u64) -> Result<Self, ArchiveError> {
+        let history = archive.history_setting()?;
+        let mut replica = Self {
+            archive,
+            history,
+            cutoff: history.cutoff(now),
+            keys: BTreeSet::new(),
+        };
+        replica.reindex();
+        Ok(replica)
+    }
+
+    /// Refresh the serving window at UTC seconds `now` without deleting any files.
+    pub fn refresh_window(&mut self, now: u64) {
+        let cutoff = self.history.cutoff(now);
+        if self.cutoff != cutoff {
+            self.cutoff = cutoff;
+            self.reindex();
+        }
+    }
+
+    /// Return a read-only view of the same archive used by network reconciliation.
+    pub fn archive(&self) -> &DiskArchive {
+        &self.archive
+    }
+
+    /// Import signed `block` locally and return the storage outcome or validation error.
+    /// Preserve the local import contract independently of network clock tolerance.
+    pub fn import(&mut self, block: &[u8]) -> Result<Insert, ArchiveError> {
+        let meta = inspect(block)?;
+        let result = self.archive.store(block)?;
+        if result == Insert::Stored && u64::from(meta.timestamp) >= self.cutoff {
+            self.keys.insert(key(
+                meta.timestamp,
+                meta.number,
+                meta.journal,
+                *blake3::hash(block).as_bytes(),
+            ));
+        }
+        Ok(result)
+    }
+
+    /// Commit `text` from `device` to `recipient` at Unix `time` with optional `name`.
+    /// Index only the durable tip and return it, propagating signing and storage failures.
+    pub fn append_text(
+        &mut self,
+        device: &mut crate::Device,
+        recipient: &crate::Contact,
+        time: u32,
+        text: &str,
+        name: Option<&str>,
+    ) -> Result<crate::JournalTip, crate::TextError> {
+        let tip = device.append_text(&mut self.archive, recipient, time, text, name)?;
+        self.keys.insert(key(tip.1, tip.0, device.journal(), tip.2));
+        Ok(tip)
+    }
+
     /// Restore the local setting under the archive lock before serving any requests.
     /// Open `archive` for service at UTC seconds `now`, applying optional policy override `selection`.
     /// Return the replica and cleanup report or a storage error.

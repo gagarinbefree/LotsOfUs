@@ -53,7 +53,7 @@ test('Client API v1 rejects malformed input and authenticates a published record
   assert.equal((await raw('{')).error.code, -32700);
   assert.equal((await raw('x'.repeat(140000))).error.code, -32600);
   assert.equal((await raw('{"jsonrpc":"1.0","id":0,"method":"account.logout"}')).error.code, -32600);
-  assert.equal((await call('core.getVersion')).apiVersion, '1.3.0');
+  assert.equal((await call('core.getVersion')).apiVersion, '1.4.0');
   assert.ok((await call('core.getCapabilities')).methods.includes('account.restore'));
   assert.equal(await call('invalid.method'), 'METHOD_NOT_FOUND');
   assert.equal(await call('account.register', { name: 'wrong field' }), 'INVALID_PARAMS');
@@ -262,5 +262,56 @@ test('An obsolete process cannot fork a saved journal', {skip: process.platform 
     await stale.call('archive.close');
   } finally {
     await writer.call('account.forgetDevice',{slot});
+  }
+});
+/** Wait for the asynchronous condition probe and fail without logging peer data. */
+async function eventually(probe) {
+  for (let attempt = 0; attempt < 300; attempt++) {
+    if (await probe()) return;
+    await new Promise(resolve => setTimeout(resolve, 75));
+  }
+  assert.fail('Peer did not converge');
+}
+
+/** Use two genuine API processes with independent credentials, sockets and archives. */
+test('Network exchanges offline and live records between API processes', {timeout: 75000}, async t => {
+  const root = await mkdtemp(join(tmpdir(), 'lots-net-'));
+  const a = await connect(t), b = await connect(t);
+  try {
+    const alice = await a.call('account.register', {nickname:'Alice'});
+    const bob = await b.call('account.register', {nickname:'Bob'});
+    assert.equal(await a.call('network.start'), 'ARCHIVE_CLOSED');
+    for (const [peer, name] of [[a, 'a'], [b, 'b']]) {
+      await peer.call('account.confirmRecoveryPhrase');
+      await peer.call('archive.open', {root:join(root, name)});
+      assert.deepEqual(await peer.call('network.status'), {running:false, addresses:[], peers:0});
+    }
+    const {card} = await b.call('account.getContactCard');
+    await a.call('messages.send', {card, text:'offline'});
+    const {addresses:[address]} = await a.call('network.start');
+    assert.ok(address.startsWith('/ip4/127.0.0.1/tcp/') && address.includes('/p2p/'));
+    assert.equal(await a.call('network.start'), 'NETWORK_RUNNING');
+    assert.equal(await b.call('network.dial', {address}), 'NETWORK_STOPPED');
+    await b.call('network.start');
+    assert.equal(await b.call('network.dial', {address:'invalid'}), 'INVALID_ADDRESS');
+    assert.equal(await b.call('network.dial', {address}), true);
+    await eventually(async () => (await b.call('messages.list', {accountId:alice.accountId}))[0]?.text === 'offline');
+    assert.equal((await a.call('network.status')).peers, 1);
+    await b.call('messages.send', {...await a.call('account.getContactCard'), text:'reply'});
+    await eventually(async () => (await a.call('messages.list', {accountId:bob.accountId}))[0]?.text === 'reply');
+    assert.equal(await b.call('network.stop'), true);
+    await eventually(async () => (await a.call('network.status')).peers === 0);
+    await a.call('messages.send', {card, text:'catch up'});
+    await b.call('network.start');
+    await b.call('network.dial', {address});
+    await eventually(async () => (await b.call('messages.list', {accountId:alice.accountId}))[0]?.text === 'catch up');
+    await b.call('archive.close');
+    assert.equal(await b.call('network.status'), 'ARCHIVE_CLOSED');
+    await a.call('account.logout');
+    assert.equal((await b.call('archive.open', {root:join(root,'a')})).indexed, '3');
+  } finally {
+    await a.call('account.logout');
+    await b.call('account.logout');
+    await rm(root, {recursive:true, force:true});
   }
 });

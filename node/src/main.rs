@@ -1,10 +1,7 @@
 //! Local diagnostics, archive import and an explicit peer-to-peer mode.
-/// Bounded libp2p streams.
-mod codec;
-/// Transport and live command loop.
-mod network;
 use lotsofus_core::{Archive, ArchiveError, Device, DiskArchive, Error, Insert, MemoryArchive};
-use std::{io::Read, path::Path, process::ExitCode};
+use lotsofus_node::{network, read_block};
+use std::{path::Path, process::ExitCode};
 
 /// Describe available commands without exposing arguments.
 const USAGE: &str = "Usage: lotsofus-node [--version | --self-test | --recovery-check | --archive-check DIR | --import-block DIR FILE | --serve DIR [--listen ADDRESS] [--peer ADDRESS]... [--mdns] [--history DAYS|all] | --help]";
@@ -85,16 +82,6 @@ fn archive_command(root: &Path, file: Option<&Path>) -> ExitCode {
             ExitCode::FAILURE
         }
     }
-}
-
-/// Read at most one byte beyond the maximum signed message size.
-/// Return signed bytes read from `input` or reject oversize or unreadable files.
-fn read_block(input: &Path) -> Result<Vec<u8>, ArchiveError> {
-    let mut bytes = Vec::new();
-    std::fs::File::open(input)?
-        .take(65967)
-        .read_to_end(&mut bytes)?;
-    Ok(bytes)
 }
 
 /// Process a bounded single-block import or rebuild the index with a summary.

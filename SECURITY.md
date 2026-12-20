@@ -48,6 +48,8 @@ The [send reservation](docs/adr/0015-local-messaging.md) contains one encrypted 
 
 ## Prototype network mode
 
+[Peer network](docs/API.md#peer-network) starts only on request. Anyone able to reach the listener may request signed history within the serving window. Exposing every interface can include public, VPN and Wi-Fi adapters. Share a suitable address privately and stop the listener after testing. A pinned peer ID authenticates a transport endpoint for that run. Verify the account separately. Metadata, availability and disk consumption remain risks. The API stays on local pipes or in process.
+
 `--serve` makes available signed records within the selected period, including public metadata, accessible to connected peers. Use a separate test directory. The default listener binds to 127.0.0.1. An external `--listen` address exposes the service on that interface. Enable `--mdns` only when local announcements are acceptable. Consider who can access your data when choosing peers and addresses.
 
 PeerId lasts until process restart and identifies a connection peer. Verify account keys separately. [Network profile v1](docs/P2P.md) limits packet sizes. Spam, disk exhaustion and complete isolation from honest peers remain possible.

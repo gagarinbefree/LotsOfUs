@@ -343,3 +343,64 @@ impl Enrollment {
             .map_err(chat_error)
     }
 }
+
+/// Local listener state without disclosing remote peer addresses.
+pub struct NetworkView {
+    /// True for an active listener.
+    pub running: bool,
+    /// Endpoints with the current transport identity.
+    pub addresses: Vec<String>,
+    /// Count of authenticated remote transports.
+    pub peers: u32,
+}
+
+/// Convert public `state` into the typed native result returned to Dart.
+fn network_view(state: v1::NetworkStatus) -> NetworkView {
+    NetworkView {
+        running: state.running,
+        addresses: state.addresses,
+        peers: state.peers,
+    }
+}
+
+/// Return the stable code for `error` without socket or user details.
+fn network_error(error: v1::NetworkError) -> String {
+    use v1::NetworkError::*;
+    match error {
+        Closed => "ARCHIVE_CLOSED",
+        Running => "NETWORK_RUNNING",
+        Stopped => "NETWORK_STOPPED",
+        Address => "INVALID_ADDRESS",
+        Unavailable => "NETWORK_UNAVAILABLE",
+    }
+    .to_owned()
+}
+
+/// Network operations use only the public session API.
+impl Enrollment {
+    /// Start listening on optional `listen`. Return bound endpoints or a fixed failure.
+    pub fn start_network(&mut self, listen: Option<String>) -> Result<NetworkView, String> {
+        self.session
+            .start_network(listen.as_deref())
+            .map(network_view)
+            .map_err(network_error)
+    }
+
+    /// Return listener state and connected count, or a fixed failure.
+    pub fn network_status(&self) -> Result<NetworkView, String> {
+        self.session
+            .network_status()
+            .map(network_view)
+            .map_err(network_error)
+    }
+
+    /// Queue the pinned `address`. Return success on scheduling or a fixed failure.
+    pub fn dial(&self, address: String) -> Result<(), String> {
+        self.session.dial(&address).map_err(network_error)
+    }
+
+    /// Join the active listener and return success or a closed archive error.
+    pub fn stop_network(&mut self) -> Result<(), String> {
+        self.session.stop_network().map_err(network_error)
+    }
+}

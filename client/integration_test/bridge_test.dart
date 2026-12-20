@@ -95,7 +95,28 @@ void main() {
     if (peer == null) throw StateError('Test contact unavailable');
     final card = await (peer as MessagingSession).contactCard();
     final peerId = peer.accountId;
-    peer.dispose();
+    final other = await Directory.systemTemp.createTemp('lots-peer-');
+    addTearDown(() => other.delete(recursive: true));
+    addTearDown(peer.dispose);
+    peer.confirm();
+    await (peer as ArchiveSession).openArchive(other.path);
+    final network = peer as NetworkSession;
+    final endpoint = (await network.startNetwork()).addresses.first;
+    await _press(tester, 'Peer network');
+    await _press(tester, 'Start network');
+    await _waitFor(tester, field);
+    await tester.enterText(field, endpoint);
+    await _press(tester, 'Connect');
+    final handshake = Stopwatch()..start();
+    while ((await network.networkStatus()).peers == 0 &&
+        handshake.elapsed < const Duration(seconds: 20)) {
+      await tester.pump(const Duration(milliseconds: 150));
+    }
+    await _press(tester, 'Refresh');
+    await _waitFor(tester, find.text('Connected peers: 1'));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await _waitFor(tester, find.text('Network active'));
     await _press(tester, 'Conversations');
     await _press(tester, 'Add contact');
     await tester.enterText(field, card);
@@ -118,6 +139,18 @@ void main() {
     expect(find.text('Synthetic local message'), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
     expect(tester.widget<TextField>(field).controller!.text.isEmpty, isTrue);
+    final receipt = Stopwatch()..start();
+    final recipient = peer as MessagingSession;
+    while ((await recipient.listMessages(account!)).isEmpty &&
+        receipt.elapsed < const Duration(seconds: 30)) {
+      await tester.pump(const Duration(milliseconds: 150));
+    }
+    final inbox = await recipient.listMessages(account);
+    expect(inbox.length, 1);
+    expect(
+      !inbox.single.outgoing && inbox.single.text == 'Synthetic local message',
+      isTrue,
+    );
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(
       app.MainApp(

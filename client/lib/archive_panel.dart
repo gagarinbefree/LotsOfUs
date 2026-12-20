@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'client_api.dart';
 import 'chat.dart';
+import 'network.dart';
 import 'l10n/generated/strings.dart';
 
 /// Show public archive counters separately from the active signing journal.
@@ -30,6 +31,9 @@ class _ArchivePanelState extends State<ArchivePanel> {
 
   /// Prevent overlapping open and close requests.
   bool _loading = true;
+
+  /// Never close a live listener implicitly during a rescan.
+  bool _running = false;
 
   /// Distinguish lock contention from other access failures.
   bool _busy = false;
@@ -87,12 +91,45 @@ class _ArchivePanelState extends State<ArchivePanel> {
     _ => text.archiveDamaged,
   };
 
+  /// Refresh counters and listener state in place without dropping connections.
+  Future<void> _refresh() async {
+    if (!mounted) return;
+    try {
+      final report = await widget.session.archiveStatus();
+      final session = widget.session;
+      final running =
+          session is NetworkSession &&
+          (await (session as NetworkSession).networkStatus()).running;
+      if (mounted) {
+        setState(() {
+          _report = report;
+          _running = running;
+        });
+      }
+    } on Object {
+      if (mounted) {
+        setState(() {
+          _report = null;
+          _running = false;
+        });
+      }
+    }
+  }
+
+  /// Open listener settings for [session] and finish after refreshing the archive card.
+  Future<void> _network(NetworkSession session) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => NetworkPage(session: session)),
+    );
+    await _refresh();
+  }
+
   /// Open local conversations for [session] and refresh counters when the route closes.
   Future<void> _chats(MessagingSession session) async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(builder: (_) => ConversationsPage(session: session)),
     );
-    if (mounted) await _scan();
+    await _refresh();
   }
 
   /// Build a compact archive card in [context], with warnings and a retry or rescan action.
@@ -152,12 +189,24 @@ class _ArchivePanelState extends State<ArchivePanel> {
                   label: Text(text.conversations),
                 ),
               ],
+              if (report != null && widget.session is NetworkSession)
+                OutlinedButton.icon(
+                  onPressed: () => _network(widget.session as NetworkSession),
+                  icon: const Icon(Icons.hub_outlined),
+                  label: Text(_running ? text.networkActive : text.network),
+                ),
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: TextButton.icon(
-                  onPressed: _scan,
+                  onPressed: _running ? _refresh : _scan,
                   icon: const Icon(Icons.refresh),
-                  label: Text(report == null ? text.retry : text.rescan),
+                  label: Text(
+                    report == null
+                        ? text.retry
+                        : _running
+                        ? text.refresh
+                        : text.rescan,
+                  ),
                 ),
               ),
             ],

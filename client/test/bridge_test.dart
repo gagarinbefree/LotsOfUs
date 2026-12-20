@@ -34,7 +34,7 @@ void main() {
     final loaded = await openNativeCore(libraryPath: path);
     if (loaded == null) throw StateError('Cannot load the public API');
     core = loaded;
-    expect(core.version, '1.3.0');
+    expect(core.version, '1.4.0');
   });
 
   // Exercise all chat calls on a real library using a disposable signed conversation.
@@ -50,6 +50,11 @@ void main() {
     final archive = a as ArchiveSession;
     final chat = a as MessagingSession;
     await archive.openArchive(dir.path);
+    final network = a as NetworkSession;
+    expect((await network.networkStatus()).running, isFalse);
+    expect((await network.startNetwork()).addresses, isNotEmpty);
+    await expectLater(network.dial('bad'), throwsA(isA<ArchiveException>()));
+    await network.stopNetwork();
     final card = await (b as MessagingSession).contactCard();
     await expectLater(
       chat.verifyCard('invalid'),

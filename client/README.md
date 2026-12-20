@@ -1,8 +1,8 @@
-# LotsOfUs client 0.11.0
+# LotsOfUs client 0.12.0
 
 ## Public API
 
-This Flutter app is the reference client of [LotsOfUs Client API 1.3.0](../README.md#client-api-130). The engine, API and app share one repository. The native bridge depends only on the public API crate and flutter_rust_bridge. The optional JSON process is for other clients and is never needed by Flutter.
+This Flutter app is the reference client of [LotsOfUs Client API 1.4.0](../README.md#client-api-140). The engine, API and app share one repository. The native bridge depends only on the public API crate and flutter_rust_bridge. The optional JSON process is for other clients and is never needed by Flutter.
 
 ```text
 Widgets -> AccountCore / ClientApi -> native_core.dart -> client/rust -> lotsofus-api -> lotsofus-core
@@ -14,7 +14,7 @@ The application loads the packaged library, checks the generated bridge and requ
 
 The app first checks its protected credential. A saved device opens automatically without another password. **Forget this device** requires confirmation and removes only the local credential. Keep your written backup. If access fails, retry or continue temporarily without overwriting the record. See [ADR 0013](../docs/adr/0013-device-storage.md).
 
-A saved device opens **Local archive** under the application support directory. The [archive panel](lib/archive_panel.dart) resolves the `archive` subdirectory with `path_provider` and calls `ArchiveSession`. Core checks the LOT files. **Rescan** releases and reacquires the lock. Temporary sessions leave the directory closed. The panel displays verification results only. See [the archive API](../docs/API.md#local-archives) for importing and reading signed records from other clients.
+A saved device opens **Local archive** under the application support directory. The [archive panel](lib/archive_panel.dart) resolves the `archive` subdirectory with `path_provider` and calls `ArchiveSession`. Core checks the LOT files. **Rescan** releases and reacquires the lock. Temporary sessions leave the directory closed. When connected, use **Refresh** to update counters without reopening the archive. See [the archive API](../docs/API.md#local-archives) for importing and reading signed records from other clients.
 
 With an empty store, the Windows and Android apps show an English nickname editor and preview. Enter a name in any script your keyboard supports. Rust trims surrounding whitespace and accepts 1 to 255 UTF-8 bytes. The app preserves case, combining characters, right-to-left text and emoji. Font support depends on the device.
 
@@ -29,6 +29,12 @@ Compare the displayed public account ID with the original. Every restoration get
 Choose **Conversations** after saving a device. Use **My card** to copy only the public binding. Use **Add contact**, **Verify**, compare the full account ID, then select **Save contact**. A confirmed public card is stored separately from LOT. Select a contact and send a local message. After reopening, select the same conversation and use **Load older** for earlier messages. Restored accounts choose a public nickname on first send. Warnings can block writes while readable messages stay available.
 
 The [chat screens](lib/chat.dart) use `MessagingSession` for every operation. They have no direct archive or credential access. API pages contain up to 20 items by default, newest first. The view reverses their visual order. A successful send confirms local storage only. A failed write keeps the draft on screen and an uncertain result requires a history check. See [the public API](../docs/API.md#local-messaging).
+
+## Direct connections
+
+Open **Peer network** after saving a device. Leave **Allow connections on all interfaces** off for local tests. Enable it on the receiving device only when you intend to expose signed history on every IPv4 interface. Start both listeners. Select and copy the first device's reachable address including its peer ID. Paste it on the second device, select **Connect** and use **Refresh** to check the count. Exchange public contact cards separately.
+
+Use **Refresh** in a thread or the conversation list to see received text. Open **Network active** and select **Stop network** to disconnect. Restarting requires fresh addresses and consent. The [network screen](lib/network.dart) uses `NetworkSession` exclusively. See [the contract](../docs/API.md#peer-network) for QUIC support and limitations.
 
 ## Build and test
 
@@ -102,7 +108,17 @@ flutter drive --no-pub -d windows --driver=test_driver/integration_test.dart --t
 ../tools/build-windows.ps1
 ```
 
-This test uses the application's own library loader. It rejects a long draft, registers a multilingual name, exercises inactive and resumed states, acknowledges the backup, remembers the test device in an isolated slot, adds a synthetic recipient, sends locally, recreates the application widget, checks the checkpoint and message in the reopened archive, compares both IDs and forgets the device. It then rejects an invalid checksum, restores the temporary account and compares both public IDs. Use a private test display. Do not record the screen or dump the widget tree. An APK inspection alone cannot establish that the Android runtime loaded the library.
+This test uses the application's own library loader. It rejects a long draft, registers a multilingual name, exercises inactive and resumed states, acknowledges the backup, remembers the test device in an isolated slot, connects to a second synthetic session using a separate archive, adds the recipient, sends through the UI, checks decrypted reception, recreates the application widget, checks the checkpoint and message in the reopened archive, compares both IDs and forgets the device. It then rejects an invalid checksum, restores the temporary account and compares both public IDs. Use a private test display. Do not record the screen or dump the widget tree. An APK inspection alone cannot establish that the Android runtime loaded the library.
+
+### Android to host round trip
+
+Use an isolated Android Emulator with its normal host loopback alias. Build the [stdio API](../docs/API.md#choose-an-adapter) and install Flutter dependencies first. From the repository root run the following command, replacing the device ID and appending `.exe` to the executable on Windows.
+
+```sh
+python examples/python/check_peer.py target/debug/lotsofus-api emulator-5554
+```
+
+The [harness](../examples/python/check_peer.py) listens on host loopback. Only a disposable public card and endpoint go into the Flutter test build. The [device test](integration_test/peer_test.dart) sends its public reply card in an encrypted message before dialing. The host checks the sender and returns an encrypted acknowledgement. This checks both directions across distinct processes. Rebuild the regular app before distributing any APK.
 
 ## Change the native API
 

@@ -1,4 +1,6 @@
 //! Opt-in libp2p adapter shared by the console's local and LAN modes.
+/// Lifecycle for clients sharing a locked archive with the swarm.
+pub mod embedded;
 use crate::codec::Codec;
 use futures::StreamExt;
 use libp2p::{
@@ -138,7 +140,7 @@ fn build(discover: bool) -> Result<Swarm<Behaviour>, Failure> {
 
 /// Use the local clock for every inbound record, independent of peer timestamps.
 /// Return local Unix time in seconds, falling back to zero before the epoch.
-pub(crate) fn now() -> u64 {
+pub fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
@@ -149,28 +151,30 @@ pub(crate) fn now() -> u64 {
 struct Server {
     swarm: Swarm<Behaviour>,
     active: HashMap<PeerId, (rr::OutboundRequestId, Pull)>,
-    replica: Replica,
+    console: bool,
 }
 
 /// Keep packet validation in the core and route only verified records through the swarm.
 impl Server {
     /// Output public counters without printing addresses of remote peers or message contents.
-    /// Print a local status summary without returning data.
-    fn report(&self) {
-        println!("indexed={}", self.replica.count());
+    /// Print a local status summary of `replica` without returning data.
+    fn report(&self, replica: &Replica) {
+        if self.console {
+            println!("indexed={}", replica.count());
+        }
     }
 
     /// Discard pre-change requests and start a fresh comparison with every connected peer.
-    /// Publish the cleanup counters in `stats` and reset comparison state in place.
-    fn history_changed(&mut self, stats: Cleanup) {
+    /// For `replica` publish the cleanup counters in `stats` and reset comparison state in place.
+    fn history_changed(&mut self, stats: Cleanup, replica: &Replica) {
         self.active.clear();
         println!(
             "history={} removed={} preserved={}",
-            self.replica.history(),
+            replica.history(),
             stats.removed,
             stats.preserved
         );
-        self.report();
+        self.report(replica);
         self.tick(&[]);
     }
 
@@ -200,14 +204,14 @@ impl Server {
     }
 
     /// Serve requests and progress each inbound page independently.
-    /// Handle the request or reply in `event` and update pending sessions in place.
-    fn exchange(&mut self, event: rr::Event<Vec<u8>, Vec<u8>>) {
+    /// Handle the request or reply for `replica` in `event` and update pending sessions in place.
+    fn exchange(&mut self, replica: &mut Replica, event: rr::Event<Vec<u8>, Vec<u8>>) {
         match event {
             rr::Event::Message { peer, message, .. } => match message {
                 rr::Message::Request {
                     request, channel, ..
                 } => {
-                    if let Ok(reply) = self.replica.answer(&request) {
+                    if let Ok(reply) = replica.answer(&request) {
                         let _ = self
                             .swarm
                             .behaviour_mut()
@@ -220,14 +224,15 @@ impl Server {
                     response,
                 } => {
                     if let Some(mut pull) = self.take(peer, request_id) {
-                        let before = self.replica.count();
-                        match pull.advance(&response, &mut self.replica, now()) {
+                        let before = replica.count();
+                        match pull.advance(&response, replica, now()) {
                             Ok(Some(bytes)) => self.send(peer, bytes, pull),
-                            Ok(None) => println!("synced"),
-                            Err(_) => eprintln!("sync rejected"),
+                            Ok(None) if self.console => println!("synced"),
+                            Err(_) if self.console => eprintln!("sync rejected"),
+                            _ => (),
                         }
-                        if self.replica.count() > before {
-                            self.report();
+                        if replica.count() > before {
+                            self.report(replica);
                         }
                     }
                 }
@@ -242,9 +247,10 @@ impl Server {
     }
 
     /// Validate signatures, time and chain links before allowing gossip forwarding.
-    /// Process a gossip `event`, updating the replica only for valid announcements.
-    fn live(&mut self, event: gossip::Event) {
-        if let gossip::Event::Subscribed { ref topic, .. } = event
+    /// Process a gossip `event`, updating `replica` only for valid announcements.
+    fn live(&mut self, replica: &mut Replica, event: gossip::Event) {
+        if self.console
+            && let gossip::Event::Subscribed { ref topic, .. } = event
             && *topic == gossip::IdentTopic::new(TOPIC).hash()
         {
             println!("subscribed");
@@ -255,10 +261,12 @@ impl Server {
             message,
         } = event
         {
-            let verdict = match self.replica.accept(&message.data, now()) {
+            let verdict = match replica.accept(&message.data, now()) {
                 Ok(Insert::Stored) => {
-                    println!("live");
-                    self.report();
+                    if self.console {
+                        println!("live");
+                    }
+                    self.report(replica);
                     gossip::MessageAcceptance::Accept
                 }
                 Ok(Insert::Duplicate) => gossip::MessageAcceptance::Accept,
@@ -273,15 +281,21 @@ impl Server {
     }
 
     /// React to peer discovery, authenticated connections, and transport-specific events.
-    /// Dispatch the swarm `event` and return success or a fatal network error.
-    fn event(&mut self, event: SwarmEvent<BehaviourEvent>) -> Result<(), Failure> {
+    /// Dispatch the swarm `event` for `replica` and return success or a fatal network error.
+    fn event(
+        &mut self,
+        replica: &mut Replica,
+        event: SwarmEvent<BehaviourEvent>,
+    ) -> Result<(), Failure> {
         match event {
-            SwarmEvent::NewListenAddr { address, .. } => {
+            SwarmEvent::NewListenAddr { address, .. } if self.console => {
                 println!("listening {address}/p2p/{}", self.swarm.local_peer_id())
             }
             SwarmEvent::ListenerClosed { .. } => return Err("listener closed".into()),
             SwarmEvent::ConnectionEstablished { peer_id, .. } => {
-                println!("connected");
+                if self.console {
+                    println!("connected");
+                }
                 self.refresh(peer_id);
             }
             SwarmEvent::ConnectionClosed {
@@ -291,8 +305,8 @@ impl Server {
             } => {
                 self.active.remove(&peer_id);
             }
-            SwarmEvent::Behaviour(BehaviourEvent::Sync(event)) => self.exchange(event),
-            SwarmEvent::Behaviour(BehaviourEvent::Live(event)) => self.live(event),
+            SwarmEvent::Behaviour(BehaviourEvent::Sync(event)) => self.exchange(replica, event),
+            SwarmEvent::Behaviour(BehaviourEvent::Live(event)) => self.live(replica, event),
             SwarmEvent::Behaviour(BehaviourEvent::Discovery(mdns::Event::Discovered(peers))) => {
                 for (id, address) in peers {
                     if !self.swarm.is_connected(&id)
@@ -302,25 +316,27 @@ impl Server {
                     }
                 }
             }
-            SwarmEvent::OutgoingConnectionError { .. } => eprintln!("connection failed"),
+            SwarmEvent::OutgoingConnectionError { .. } if self.console => {
+                eprintln!("connection failed")
+            }
             _ => {}
         }
         Ok(())
     }
 
     /// Handle operator actions locally. No remote protocol accepts filenames or shell commands.
-    /// Run one console `line` and return success or a local command error.
-    fn command(&mut self, line: &str) -> Result<(), Failure> {
+    /// Run one console `line` for `replica` and return success or a local command error.
+    fn command(&mut self, replica: &mut Replica, line: &str) -> Result<(), Failure> {
         if let Some(path) = line.strip_prefix("import ") {
             let block = super::read_block(Path::new(path))?;
-            match self.replica.accept(&block, now())? {
+            match replica.accept(&block, now())? {
                 Insert::Stored => {
                     let _ = self
                         .swarm
                         .behaviour_mut()
                         .live
                         .publish(gossip::IdentTopic::new(TOPIC), block);
-                    self.report();
+                    self.report(replica);
                 }
                 Insert::Duplicate => println!("duplicate"),
                 Insert::Conflict => println!("conflict"),
@@ -328,9 +344,9 @@ impl Server {
         } else if let Some(addr) = line.strip_prefix("dial ") {
             self.swarm.dial(remote(addr)?)?;
         } else if line == "history" {
-            println!("history={}", self.replica.history());
+            println!("history={}", replica.history());
         } else if line == "status" {
-            self.report();
+            self.report(replica);
         } else {
             return Err("unknown command".into());
         }
@@ -370,7 +386,7 @@ fn commands() -> mpsc::Receiver<String> {
 /// Run until Ctrl+C, a local quit command or a fatal listener error.
 /// Open archive `root` with CLI options `args`. Resolve on shutdown or propagate startup and transport errors.
 #[tokio::main(worker_threads = 2)]
-pub(crate) async fn serve(root: &Path, args: &[OsString]) -> Result<(), Failure> {
+pub async fn serve(root: &Path, args: &[OsString]) -> Result<(), Failure> {
     let opts = options(args)?;
     let archive = DiskArchive::open(root)?;
     let report = archive.report();
@@ -379,7 +395,7 @@ pub(crate) async fn serve(root: &Path, args: &[OsString]) -> Result<(), Failure>
     }
     let mut swarm = build(opts.discover)?;
     swarm.listen_on(opts.listen)?;
-    let (replica, stats) = Replica::resume(archive, opts.history, now())?;
+    let (mut replica, stats) = Replica::resume(archive, opts.history, now())?;
     if stats.removed > 0 || stats.preserved > 0 {
         eprintln!(
             "history={} removed={} preserved={}",
@@ -389,7 +405,7 @@ pub(crate) async fn serve(root: &Path, args: &[OsString]) -> Result<(), Failure>
         );
     }
     let mut server = Server {
-        replica,
+        console: true,
         swarm,
         active: HashMap::new(),
     };
@@ -399,23 +415,23 @@ pub(crate) async fn serve(root: &Path, args: &[OsString]) -> Result<(), Failure>
     let signal = tokio::signal::ctrl_c();
     tokio::pin!(signal);
     loop {
-        if let Some(stats) = server.replica.rollover(now())? {
-            server.history_changed(stats);
+        if let Some(stats) = replica.rollover(now())? {
+            server.history_changed(stats, &replica);
         }
         tokio::select! {
-            event=server.swarm.select_next_some()=>server.event(event)?,
+            event=server.swarm.select_next_some()=>server.event(&mut replica,event)?,
             _=interval.tick()=>server.tick(&opts.peers),
             Some(line)=input.recv()=>{
                 if line=="quit" {break;}
                 if let Some(value)=line.strip_prefix("history ") {
                     match value.parse::<Retention>(){
                         Ok(policy)=>{
-                            let stats=server.replica.set_history(policy,now())?;
-                            server.history_changed(stats);
+                            let stats=replica.set_history(policy,now())?;
+                            server.history_changed(stats,&replica);
                         }
                         Err(_)=>eprintln!("expected a positive day count or all"),
                     }
-                } else if server.command(&line).is_err(){eprintln!("command rejected");}
+                } else if server.command(&mut replica,&line).is_err(){eprintln!("command rejected");}
             }
             _=&mut signal=>break,
         }
@@ -437,18 +453,22 @@ mod tests {
         assert!(!options(&[])?.discover);
         assert!(options(&["--mdns".into()])?.discover);
         let dir = tempfile::tempdir()?;
+        let mut replica = Replica::new(DiskArchive::open(dir.path())?);
         let mut server = Server {
             swarm: build(false)?,
-            replica: Replica::new(DiskArchive::open(dir.path())?),
+            console: true,
             active: HashMap::new(),
         };
         let remote = PeerId::random();
         let endpoints = vec![(remote, "/ip4/127.0.0.1/tcp/1".parse()?)];
-        server.event(SwarmEvent::Behaviour(BehaviourEvent::Discovery(
-            mdns::Event::Discovered(endpoints),
-        )))?;
-        assert!(server.command("import").is_err());
-        assert!(server.command("dial invalid").is_err());
+        server.event(
+            &mut replica,
+            SwarmEvent::Behaviour(BehaviourEvent::Discovery(mdns::Event::Discovered(
+                endpoints,
+            ))),
+        )?;
+        assert!(server.command(&mut replica, "import").is_err());
+        assert!(server.command(&mut replica, "dial invalid").is_err());
         Ok(())
     }
 }

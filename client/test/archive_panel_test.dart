@@ -7,7 +7,14 @@ import 'package:lotsofus/l10n/generated/strings.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Control the adapter outcome without a live device or filesystem.
-final class _Session extends Fake implements ArchiveSession, MessagingSession {
+final class _Session extends Fake
+    implements ArchiveSession, MessagingSession, NetworkSession {
+  /// Simulate a live listener during navigation.
+  @override
+  Future<NetworkSnapshot> networkStatus() async => state == "offline"
+      ? throw const ArchiveException("ARCHIVE_CLOSED")
+      : (running: true, addresses: <String>[], peers: 1);
+
   /// Return no local conversations so the page can render its empty state.
   @override
   Future<List<ChatPeer>> conversations() async => [];
@@ -112,7 +119,19 @@ void main() {
     expect(find.text('Start a conversation'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(session.closes, 6);
+    expect(session.closes, 5);
+    await tester.tap(find.text('Network active'));
+    await tester.pumpAndSettle();
+    expect(find.text('Connected peers: 1'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Refresh'));
+    await tester.pumpAndSettle();
+    expect(session.closes, 5);
     expect(find.textContaining('No blocks'), findsOneWidget);
+    session.state = 'offline';
+    await tester.tap(find.text('Refresh'));
+    await tester.pumpAndSettle();
+    expect(find.text('Try again'), findsOneWidget);
   });
 }

@@ -120,6 +120,8 @@ Test [single-phrase recovery](docs/adr/0002-recovery.md) without the original ph
 
 ## P2P v1
 
+Run [two independent API processes](interop/client-api.test.mjs) and test [network controls](api/tests/network.rs) with temporary archives. Cover disabled startup, pinned addresses, offline catch-up, bidirectional exchange, shutdown and subsequent lock acquisition. The session network module and Flutter network screen require 95% line coverage. The embedded worker requires 85%. Check the packaged application against a second isolated session and verify decrypted receipt.
+
 Run `cargo test --locked --workspace --exclude lotsofus-simulator --test sync --test network` with local TCP and UDP sockets. Tests announce no LAN presence by default and use a synthetic discovery event. Verify opt-in mDNS on both physical devices before claiming device interoperability.
 
 - Use three processes with isolated temporary directories. Have an intermediary acquire existing and new records. Stop the sender before connecting the recipient. Compare final bytes at each position in both journals and verify phrase recovery.

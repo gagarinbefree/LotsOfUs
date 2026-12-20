@@ -88,7 +88,12 @@ String _hex(List<int> bytes) =>
 
 /// Keep generated types and public identifier formatting out of the widget tree.
 final class _NativeSession
-    implements Registration, DeviceSession, ArchiveSession, MessagingSession {
+    implements
+        Registration,
+        DeviceSession,
+        ArchiveSession,
+        MessagingSession,
+        NetworkSession {
   /// Take ownership of the native [_session] until this route is disposed.
   const _NativeSession(this._session);
 
@@ -133,6 +138,10 @@ final class _NativeSession
         'INVALID_NICKNAME',
         'UNSAFE_JOURNAL',
         'CLOCK_ERROR',
+        'NETWORK_STOPPED',
+        'NETWORK_RUNNING',
+        'NETWORK_UNAVAILABLE',
+        'INVALID_ADDRESS',
       };
       throw ArchiveException(
         error is String && known.contains(error)
@@ -178,6 +187,29 @@ final class _NativeSession
   /// Finish after releasing the native archive lock or report an already closed archive.
   @override
   Future<void> closeArchive() => _archive(_session.closeArchive());
+
+  /// Map public [view] into a network snapshot independent of the bindings.
+  NetworkSnapshot _network(api.NetworkView view) =>
+      (running: view.running, addresses: view.addresses, peers: view.peers);
+
+  /// Start at optional [listen] and return the first endpoint snapshot.
+  @override
+  Future<NetworkSnapshot> startNetwork({String? listen}) async =>
+      _network(await _archive(_session.startNetwork(listen: listen)));
+
+  /// Return the latest listener and transport state.
+  @override
+  Future<NetworkSnapshot> networkStatus() async =>
+      _network(await _archive(_session.networkStatus()));
+
+  /// Finish after scheduling the supplied peer [address] or throw a fixed error.
+  @override
+  Future<void> dial(String address) =>
+      _archive(_session.dial(address: address));
+
+  /// Wait for shutdown before the user can start a different listener.
+  @override
+  Future<void> stopNetwork() => _archive(_session.stopNetwork());
 
   /// Convert [row] into a public record without exposing generated types.
   ChatMessage _chat(api.ChatItem row) => (

@@ -110,6 +110,8 @@ void main() {
   testWidgets('Verify and add a peer, then page and compose', (tester) async {
     final chat = _Chat();
     await _start(tester, chat);
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('My card'));
     await tester.pumpAndSettle();
     await _press(tester, 'Copy card');
@@ -123,6 +125,10 @@ void main() {
     await _press(tester, 'Save contact');
     expect(chat.saved, isTrue);
     await _press(tester, 'Robin');
+    await tester.enterText(find.byType(TextField), 'draft');
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pumpAndSettle();
+    expect(find.text('draft'), findsOneWidget);
     expect(find.text('entry 20'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Load older'),

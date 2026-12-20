@@ -25,7 +25,7 @@ fn process_contract() -> Result<(), Box<dyn std::error::Error>> {
     };
     assert_eq!(
         call("core.getVersion", json!({}))?["result"]["apiVersion"],
-        "1.3.0"
+        "1.4.0"
     );
     assert!(call("core.getCapabilities", json!({}))?["result"]["methods"].is_array());
     assert_eq!(call("invalid", json!({}))?["error"]["code"], -32601);
@@ -92,6 +92,30 @@ fn process_contract() -> Result<(), Box<dyn std::error::Error>> {
         "empty"
     );
     assert_eq!(call("archive.open", root)?["error"]["code"], -32013);
+    assert_eq!(
+        call("network.status", json!({}))?["result"]["running"],
+        false
+    );
+    assert_eq!(
+        call("network.start", json!({"listen":"bad"}))?["error"]["code"],
+        -32024
+    );
+    assert_eq!(
+        call("network.start", json!({"extra":true}))?["error"]["code"],
+        -32602
+    );
+    assert_eq!(
+        call("network.dial", json!({"address":"bad"}))?["error"]["code"],
+        -32023
+    );
+    let status = call("network.start", json!({}))?;
+    assert_eq!(status["result"]["running"], true);
+    assert_eq!(call("network.start", json!({}))?["error"]["code"], -32022);
+    assert_eq!(
+        call("network.dial", json!({"address":"bad"}))?["error"]["code"],
+        -32024
+    );
+    assert_eq!(call("network.stop", json!({}))?["result"], true);
     let vectors: Value = serde_json::from_str(include_str!("../../interop/vectors.json"))?;
     let hex = vectors["bobToAliceHex"].as_str().ok_or("fixture")?;
     let address = json!({"journalId": &hex[2..66],"number":"1"});

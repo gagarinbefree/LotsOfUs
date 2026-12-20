@@ -14,7 +14,7 @@
 | [Simulator](simulator/README.md) | Linux, Docker Engine with Buildx, Rust 1.99.0 builder, Ubuntu 26.04 runtime, controlled Tokio clock and event queue |
 | Builds and checks | GitHub Actions and [quality tools](QUALITY.md) |
 
-The node implements `/lotsofus/sync/1.0.0` and GossipSub topic `/lotsofus/blocks/1.0.0`. The [network profile](docs/P2P.md) versions both independently of blocks. Contact exchange through `/lotsofus/identity/1.0.0` and automatic transport selection are pending.
+The console and [Client API network worker](docs/adr/0016-session-network.md) share a Rust transport library implementing `/lotsofus/sync/1.0.0` and GossipSub topic `/lotsofus/blocks/1.0.0`. The [network profile](docs/P2P.md) versions both independently of blocks. Contact exchange through `/lotsofus/identity/1.0.0` and automatic transport selection are pending.
 
 ## Keys and signatures
 

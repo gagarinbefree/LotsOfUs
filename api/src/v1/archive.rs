@@ -1,7 +1,10 @@
 //! One archive handle per account session. No borrowed index, raw keys or file handles escape.
 use super::Session;
+use lotsofus_core::sync::Replica;
 use lotsofus_core::{Archive, ArchiveError, ChainState, DiskArchive, Insert, Retention, inspect};
+use lotsofus_node::network::{embedded::Network, now};
 use std::path::Path;
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Stable archive failures. Never include a path, OS diagnostic or block in an error.
@@ -81,13 +84,19 @@ pub enum ImportResult {
 /// Private state kept alive exactly as long as a session owns the directory lock.
 pub(super) struct Attachment {
     pub(super) contacts: std::path::PathBuf,
-    pub(super) disk: DiskArchive,
+    pub(super) network: Option<Network>,
+    pub(super) replica: Arc<Mutex<Replica>>,
     policy: Retention,
     pub(super) state: ChainState,
 }
 
 /// Apply the configured policy against the local clock on every read and import.
 impl Attachment {
+    /// Acquire exclusive access or return a fixed error if a previous operation panicked.
+    pub(super) fn lock(&self) -> Result<MutexGuard<'_, Replica>, ArchiveFailure> {
+        self.replica.lock().map_err(|_| ArchiveFailure::Unavailable)
+    }
+
     /// Return the inclusive cutoff in UTC seconds or fail on an invalid system clock.
     pub(super) fn cutoff(&self) -> Result<u64, ArchiveFailure> {
         let now = SystemTime::now()
@@ -112,12 +121,14 @@ impl Session {
             return Err(ArchiveFailure::InvalidRoot);
         }
         let mut disk = DiskArchive::open(root)?;
-        let policy = disk.history_setting()?;
+        disk.history_setting()?;
         let state = self.device.recover_append(&mut disk)?;
+        let replica = Replica::attach(disk, now())?;
         self.archive = Some(Attachment {
             contacts: root.join(format!("contacts-{}.cards", super::hex(self.account_id()))),
-            disk,
-            policy,
+            policy: replica.history(),
+            network: None,
+            replica: Arc::new(Mutex::new(replica)),
             state,
         });
         self.archive_status()
@@ -126,7 +137,8 @@ impl Session {
     /// Return the current scan counters and trusted tip, or fail when detached.
     pub fn archive_status(&self) -> Result<ArchiveStatus, ArchiveFailure> {
         let live = self.archive.as_ref().ok_or(ArchiveFailure::NotOpen)?;
-        let report = live.disk.report();
+        let replica = live.lock()?;
+        let report = replica.archive().report();
         let chain = match live.state {
             ChainState::Empty => "empty",
             ChainState::Verified => "verified",
@@ -161,7 +173,8 @@ impl Session {
         if u64::from(meta.timestamp) < live.cutoff()? {
             return Err(ArchiveFailure::Expired);
         }
-        match live.disk.store(block) {
+        let result = live.lock()?.import(block);
+        match result {
             Ok(Insert::Duplicate) => return Ok(ImportResult::Duplicate),
             Ok(Insert::Conflict) => return Err(ArchiveFailure::Conflict),
             Ok(Insert::Stored) => (),
@@ -171,7 +184,8 @@ impl Session {
             }
         }
         if meta.journal == self.device.journal() {
-            match self.device.reconcile(&live.disk) {
+            let result = self.device.reconcile(live.lock()?.archive());
+            match result {
                 Ok(state) => live.state = state,
                 Err(error) => {
                     self.archive = None;
@@ -193,7 +207,12 @@ impl Session {
         if number == 0 {
             return Err(ArchiveFailure::InvalidBlock);
         }
-        let Some(block) = live.disk.range(journal, number..=number, 1)?.pop() else {
+        let Some(block) = live
+            .lock()?
+            .archive()
+            .range(journal, number..=number, 1)?
+            .pop()
+        else {
             return Ok(None);
         };
         let meta = inspect(&block).map_err(|_| ArchiveFailure::InvalidBlock)?;

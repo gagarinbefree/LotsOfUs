@@ -197,10 +197,11 @@ impl Session {
             .map_err(|_| MessageError::Clock)?;
         let time = u32::try_from(now.as_secs()).map_err(|_| MessageError::Clock)?;
         let live = self.archive.as_mut().ok_or(MessageError::Closed)?;
-        let tip = match self
-            .device
-            .append_text(&mut live.disk, &to, time, text, nickname)
-        {
+        let result = live
+            .lock()
+            .map_err(|_| MessageError::Unavailable)?
+            .append_text(&mut self.device, &to, time, text, nickname);
+        let tip = match result {
             Ok(tip) => tip,
             Err(TextError::InvalidText) => return Err(MessageError::Text),
             Err(TextError::Clock) => return Err(MessageError::Clock),
@@ -212,6 +213,17 @@ impl Session {
             }
         };
         live.state = ChainState::Verified;
+        if let Some(network) = &live.network
+            && let Some(bytes) = live
+                .lock()
+                .map_err(|_| MessageError::Unavailable)?
+                .archive()
+                .range(self.device.journal(), tip.0..=tip.0, 1)
+                .map_err(|_| MessageError::Unavailable)?
+                .pop()
+        {
+            network.publish(bytes);
+        }
         self.read_message(&hex(self.journal_id()), &tip.0.to_string())?
             .ok_or(MessageError::Unavailable)
     }
@@ -234,7 +246,9 @@ impl Session {
     fn message(&self, journal: [u8; 32], number: u64) -> Result<Option<Message>, MessageError> {
         let live = self.attached()?;
         let Some(block) = live
-            .disk
+            .lock()
+            .map_err(|_| MessageError::Unavailable)?
+            .archive()
             .range(journal, number..=number, 1)
             .map_err(|_| MessageError::Unavailable)?
             .pop()
@@ -273,10 +287,14 @@ impl Session {
     /// Return participant addresses filtered by the current UTC window, newest first.
     fn keys(&self) -> Result<Vec<Key>, MessageError> {
         let live = self.attached()?;
-        Ok(live.disk.messages_for(
-            self.account_id(),
-            live.cutoff().map_err(|_| MessageError::Unavailable)?,
-        ))
+        Ok(live
+            .lock()
+            .map_err(|_| MessageError::Unavailable)?
+            .archive()
+            .messages_for(
+                self.account_id(),
+                live.cutoff().map_err(|_| MessageError::Unavailable)?,
+            ))
     }
 
     /// Return at most `limit` (1 to 50) readable messages with `account` before the
