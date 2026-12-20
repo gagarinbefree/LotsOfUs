@@ -1930,16 +1930,17 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "lotsofus-api"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "lotsofus-core",
  "serde_json",
+ "tempfile",
  "zeroize",
 ]
 
 [[package]]
 name = "lotsofus-core"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "android-native-keyring-store",
  "bip39",
@@ -1963,7 +1964,7 @@ dependencies = [
 
 [[package]]
 name = "lotsofus-node"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "async-trait",
  "blake3",
@@ -1976,7 +1977,7 @@ dependencies = [
 
 [[package]]
 name = "lotsofus-simulator"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "blake3",
  "lotsofus-core",

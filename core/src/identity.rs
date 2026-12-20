@@ -1,3 +1,6 @@
+/// Reconcile a local signing journal with verified LOT history.
+mod replay;
+pub use replay::{ChainState, JournalTip};
 /// Protected device persistence without storing recovery material.
 mod vault;
 use crate::{Error, JournalId};
@@ -87,7 +90,10 @@ pub struct Device {
     contact: Contact,
     pub(crate) binding: [u8; BINDING_LEN],
     pub(crate) nickname: Option<String>,
-    pub(crate) tip: Option<(u64, u32, [u8; 32])>,
+    /// Last trusted number, timestamp and signed digest.
+    pub(crate) tip: Option<JournalTip>,
+    /// Protected credential associated with this device, if explicitly saved.
+    saved_slot: std::sync::Mutex<Option<String>>,
 }
 
 /// Return `N` bytes of system entropy in a zeroizing buffer, or an entropy error.
@@ -175,6 +181,7 @@ impl Device {
             binding,
             nickname: None,
             tip: None,
+            saved_slot: Default::default(),
         })
     }
 

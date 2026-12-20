@@ -1,4 +1,7 @@
 //! Client API v1. Dropping a session ends its local device lifetime.
+/// Exclusive LOT access and local journal continuity.
+mod archive;
+pub use archive::{ArchiveFailure, ArchiveStatus, Checkpoint, ImportResult};
 /// Protected device persistence on supported hosts.
 mod device;
 pub use device::{DEVICE_STORAGE, StorageError};
@@ -50,6 +53,7 @@ pub fn verified_nickname(record: &[u8]) -> Result<&str, ApiError> {
 /// Own one independent device. The native keys and optional backup stay private.
 pub struct Session {
     device: Device,
+    archive: Option<archive::Attachment>,
     backup: Option<RecoveryPhrase>,
 }
 
@@ -62,6 +66,7 @@ impl Session {
             _ => ApiError::Unavailable,
         })?;
         Ok(Self {
+            archive: None,
             device,
             backup: Some(backup),
         })
@@ -86,6 +91,7 @@ impl Session {
             _ => ApiError::Unavailable,
         })?;
         Ok(Self {
+            archive: None,
             device,
             backup: None,
         })

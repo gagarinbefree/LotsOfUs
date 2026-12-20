@@ -49,6 +49,7 @@ impl Session {
     /// Convert a validated local `device` into a session without pending recovery words.
     fn reopen(device: Device) -> Self {
         Self {
+            archive: None,
             device,
             backup: None,
         }

@@ -12,6 +12,8 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
+// These functions are ignored because they are not marked as `pub`: `archive_error`, `archive_view`
+
 /// Return the version of the shared client contract for compatibility checks.
 String apiVersion() => RustLib.instance.api.crateApiApiVersion();
 
@@ -50,6 +52,14 @@ abstract class Enrollment implements RustOpaqueInterface {
   /// Expose public identifiers and restrict backup access to the review step.
   Uint8List accountId();
 
+  /// Return the current archive summary or a fixed error when closed.
+  /// Expose public identifiers and restrict backup access to the review step.
+  Future<ArchiveView> archiveStatus();
+
+  /// Drop the session's active archive or report an already closed attachment.
+  /// Expose public identifiers and restrict backup access to the review step.
+  Future<void> closeArchive();
+
   /// Drop the native backup, keep the device and return its public account ID.
   /// Repeating the operation returns nothing.
   /// Expose public identifiers and restrict backup access to the review step.
@@ -59,9 +69,25 @@ abstract class Enrollment implements RustOpaqueInterface {
   /// Expose public identifiers and restrict backup access to the review step.
   Future<bool> forgetDevice({required String slot});
 
+  /// Store authenticated `block` and return stored, duplicate or a fixed failure.
+  /// Expose public identifiers and restrict backup access to the review step.
+  Future<String> importBlock({required List<int> block});
+
   /// Return the public signing key of this device's independent journal.
   /// Expose public identifiers and restrict backup access to the review step.
   Uint8List journalId();
+
+  /// Open the absolute archive `root` and return its verified summary or a fixed failure.
+  /// Expose public identifiers and restrict backup access to the review step.
+  Future<ArchiveView> openArchive({required String root});
+
+  /// Read signed bytes from `journal` at decimal `number`, returning None for absent
+  /// records or a fixed error for invalid parameters and storage failures.
+  /// Expose public identifiers and restrict backup access to the review step.
+  Future<Uint8List?> readBlock({
+    required List<int> journal,
+    required String number,
+  });
 
   /// Persist this confirmed device in `slot`. Return false if the OS or API refuses.
   /// Expose public identifiers and restrict backup access to the review step.
@@ -71,6 +97,75 @@ abstract class Enrollment implements RustOpaqueInterface {
   /// The caller must discard its display copy when the screen loses focus.
   /// Expose public identifiers and restrict backup access to the review step.
   String? reveal();
+}
+
+/// Path-free summary of the verified archive and this device's trusted journal.
+class ArchiveView {
+  /// Number of verified records represented as unsigned decimal text.
+  final String indexed;
+
+  /// Rejected records in the last replay.
+  final String rejected;
+
+  /// Segments with torn tails.
+  final String incomplete;
+
+  /// Repeated copies seen during replay.
+  final String duplicates;
+
+  /// Signed conflicts on disk.
+  final String conflicts;
+
+  /// Stable public chain state.
+  final String chain;
+
+  /// Trusted sequence, absent for a new journal.
+  final String? tipNumber;
+
+  /// UTC Unix seconds at the trusted tip.
+  final int? tipTimestamp;
+
+  /// Digest of the trusted signed record.
+  final Uint8List? tipHash;
+
+  const ArchiveView({
+    required this.indexed,
+    required this.rejected,
+    required this.incomplete,
+    required this.duplicates,
+    required this.conflicts,
+    required this.chain,
+    this.tipNumber,
+    this.tipTimestamp,
+    this.tipHash,
+  });
+
+  @override
+  int get hashCode =>
+      indexed.hashCode ^
+      rejected.hashCode ^
+      incomplete.hashCode ^
+      duplicates.hashCode ^
+      conflicts.hashCode ^
+      chain.hashCode ^
+      tipNumber.hashCode ^
+      tipTimestamp.hashCode ^
+      tipHash.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ArchiveView &&
+          runtimeType == other.runtimeType &&
+          indexed == other.indexed &&
+          rejected == other.rejected &&
+          incomplete == other.incomplete &&
+          duplicates == other.duplicates &&
+          conflicts == other.conflicts &&
+          chain == other.chain &&
+          tipNumber == other.tipNumber &&
+          tipTimestamp == other.tipTimestamp &&
+          tipHash == other.tipHash;
 }
 
 /// A draft that is safe to preview, or the reason why the preview stays disabled.

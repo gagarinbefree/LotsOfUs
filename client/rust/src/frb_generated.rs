@@ -40,7 +40,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1773743160;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1838789424;
 
 // Section: executor
 
@@ -91,6 +91,104 @@ fn wire__crate__api__Enrollment_account_id_impl(
                 let output_ok = Ok::<_, ()>(crate::api::Enrollment::account_id(&*api_that_guard))?;
                 std::result::Result::Ok(output_ok)
             })())
+        },
+    )
+}
+fn wire__crate__api__Enrollment_archive_status_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Enrollment_archive_status",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Enrollment>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let mut api_that_guard = None;
+                    let decode_indices_ =
+                        flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                &api_that, 0, false,
+                            ),
+                        ]);
+                    for i in decode_indices_ {
+                        match i {
+                            0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                            _ => unreachable!(),
+                        }
+                    }
+                    let api_that_guard = api_that_guard.unwrap();
+                    let output_ok = crate::api::Enrollment::archive_status(&*api_that_guard)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__Enrollment_close_archive_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Enrollment_close_archive",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Enrollment>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let mut api_that_guard = None;
+                    let decode_indices_ =
+                        flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                &api_that, 0, true,
+                            ),
+                        ]);
+                    for i in decode_indices_ {
+                        match i {
+                            0 => api_that_guard = Some(api_that.lockable_decode_sync_ref_mut()),
+                            _ => unreachable!(),
+                        }
+                    }
+                    let mut api_that_guard = api_that_guard.unwrap();
+                    let output_ok = crate::api::Enrollment::close_archive(&mut *api_that_guard)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
         },
     )
 }
@@ -193,6 +291,57 @@ fn wire__crate__api__Enrollment_forget_device_impl(
         },
     )
 }
+fn wire__crate__api__Enrollment_import_block_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Enrollment_import_block",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Enrollment>,
+            >>::sse_decode(&mut deserializer);
+            let api_block = <Vec<u8>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let mut api_that_guard = None;
+                    let decode_indices_ =
+                        flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                &api_that, 0, true,
+                            ),
+                        ]);
+                    for i in decode_indices_ {
+                        match i {
+                            0 => api_that_guard = Some(api_that.lockable_decode_sync_ref_mut()),
+                            _ => unreachable!(),
+                        }
+                    }
+                    let mut api_that_guard = api_that_guard.unwrap();
+                    let output_ok =
+                        crate::api::Enrollment::import_block(&mut *api_that_guard, api_block)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__Enrollment_journal_id_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -236,6 +385,112 @@ fn wire__crate__api__Enrollment_journal_id_impl(
                 let output_ok = Ok::<_, ()>(crate::api::Enrollment::journal_id(&*api_that_guard))?;
                 std::result::Result::Ok(output_ok)
             })())
+        },
+    )
+}
+fn wire__crate__api__Enrollment_open_archive_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Enrollment_open_archive",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Enrollment>,
+            >>::sse_decode(&mut deserializer);
+            let api_root = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let mut api_that_guard = None;
+                    let decode_indices_ =
+                        flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                &api_that, 0, true,
+                            ),
+                        ]);
+                    for i in decode_indices_ {
+                        match i {
+                            0 => api_that_guard = Some(api_that.lockable_decode_sync_ref_mut()),
+                            _ => unreachable!(),
+                        }
+                    }
+                    let mut api_that_guard = api_that_guard.unwrap();
+                    let output_ok =
+                        crate::api::Enrollment::open_archive(&mut *api_that_guard, api_root)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__Enrollment_read_block_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Enrollment_read_block",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Enrollment>,
+            >>::sse_decode(&mut deserializer);
+            let api_journal = <Vec<u8>>::sse_decode(&mut deserializer);
+            let api_number = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let mut api_that_guard = None;
+                    let decode_indices_ =
+                        flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                &api_that, 0, false,
+                            ),
+                        ]);
+                    for i in decode_indices_ {
+                        match i {
+                            0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                            _ => unreachable!(),
+                        }
+                    }
+                    let api_that_guard = api_that_guard.unwrap();
+                    let output_ok = crate::api::Enrollment::read_block(
+                        &*api_that_guard,
+                        api_journal,
+                        api_number,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
         },
     )
 }
@@ -588,6 +843,32 @@ impl SseDecode for String {
     }
 }
 
+impl SseDecode for crate::api::ArchiveView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_indexed = <String>::sse_decode(deserializer);
+        let mut var_rejected = <String>::sse_decode(deserializer);
+        let mut var_incomplete = <String>::sse_decode(deserializer);
+        let mut var_duplicates = <String>::sse_decode(deserializer);
+        let mut var_conflicts = <String>::sse_decode(deserializer);
+        let mut var_chain = <String>::sse_decode(deserializer);
+        let mut var_tipNumber = <Option<String>>::sse_decode(deserializer);
+        let mut var_tipTimestamp = <Option<u32>>::sse_decode(deserializer);
+        let mut var_tipHash = <Option<Vec<u8>>>::sse_decode(deserializer);
+        return crate::api::ArchiveView {
+            indexed: var_indexed,
+            rejected: var_rejected,
+            incomplete: var_incomplete,
+            duplicates: var_duplicates,
+            conflicts: var_conflicts,
+            chain: var_chain,
+            tip_number: var_tipNumber,
+            tip_timestamp: var_tipTimestamp,
+            tip_hash: var_tipHash,
+        };
+    }
+}
+
 impl SseDecode for bool {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -653,6 +934,17 @@ impl SseDecode for Option<Enrollment> {
     }
 }
 
+impl SseDecode for Option<u32> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<u32>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<Vec<u8>> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -661,6 +953,13 @@ impl SseDecode for Option<Vec<u8>> {
         } else {
             return None;
         }
+    }
+}
+
+impl SseDecode for u32 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        deserializer.cursor.read_u32::<NativeEndian>().unwrap()
     }
 }
 
@@ -699,12 +998,17 @@ fn pde_ffi_dispatcher_primary_impl(
 ) {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        3 => wire__crate__api__Enrollment_forget_device_impl(port, ptr, rust_vec_len, data_len),
-        5 => wire__crate__api__Enrollment_remember_device_impl(port, ptr, rust_vec_len, data_len),
-        8 => wire__crate__api__enroll_impl(port, ptr, rust_vec_len, data_len),
-        10 => wire__crate__api__restore_account_impl(port, ptr, rust_vec_len, data_len),
-        11 => wire__crate__api__resume_device_impl(port, ptr, rust_vec_len, data_len),
-        12 => wire__crate__api__verified_nicknames_impl(port, ptr, rust_vec_len, data_len),
+        2 => wire__crate__api__Enrollment_archive_status_impl(port, ptr, rust_vec_len, data_len),
+        3 => wire__crate__api__Enrollment_close_archive_impl(port, ptr, rust_vec_len, data_len),
+        5 => wire__crate__api__Enrollment_forget_device_impl(port, ptr, rust_vec_len, data_len),
+        6 => wire__crate__api__Enrollment_import_block_impl(port, ptr, rust_vec_len, data_len),
+        8 => wire__crate__api__Enrollment_open_archive_impl(port, ptr, rust_vec_len, data_len),
+        9 => wire__crate__api__Enrollment_read_block_impl(port, ptr, rust_vec_len, data_len),
+        10 => wire__crate__api__Enrollment_remember_device_impl(port, ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__enroll_impl(port, ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__restore_account_impl(port, ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__resume_device_impl(port, ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__verified_nicknames_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -718,11 +1022,11 @@ fn pde_ffi_dispatcher_sync_impl(
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
         1 => wire__crate__api__Enrollment_account_id_impl(ptr, rust_vec_len, data_len),
-        2 => wire__crate__api__Enrollment_confirm_impl(ptr, rust_vec_len, data_len),
-        4 => wire__crate__api__Enrollment_journal_id_impl(ptr, rust_vec_len, data_len),
-        6 => wire__crate__api__Enrollment_reveal_impl(ptr, rust_vec_len, data_len),
-        7 => wire__crate__api__api_version_impl(ptr, rust_vec_len, data_len),
-        9 => wire__crate__api__preview_nickname_impl(ptr, rust_vec_len, data_len),
+        4 => wire__crate__api__Enrollment_confirm_impl(ptr, rust_vec_len, data_len),
+        7 => wire__crate__api__Enrollment_journal_id_impl(ptr, rust_vec_len, data_len),
+        11 => wire__crate__api__Enrollment_reveal_impl(ptr, rust_vec_len, data_len),
+        12 => wire__crate__api__api_version_impl(ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__preview_nickname_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -744,6 +1048,29 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<Enrollment>> for Enrollment {
     }
 }
 
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::ArchiveView {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.indexed.into_into_dart().into_dart(),
+            self.rejected.into_into_dart().into_dart(),
+            self.incomplete.into_into_dart().into_dart(),
+            self.duplicates.into_into_dart().into_dart(),
+            self.conflicts.into_into_dart().into_dart(),
+            self.chain.into_into_dart().into_dart(),
+            self.tip_number.into_into_dart().into_dart(),
+            self.tip_timestamp.into_into_dart().into_dart(),
+            self.tip_hash.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::ArchiveView {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::ArchiveView> for crate::api::ArchiveView {
+    fn into_into_dart(self) -> crate::api::ArchiveView {
+        self
+    }
+}
 // Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::NicknamePreview {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
@@ -802,6 +1129,21 @@ impl SseEncode for String {
     }
 }
 
+impl SseEncode for crate::api::ArchiveView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.indexed, serializer);
+        <String>::sse_encode(self.rejected, serializer);
+        <String>::sse_encode(self.incomplete, serializer);
+        <String>::sse_encode(self.duplicates, serializer);
+        <String>::sse_encode(self.conflicts, serializer);
+        <String>::sse_encode(self.chain, serializer);
+        <Option<String>>::sse_encode(self.tip_number, serializer);
+        <Option<u32>>::sse_encode(self.tip_timestamp, serializer);
+        <Option<Vec<u8>>>::sse_encode(self.tip_hash, serializer);
+    }
+}
+
 impl SseEncode for bool {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -857,6 +1199,16 @@ impl SseEncode for Option<Enrollment> {
     }
 }
 
+impl SseEncode for Option<u32> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <u32>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<Vec<u8>> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -864,6 +1216,13 @@ impl SseEncode for Option<Vec<u8>> {
         if let Some(value) = self {
             <Vec<u8>>::sse_encode(value, serializer);
         }
+    }
+}
+
+impl SseEncode for u32 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        serializer.cursor.write_u32::<NativeEndian>(self).unwrap();
     }
 }
 

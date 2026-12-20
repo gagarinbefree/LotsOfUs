@@ -22,12 +22,17 @@ class MainApp extends StatelessWidget {
   /// The optional [key] identifies this root across widget rebuilds.
   /// Use [slot] to isolate native integration tests from real accounts.
   /// Supply [storage] only on a host with a protected device store.
+  /// Use [archiveRoot] to isolate archive replay in integration tests.
   const MainApp({
+    this.archiveRoot,
     required this.validator,
     this.storage,
     this.slot = 'messenger',
     super.key,
   });
+
+  /// Optional absolute host directory for isolated archive tests.
+  final String? archiveRoot;
 
   /// Storage is injected separately so temporary accounts never read local credentials.
   final DeviceStorage? storage;
@@ -54,6 +59,7 @@ class MainApp extends StatelessWidget {
       home: switch (validator) {
         final AccountCore core when storage != null => DeviceHome(
           storage: storage!,
+          archiveRoot: archiveRoot,
           slot: slot,
           onboarding: (target) =>
               _NicknamePage(validator: core, target: target),

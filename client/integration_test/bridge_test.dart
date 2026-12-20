@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:lotsofus/main.dart' as app;
@@ -20,11 +22,20 @@ void main() {
   testWidgets('Packaged native bridge registers and restores an account', (
     tester,
   ) async {
+    final directory = await Directory.systemTemp.createTemp(
+      'lots-integration-',
+    );
+    addTearDown(() => directory.delete(recursive: true));
     final core = await openNativeCore();
     if (core == null) throw StateError('No native API');
     final slot = 'integration-${DateTime.now().microsecondsSinceEpoch}';
     await tester.pumpWidget(
-      app.MainApp(validator: core, storage: core, slot: slot),
+      app.MainApp(
+        validator: core,
+        storage: core,
+        slot: slot,
+        archiveRoot: directory.path,
+      ),
     );
     await tester.pumpAndSettle();
     expect(find.text('Your nickname'), findsOneWidget);
@@ -64,12 +75,20 @@ void main() {
     expect(account?.length, 64);
     expect(journal?.length, 64);
     await _press(tester, 'Remember this device');
+    expect(find.text('Local archive'), findsOneWidget);
+    expect(find.text('No blocks from this device yet.'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(
-      app.MainApp(validator: core, storage: core, slot: slot),
+      app.MainApp(
+        validator: core,
+        storage: core,
+        slot: slot,
+        archiveRoot: directory.path,
+      ),
     );
     await tester.pumpAndSettle();
     expect(find.text('Saved device'), findsOneWidget);
+    expect(find.text('No blocks from this device yet.'), findsOneWidget);
     expect(tester.widget<SelectableText>(ids.first).data == account, isTrue);
     expect(tester.widget<SelectableText>(ids.last).data == journal, isTrue);
     await _press(tester, 'Forget this device');

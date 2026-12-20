@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -51,7 +53,7 @@ test('Client API v1 rejects malformed input and authenticates a published record
   assert.equal((await raw('{')).error.code, -32700);
   assert.equal((await raw('x'.repeat(140000))).error.code, -32600);
   assert.equal((await raw('{"jsonrpc":"1.0","id":0,"method":"account.logout"}')).error.code, -32600);
-  assert.equal((await call('core.getVersion')).apiVersion, '1.1.0');
+  assert.equal((await call('core.getVersion')).apiVersion, '1.2.0');
   assert.ok((await call('core.getCapabilities')).methods.includes('account.restore'));
   assert.equal(await call('invalid.method'), 'METHOD_NOT_FOUND');
   assert.equal(await call('account.register', { name: 'wrong field' }), 'INVALID_PARAMS');
@@ -119,4 +121,44 @@ test('A remembered device survives logout and can be forgotten only by its owner
   assert.deepEqual(await other.call('account.getProfile'), profile);
   await other.call('account.logout');
   assert.equal(await other.call('account.resumeDevice', { slot }), null);
+});
+
+// Verify signed byte interoperability, isolation, duplicate handling and lock release between clients.
+test('Two clients exchange a verified LOT record through their sessions', { timeout: 20000 }, async t => {
+  const root = await mkdtemp(join(tmpdir(), 'lots-archive-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const first = await connect(t);
+  const second = await connect(t);
+  const vectors = JSON.parse(await readFile(new URL('./vectors.json', import.meta.url), 'utf8'));
+  const block = vectors.bobToAliceHex;
+  const journalId = block.slice(2, 66);
+  const address = { journalId, number: '1' };
+  assert.equal(await first.call('archive.status'), 'NO_SESSION');
+  for (const { call } of [first, second]) {
+    await call('account.register', { nickname: 'test' });
+    assert.equal(await call('archive.open', { root }), 'BACKUP_PENDING');
+    await call('account.confirmRecoveryPhrase');
+    assert.equal(await call('archive.status'), 'ARCHIVE_CLOSED');
+  }
+  assert.equal((await first.call('archive.open', { root })).chain, 'empty');
+  assert.equal(await first.call('archive.open', { root }), 'ARCHIVE_OPEN');
+  assert.equal(await second.call('archive.open', { root }), 'ARCHIVE_BUSY');
+  assert.equal(await first.call('archive.readBlock', address), null);
+  assert.equal(await first.call('archive.importBlock', { block: '00' }), 'INVALID_BLOCK');
+  assert.equal(await first.call('archive.importBlock', { block }), 'stored');
+  assert.equal(await first.call('archive.importBlock', { block }), 'duplicate');
+  const status = await first.call('archive.status');
+  assert.equal(status.indexed, '1');
+  assert.equal(status.tip, null);
+  assert.equal(status.chain, 'empty');
+  assert.equal(await first.call('archive.close'), true);
+  assert.equal(await first.call('archive.close'), 'ARCHIVE_CLOSED');
+  assert.deepEqual(await second.call('archive.open', { root }), status);
+  assert.equal((await second.call('archive.readBlock', address)).block, block);
+  assert.equal(await second.call('archive.readBlock', { ...address, number: '01' }), 'INVALID_PARAMS');
+  assert.equal(await second.call('archive.readBlock', { ...address, number: '0' }), 'INVALID_PARAMS');
+  assert.equal(await second.call('archive.readBlock', { ...address, journalId: 'aa' }), 'INVALID_PARAMS');
+  await second.call('account.logout');
+  assert.equal((await first.call('archive.open', { root })).indexed, '1');
+  await first.call('archive.close');
 });

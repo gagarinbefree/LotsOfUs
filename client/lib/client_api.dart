@@ -33,3 +33,44 @@ abstract interface class DeviceSession implements AccountSession {
   /// Clear only the matching record from [slot]. Return false if the operation fails.
   Future<bool> forgetDevice(String slot);
 }
+
+/// Public snapshot of all verified LOT records and the current device checkpoint.
+/// Counts and sequence numbers are decimal strings, preserving the unsigned 64-bit range.
+typedef ArchiveSnapshot = ({
+  String indexed,
+  String rejected,
+  String incomplete,
+  String duplicates,
+  String conflicts,
+  String chain,
+  String? tipNumber,
+  int? tipTimestamp,
+  Uint8List? tipHash,
+});
+
+/// Report a fixed archive failure without any private path or block data.
+final class ArchiveException implements Exception {
+  /// Retain the public API [code] for error handling.
+  const ArchiveException(this.code);
+
+  /// A fixed archive error classification.
+  final String code;
+}
+
+/// Optional local LOT operations on an account session. Disposal releases the lock.
+abstract interface class ArchiveSession implements AccountSession {
+  /// Open absolute [root] and return the verified snapshot or throw [ArchiveException].
+  Future<ArchiveSnapshot> openArchive(String root);
+
+  /// Return the last scan plus subsequent imports or throw when closed.
+  Future<ArchiveSnapshot> archiveStatus();
+
+  /// Verify [block] and return stored or duplicate, throwing on conflict or invalid input.
+  Future<String> importBlock(Uint8List block);
+
+  /// Return signed bytes from [journal] at [number], null for absence or expiry, or an access error.
+  Future<Uint8List?> readBlock(Uint8List journal, BigInt number);
+
+  /// Release the directory lock without deleting data. Throw when already closed.
+  Future<void> closeArchive();
+}

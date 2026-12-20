@@ -15,7 +15,7 @@ Console node and Linux simulator -----------------------------------------> engi
 |---|---|
 | [client/](client/README.md) | Flutter views, state, accessibility, themes and English UI resources |
 | [client/rust/](client/rust/) | Typed native adapter for the public API |
-| [api/](api/) | Public session lifecycle, validation results, errors and optional process adapter |
+| [api/](api/) | Public account and archive sessions, validation results, errors and optional process adapter |
 | [core/](core/) | Identity, messages, block verification, storage ports, adapters and synchronization |
 | [node/](node/) | Headless node, archive access and real libp2p transport |
 | [simulator/](simulator/README.md) | Repeatable experiments with multiple engine instances |
@@ -31,6 +31,8 @@ Core and Messenger share a repository and release process. The [Client API](docs
 Before enabling input the app loads the [bridge](docs/adr/0009-bridge.md) and checks the API major version. `ClientApi` extends `AccountCore` with version information and signed-record inspection. Registration and [recovery](docs/adr/0011-recovery-ui.md) are asynchronous. `AccountSession` exposes two public identifiers and device disposal. Only [registration](docs/adr/0010-registration.md) provides the initial backup. The device remains in Rust. After confirmation or recovery, users can opt in to [protected device storage](docs/adr/0013-device-storage.md). Messenger networking is pending.
 
 [DeviceHome](client/lib/device.dart) uses `DeviceStorage` to check for a saved device. `DeviceSession` exposes save and forget through the typed adapter. The [engine](core/src/identity/vault.rs) alone encodes and verifies private credential records. The native store owns at-rest protection. The UI can keep a temporary session if the platform is unavailable. Reopening preserves the journal. Recovery creates another one. Neither the bridge nor the JSON process exports device or archive keys.
+
+[ArchivePanel](client/lib/archive_panel.dart) requests an [archive session](docs/adr/0014-archive-session.md) for a saved device. The client supplies a private directory. The API owns the lock, history policy and scan results. The engine verifies the device journal against its checkpoint. Clients see counters, a continuity state and the last trusted position. They can import and read signed bytes through the same public API. The node still owns networking in a separate process.
 
 ## Message lifecycle
 

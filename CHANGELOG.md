@@ -1,5 +1,12 @@
 # LotsOfUs changelog
 
+## 0.10.0. Local archive sessions
+
+- Added [Client API 1.2.0](docs/API.md#local-archives) for opening, inspecting and closing an archive, importing a signed block and reading it by journal and number. Added an independent Node.js exchange test and a Python example.
+- Saved devices in Messenger show local archive counts, continuity warnings and a rescan action. No automatic download, chat view or message creation yet.
+- Core verifies the journal against its last trusted position. Version 0.9.0 credentials remain readable. Once a checkpoint has been saved, older clients cannot reopen that credential. Keep the 24 words.
+- No changes to block 0.2, LOT v1 or P2P v1. Existing archives and retention settings need no migration.
+
 ## 0.9.0. Protected devices
 
 - Added optional **Remember this device** and confirmed **Forget this device** on Windows and Android. Reopening retains both IDs. Recovery from the 24 words still starts a fresh journal.

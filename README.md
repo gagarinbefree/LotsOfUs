@@ -1,10 +1,12 @@
-# LotsOfUs 0.9.0
+# LotsOfUs 0.10.0
 
 ## Users
 
 LotsOfUs is a prototype messenger for communities that want to keep a shared encrypted history available through outages. Each participating device can retain all journals for a chosen period or keep a complete archive. No mining or transaction fees are involved.
 
-Messenger 0.9.0 can reopen the same device after a restart. Choose whether to save local keys after registration or recovery. Users of 0.8.0 need their 24 words once because that release had no saved sign-in. Existing LOT archives need no migration.
+Messenger 0.10.0 checks the local message archive when you open a saved device. You can see how many signed blocks the app verified and whether your device journal matches its last trusted position. This release has no chat screen or automatic download.
+
+**Upgrading.** You can reopen a device saved in 0.9.0. After the first verified checkpoint, older builds cannot read the updated credential. Keep your 24 words before upgrading. Users of 0.8.0 need those words once to restore the account. Existing LOT files need no conversion.
 
 ### Create a test account
 
@@ -38,6 +40,14 @@ Choose **Forget this device** and confirm **Forget** to remove the local credent
 
 If the saved keys cannot be opened, choose **Try again** or **Continue without saving**. The app cannot silently replace a saved journal. See [storage limitations](SECURITY.md#saved-devices).
 
+### Check the local archive
+
+Look for **Local archive** under **Saved device**. Messenger uses its own application data directory. A temporary session leaves it closed.
+
+- **Verified blocks across all journals** counts unique signed records, including other people's encrypted messages. A new device can have zero blocks of its own even in a large archive.
+- **Last trusted block on this device** is the last position Core could confirm in this device's chain. A gap, conflict, damaged file or older copy leaves that position unchanged.
+- Choose **Rescan** to check the files again. If another process has the directory open, close it and choose **Try again**. Keep the original files if the warning persists. Rescanning does not fetch missing blocks or delete damaged data.
+
 ### Control local history
 
 Start the compiled node with `lotsofus-node --serve DIRECTORY` in a new directory. It listens on this computer by default. Enter the following commands in its console.
@@ -53,7 +63,7 @@ Start the compiled node with `lotsofus-node --serve DIRECTORY` in a new director
 
 The default is unlimited history. A positive 32-bit day count uses the signed sending date. Check the device clock first. **Shortening the window removes old verified files from this local archive.** Other devices keep their copies. Extending the window can recover only records a reachable peer still has. Keep a separate archive with `history all` if you want to support others.
 
-Archives from 0.3.0 through 0.7.2 need no migration. Existing retention settings still apply. The block, LOT file and P2P formats are unchanged.
+Existing retention settings still apply. The block, LOT file and P2P formats are unchanged.
 
 ### Privacy and limits
 
@@ -71,7 +81,7 @@ git clone https://github.com/gagarinbefree/LotsOfUs.git
 cd LotsOfUs
 ```
 
-### Client API 1.1.0
+### Client API 1.2.0
 
 LotsOfUs Core and LotsOfUs Messenger live in **one repository**. Use [the public API](docs/API.md) to build your own client without implementing the protocol. The Flutter app in [client/](client/README.md) uses this same API through a typed native adapter. Its screens never access engine keys, archives or generated bindings directly.
 
@@ -105,6 +115,11 @@ Each process owns at most one live session. Calls use a request-only JSON-RPC 2.
 | `account.forgetDevice` | `slot` | `true` after clearing the matching saved device, session stays live |
 | `account.logout` | None | `true`, releases the live session and preserves any saved device |
 | `messages.verifiedNickname` | `block` as hex | Authenticated public `nickname` of one signed record |
+| `archive.open` | `root` | Lock the absolute directory, scan LOT files and return a status snapshot |
+| `archive.status` | None | Current snapshot including successful imports |
+| `archive.importBlock` | `block` | Verify a signed block and return `"stored"` or `"duplicate"` |
+| `archive.readBlock` | `journalId`, `number` | Object with `block` in hex or `null` if missing or expired |
+| `archive.close` | None | Release the directory lock and return `true` |
 
 For example, write this line to the child process.
 
@@ -122,7 +137,11 @@ Failures return `error.code` and `error.message`. Invalid input uses `INVALID_PA
 
 For persistence, use a unique application slot of 1 to 48 lowercase ASCII letters, digits or hyphens. Check `deviceStorage` first. The desktop process supports saving on Windows. Flutter on Android uses the in-process API with a platform context. Unsupported hosts return `STORAGE_UNAVAILABLE`. Storage failures also include `INVALID_SLOT`, `BACKUP_PENDING` and `DEVICE_CONFLICT`. See the [complete lifecycle and errors](docs/API.md#protected-device-storage).
 
-API 1.1.0 covers offline accounts, optional device persistence and public record verification. Sending, contacts, history and network control are pending. The archive node below has a separate CLI. To implement the wire protocol independently, follow [the client profile](docs/CLIENTS.md).
+#### Work with an archive
+
+Confirm the backup, restore an account or resume a device. Call `archive.open` with an absolute, private directory. Import one signed format 0.2 block as hex. Read it with the 64-character hexadecimal journal ID and one-based decimal sequence string such as `"1"`. Use `archive.close` before switching directories. Logout releases the lock too.
+
+The [archive contract and runnable Python example](docs/API.md#local-archives) explain the counters, `chain` status, trusted `tip` and errors. The API gives clients signed bytes. It does not yet compose messages, decrypt conversations or control networking. The node below has a separate CLI. To implement the wire protocol independently, follow [the client profile](docs/CLIENTS.md).
 
 ### Run a simulation on your own Linux machine
 
@@ -147,7 +166,7 @@ Use `-IdentityFile PATH` for a specific key. The server address stays in local G
 
 ### Build Flutter with Rust
 
-The [native adapter](client/rust/src/api.rs) uses flutter_rust_bridge 2.13.0. Generated bindings are checked in. The [Dart interface](client/lib/client_api.dart) validates names and requests registration or recovery on a Rust worker. An opaque handle keeps the device in Rust. Flutter requests a temporary display copy of the words, then receives the public account ID on confirmation. The bridge can also verify signed binary records and stream public names in tests. See [session lifetime](docs/adr/0010-registration.md) and [offline recovery](docs/adr/0011-recovery-ui.md).
+The [native adapter](client/rust/src/api.rs) uses flutter_rust_bridge 2.13.0. Generated bindings are checked in. The [Dart interface](client/lib/client_api.dart) validates names and requests registration or recovery on a Rust worker. An opaque handle keeps the device in Rust. Flutter requests a temporary display copy of the words, then receives the public account ID on confirmation. The saved-device screen opens the local archive through `ArchiveSession` and displays the scan result. The bridge can also verify signed binary records and stream public names in tests. See [session lifetime](docs/adr/0010-registration.md) and [offline recovery](docs/adr/0011-recovery-ui.md).
 
 ```sh
 cd client
@@ -242,6 +261,6 @@ Use cargo-llvm-cov 0.9.4 and matching LLVM tools. Run `./tools/check-release.ps1
 
 External contributors should fork the repository, create a focused branch and open a Pull Request against `main`. While the owner is the only contributor, the owner publishes directly to `main` after checks. Once another contributor joins, use the shared branch and review workflow.
 
-Start with a failing test. For onboarding changes, exercise focus loss, disposal and recovery from a fresh session. Verify both public identifiers without logging the phrase. Use synthetic placeholders in screenshots and never capture the recovery screen. Document every handwritten function in English, including each parameter, the result, failure conditions and important side effects. Write all project documentation, comments and UI text in English. Extend the public API before introducing any new engine operation in Messenger. Nicknames must retain their original Unicode spelling.
+Start with a failing test. Use a disposable directory and a unique credential slot for archive tests. For onboarding changes, exercise focus loss, disposal and recovery from a fresh session. Verify both public identifiers without logging the phrase. Use synthetic placeholders in screenshots and never capture the recovery screen. Document every handwritten function in English, including each parameter, the result, failure conditions and important side effects. Write all project documentation, comments and UI text in English. Extend the public API before introducing any new engine operation in Messenger. Nicknames must retain their original Unicode spelling.
 
 Include specifications, vectors and bidirectional tests for protocol changes. For replication changes, attach the simulator version, parameters and results for all three network sizes. Use synthetic data only. Keep keys, phrases, private hosts and local settings out of commits. Follow the [contribution guide](CONTRIBUTING.md) and [Pull Request template](.github/pull_request_template.md).

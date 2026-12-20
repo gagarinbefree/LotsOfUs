@@ -34,6 +34,12 @@ With automatic reopening there is no separate app PIN or biometric prompt. Anyon
 
 Choose **Forget this device** before giving up access to the computer or phone. Confirm removal and verify the onboarding screen. Do not rely on uninstalling the app, deleting the LOT archive or removing a shortcut to clear a credential. Removal cannot revoke other copies or guarantee physical erasure. If opening fails, retry or continue temporarily with your backup. Never discard an unreadable credential automatically.
 
+## Local archive trust
+
+Use an application-owned directory with restricted local access. Never let a peer choose the archive path. A lock coordinates cooperating local clients. It cannot stop another program from replacing files. The archive exposes public metadata even after a credential is forgotten. Keep test archives separate from personal files.
+
+A [saved checkpoint](docs/adr/0014-archive-session.md) can reveal a rollback relative to that credential. It cannot detect replacement of both local copies, identify unknown newer blocks or recover a missing record. Treat warnings as unresolved. Keep the last trusted state and preserve the original archive. After a checkpoint is stored, 0.9.0 cannot read the updated credential. Keep the recovery words before upgrading.
+
 ## Prototype network mode
 
 `--serve` makes available signed records within the selected period, including public metadata, accessible to connected peers. Use a separate test directory. The default listener binds to 127.0.0.1. An external `--listen` address exposes the service on that interface. Enable `--mdns` only when local announcements are acceptable. Consider who can access your data when choosing peers and addresses.

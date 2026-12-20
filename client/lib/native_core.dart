@@ -87,7 +87,8 @@ String _hex(List<int> bytes) =>
     bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
 
 /// Keep generated types and public identifier formatting out of the widget tree.
-final class _NativeSession implements Registration, DeviceSession {
+final class _NativeSession
+    implements Registration, DeviceSession, ArchiveSession {
   /// Take ownership of the native [_session] until this route is disposed.
   const _NativeSession(this._session);
 
@@ -112,6 +113,66 @@ final class _NativeSession implements Registration, DeviceSession {
     final account = _session.confirm();
     return account == null ? null : _hex(account);
   }
+
+  /// Await [operation] and return its value or a path-free public archive error.
+  Future<T> _archive<T>(Future<T> operation) async {
+    try {
+      return await operation;
+    } on Object catch (error) {
+      const known = {
+        'BACKUP_PENDING',
+        'ARCHIVE_OPEN',
+        'ARCHIVE_CLOSED',
+        'ARCHIVE_BUSY',
+        'INVALID_PARAMS',
+        'INVALID_BLOCK',
+        'BLOCK_EXPIRED',
+        'BLOCK_CONFLICT',
+      };
+      throw ArchiveException(
+        error is String && known.contains(error)
+            ? error
+            : 'ARCHIVE_UNAVAILABLE',
+      );
+    }
+  }
+
+  /// Convert the generated [view] into a public snapshot without exposing bindings.
+  ArchiveSnapshot _snapshot(api.ArchiveView view) => (
+    indexed: view.indexed,
+    rejected: view.rejected,
+    incomplete: view.incomplete,
+    duplicates: view.duplicates,
+    conflicts: view.conflicts,
+    chain: view.chain,
+    tipNumber: view.tipNumber,
+    tipTimestamp: view.tipTimestamp,
+    tipHash: view.tipHash,
+  );
+
+  /// Return the verified summary for [root] after locking and scanning the directory.
+  @override
+  Future<ArchiveSnapshot> openArchive(String root) async =>
+      _snapshot(await _archive(_session.openArchive(root: root)));
+
+  /// Return the current counters and journal state or an access error.
+  @override
+  Future<ArchiveSnapshot> archiveStatus() async =>
+      _snapshot(await _archive(_session.archiveStatus()));
+
+  /// Return the native insertion outcome for [block] or a fixed validation error.
+  @override
+  Future<String> importBlock(Uint8List block) =>
+      _archive(_session.importBlock(block: block));
+
+  /// Return signed bytes from [journal] at [number] or null when absent or expired.
+  @override
+  Future<Uint8List?> readBlock(Uint8List journal, BigInt number) =>
+      _archive(_session.readBlock(journal: journal, number: number.toString()));
+
+  /// Finish after releasing the native archive lock or report an already closed archive.
+  @override
+  Future<void> closeArchive() => _archive(_session.closeArchive());
 
   /// Save the live device under [slot] and return the native success flag.
   @override

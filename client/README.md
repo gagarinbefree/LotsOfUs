@@ -1,8 +1,8 @@
-# LotsOfUs client 0.9.0
+# LotsOfUs client 0.10.0
 
 ## Public API
 
-This Flutter app is the reference client of [LotsOfUs Client API 1.1.0](../README.md#client-api-110). The engine, API and app share one repository. The native bridge depends only on the public API crate and flutter_rust_bridge. The optional JSON process is for other clients and is never needed by Flutter.
+This Flutter app is the reference client of [LotsOfUs Client API 1.2.0](../README.md#client-api-120). The engine, API and app share one repository. The native bridge depends only on the public API crate and flutter_rust_bridge. The optional JSON process is for other clients and is never needed by Flutter.
 
 ```text
 Widgets -> AccountCore / ClientApi -> native_core.dart -> client/rust -> lotsofus-api -> lotsofus-core
@@ -14,13 +14,15 @@ The application loads the packaged library, checks the generated bridge and requ
 
 The app first checks its protected credential. A saved device opens automatically without another password. **Forget this device** requires confirmation and removes only the local credential. Keep your written backup. If access fails, retry or continue temporarily without overwriting the record. See [ADR 0013](../docs/adr/0013-device-storage.md).
 
+A saved device opens **Local archive** under the application support directory. The [archive panel](lib/archive_panel.dart) resolves the `archive` subdirectory with `path_provider` and calls `ArchiveSession`. Core checks the LOT files. **Rescan** releases and reacquires the lock. Temporary sessions leave the directory closed. The panel displays verification results only. See [the archive API](../docs/API.md#local-archives) for importing and reading signed records from other clients.
+
 With an empty store, the Windows and Android apps show an English nickname editor and preview. Enter a name in any script your keyboard supports. Rust trims surrounding whitespace and accepts 1 to 255 UTF-8 bytes. The app preserves case, combining characters, right-to-left text and emoji. Font support depends on the device.
 
 **Preview** makes no keys. **Create account** starts a local test session. Choose **Show words** in private, record all 24 words in order and acknowledge the backup. **Finish setup** discards the native recovery phrase and shows the account and journal IDs. Leaving the app's foreground hides the words and resets the checkbox. No clipboard or export action is provided for the phrase.
 
 **Restore account** opens a separate form on the first screen. No nickname or password is required. Enter the 24 English words from a disposable LotsOfUs backup. The editor masks the input, counts words and clears on focus loss or submission. Rust accepts extra whitespace, rejects inputs beyond 1024 UTF-8 bytes and validates the phrase. A rejected request creates no account.
 
-Compare the displayed public account ID with the original. Every restoration gets a different journal ID. A different valid phrase opens a different identity. Recovery does not fetch the nickname or message history. Use **Remember this device** to keep both IDs across restarts or **End session** for temporary use. Anyone who obtains the words can restore the account and read surviving history. Never use real credentials or sensitive data in this prototype. The [command-line node](../README.md) provides the current network and history features.
+Compare the displayed public account ID with the original. Every restoration gets a different journal ID. A different valid phrase opens a different identity. Recovery does not fetch the nickname or message history. Use **Remember this device** to keep both IDs across restarts or **End session** for temporary use. Anyone who obtains the words can restore the account and read surviving history. Never use real credentials or sensitive data in this prototype. The [command-line node](../README.md) provides peer synchronization and history settings.
 
 ## Build and test
 
@@ -52,7 +54,7 @@ flutter test --no-pub
 Remove-Item Env:LOTSOFUS_TEST_LIBRARY
 ```
 
-CMake builds the native library and installs it beside `lotsofus.exe` in `build/windows/x64/runner/Debug`. Keep that entire directory together. The helper uses Visual Studio CMake directly when Flutter cannot detect an otherwise usable toolchain. A missing DLL or an incompatible bridge prevents preview instead of silently bypassing validation.
+CMake builds the native library and installs it beside `lotsofus.exe` in `build/windows/x64/runner/Debug`. Keep that entire directory together. The helper uses Visual Studio CMake directly when Flutter cannot detect an otherwise usable toolchain. The version constraint on `path_provider_foundation` keeps an Apple build hook from forcing Flutter toolchain discovery during that fallback. Recheck both Windows build paths before updating it. A missing DLL or an incompatible bridge prevents preview instead of silently bypassing validation.
 
 ### Android
 

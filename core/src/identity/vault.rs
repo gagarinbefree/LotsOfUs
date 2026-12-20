@@ -1,5 +1,5 @@
 //! One protected OS credential per named installation. Never persist a recovery phrase.
-use super::{ArchiveKey, Contact, Device, Suite, nickname};
+use super::{ArchiveKey, Contact, Device, JournalTip, Suite, nickname};
 use ed25519_dalek::SigningKey;
 use hpke::{Deserializable, Kem, Serializable};
 use zeroize::Zeroizing;
@@ -53,22 +53,75 @@ fn access<T>(
     }
 }
 
-/// Persist only the initial journal, binding, optional nickname and history decryption key.
+/// Keep a verified checkpoint with the device credential and never with archive offsets.
 impl Device {
     /// Save this device under `name` without replacing a different journal.
-    /// Refuse a journal that already has messages until atomic tip persistence exists.
+    /// Creating a new credential requires an unused journal. Repeated saves are idempotent.
     pub fn remember(&self, name: &str) -> Result<(), VaultError> {
-        access(name, |slot| self.save(slot))
+        let mut active = self
+            .saved_slot
+            .lock()
+            .map_err(|_| VaultError::Unavailable)?;
+        if active.as_deref().is_some_and(|current| current != name) {
+            return Err(VaultError::Conflict);
+        }
+        access(name, |slot| self.save(slot))?;
+        *active = Some(name.to_owned());
+        Ok(())
     }
 
     /// Return a device from `name`, None for absence, or an error for inaccessible data.
     pub fn resume(name: &str) -> Result<Option<Self>, VaultError> {
-        access(name, Self::load)
+        let mut saved = access(name, Self::load)?;
+        if let Some(device) = saved.as_mut() {
+            device.saved_slot = std::sync::Mutex::new(Some(name.to_owned()));
+        }
+        Ok(saved)
     }
 
     /// Delete only this device's credential at `name`. Keep the live session usable.
     pub fn forget(&self, name: &str) -> Result<(), VaultError> {
-        access(name, |slot| self.erase(slot))
+        let mut active = self
+            .saved_slot
+            .lock()
+            .map_err(|_| VaultError::Unavailable)?;
+        access(name, |slot| self.erase(slot))?;
+        if active.as_deref() == Some(name) {
+            *active = None;
+        }
+        Ok(())
+    }
+
+    /// Advance the protected credential to `next` only if no concurrent writer
+    /// changed the old journal tip. Temporary devices keep their tip in memory.
+    pub(super) fn checkpoint(&self, next: JournalTip) -> Result<(), VaultError> {
+        let active = self
+            .saved_slot
+            .lock()
+            .map_err(|_| VaultError::Unavailable)?;
+        if let Some(name) = active.as_ref() {
+            access(name, |slot| self.advance(slot, next))?;
+        }
+        Ok(())
+    }
+
+    /// Compare the saved identity and previous checkpoint in `slot`, then write
+    /// and verify `next`. Missing or changed credentials cannot be recreated here.
+    fn advance(&self, slot: &dyn Slot, next: JournalTip) -> Result<(), VaultError> {
+        let mut saved = Self::load(slot)?.ok_or(VaultError::Unavailable)?;
+        if saved.contact != self.contact
+            || saved.journal() != self.journal()
+            || saved.tip != self.tip
+        {
+            return Err(VaultError::Conflict);
+        }
+        saved.tip = Some(next);
+        let encoded = saved.encode();
+        slot.write(&encoded)?;
+        if slot.read()?.as_ref() != Some(&encoded) {
+            return Err(VaultError::Unavailable);
+        }
+        Ok(())
     }
 
     /// Check the journal in `slot`. Return true for a match, false for absence, or a conflict.
@@ -83,10 +136,10 @@ impl Device {
 
     /// Write one checked local record into `slot` and verify readback. Propagate store failures.
     fn save(&self, slot: &dyn Slot) -> Result<(), VaultError> {
-        if self.tip.is_some() {
-            return Err(VaultError::Unavailable);
-        }
         if !self.matches_slot(slot)? {
+            if self.tip.is_some() {
+                return Err(VaultError::Unavailable);
+            }
             let bytes = self.encode();
             slot.write(&bytes)?;
             if !self.matches_slot(slot)? {
@@ -109,12 +162,17 @@ impl Device {
 
     /// Return a private versioned record. The checksum detects accidental corruption only.
     fn encode(&self) -> Zeroizing<Vec<u8>> {
-        let mut bytes = Zeroizing::new(Vec::with_capacity(484));
-        bytes.extend_from_slice(b"LOU1");
+        let mut bytes = Zeroizing::new(Vec::with_capacity(528));
+        bytes.extend_from_slice(if self.tip.is_some() { b"LOU2" } else { b"LOU1" });
         bytes.extend_from_slice(self.signing.as_bytes());
         bytes.resize(68, 0);
         self.archive.write_exact(&mut bytes[36..68]);
         bytes.extend_from_slice(&self.binding);
+        if let Some((number, time, digest)) = self.tip {
+            bytes.extend_from_slice(&number.to_be_bytes());
+            bytes.extend_from_slice(&time.to_be_bytes());
+            bytes.extend_from_slice(&digest);
+        }
         bytes.extend_from_slice(self.nickname.as_deref().unwrap_or_default().as_bytes());
         let digest = blake3::hash(&bytes);
         bytes.extend_from_slice(digest.as_bytes());
@@ -130,9 +188,11 @@ impl Device {
 
     /// Return the initial device only if `bytes` have valid framing and matching key pairs.
     fn decode(bytes: &[u8]) -> Option<Self> {
-        if !(229..=484).contains(&bytes.len()) || !bytes.starts_with(b"LOU1") {
-            return None;
-        }
+        let offset = match bytes.get(..4)? {
+            b"LOU1" if (229..=484).contains(&bytes.len()) => 197,
+            b"LOU2" if (273..=528).contains(&bytes.len()) => 241,
+            _ => return None,
+        };
         let (body, checksum) = bytes.split_at(bytes.len() - 32);
         if blake3::hash(body).as_bytes() != checksum {
             return None;
@@ -144,7 +204,20 @@ impl Device {
         if Suite::sk_to_pk(&archive).to_bytes().as_slice() != contact.encryption {
             return None;
         }
-        let name = std::str::from_utf8(&body[197..]).ok()?;
+        let tip = if offset == 241 {
+            let n = u64::from_be_bytes(body[197..205].try_into().ok()?);
+            if n == 0 {
+                return None;
+            }
+            Some((
+                n,
+                u32::from_be_bytes(body[205..209].try_into().ok()?),
+                body[209..241].try_into().ok()?,
+            ))
+        } else {
+            None
+        };
+        let name = std::str::from_utf8(&body[offset..]).ok()?;
         let nickname = if name.is_empty() {
             None
         } else {
@@ -160,7 +233,8 @@ impl Device {
             binding,
             contact,
             nickname,
-            tip: None,
+            tip,
+            saved_slot: Default::default(),
         })
     }
 }
@@ -257,6 +331,56 @@ mod tests {
         }
     }
 
+    /// Simulate a credential service acknowledging a change without committing it.
+    struct Frozen(Memory);
+
+    /// Expose the initial record regardless of writes and removals.
+    impl Slot for Frozen {
+        /// Return the original credential or absence for the subsequent readback check.
+        fn read(&self) -> Result<Option<Zeroizing<Vec<u8>>>, VaultError> {
+            self.0.read()
+        }
+
+        /// Discard the proposed record in `_bytes` and return a misleading success.
+        fn write(&self, _bytes: &[u8]) -> Result<(), VaultError> {
+            Ok(())
+        }
+
+        /// Leave the original credential intact despite reporting success.
+        fn remove(&self) -> Result<(), VaultError> {
+            Ok(())
+        }
+    }
+
+    /// Check every readback after a lost write or removal. Return only fixture errors.
+    #[test]
+    fn lost_credential_updates_are_detected() -> Result<(), &'static str> {
+        let slot = Frozen(Memory::default());
+        let (device, _) = Device::register("fixture").map_err(|_| "register")?;
+        assert_eq!(device.save(&slot), Err(VaultError::Unavailable));
+        device.save(&slot.0).map_err(|_| "save")?;
+        let next = (1, 42, [1; 32]);
+        assert_eq!(device.advance(&slot, next), Err(VaultError::Unavailable));
+        assert_eq!(device.erase(&slot), Err(VaultError::Unavailable));
+        let copy = Device::load(&slot).map_err(|_| "load")?.ok_or("lost")?;
+        assert_eq!(copy.journal_tip(), None);
+        *copy.saved_slot.lock().map_err(|_| "lock")? = Some("original".into());
+        assert_eq!(copy.remember("another"), Err(VaultError::Conflict));
+        Ok(())
+    }
+
+    /// Reject malformed records even with valid checksums. Return setup failures only.
+    #[test]
+    fn invalid_checkpoint_or_untrimmed_name() -> Result<(), &'static str> {
+        let (mut device, _) = Device::register("fixture").map_err(|_| "register")?;
+        device.tip = Some((0, 42, [1; 32]));
+        assert!(Device::decode(&device.encode()).is_none());
+        device.tip = Some((1, 42, [1; 32]));
+        device.nickname = Some(" fixture".into());
+        assert!(Device::decode(&device.encode()).is_none());
+        Ok(())
+    }
+
     /// Check actual decryption, preserved public data and conflict handling without logging secrets.
     #[test]
     fn protected_identity_round_trip() -> Result<(), &'static str> {
@@ -292,6 +416,86 @@ mod tests {
                 .ok_or("absent")?
                 .nickname
                 .is_none()
+        );
+        Ok(())
+    }
+
+    /// Reopen a legacy saved journal, advance only through signed records, and reject rollback.
+    #[test]
+    fn protected_checkpoint() -> Result<(), &'static str> {
+        use crate::{Archive, ChainState, DiskArchive};
+        let slot = Memory::default();
+        let dir = tempfile::tempdir().map_err(|_| "directory")?;
+        let mut disk = DiskArchive::open(dir.path()).map_err(|_| "disk")?;
+        let (mut original, _) = Device::register("A").map_err(|_| "device")?;
+        original.save(&slot).map_err(|_| "save")?;
+        let mut copy = Device::load(&slot).map_err(|_| "read")?.ok_or("missing")?;
+        let one = original
+            .send(&original.contact(), 1, b"one")
+            .map_err(|_| "one")?;
+        let two = original
+            .send(&original.contact(), 2, b"two")
+            .map_err(|_| "two")?;
+        disk.store(&one).map_err(|_| "write")?;
+        disk.store(&two).map_err(|_| "write")?;
+        let target = original.tip.ok_or("tip")?;
+        copy.advance(&slot, target).map_err(|_| "checkpoint")?;
+        assert!(copy.advance(&slot, target).is_err());
+        let mut resumed = Device::load(&slot).map_err(|_| "resume")?.ok_or("empty")?;
+        assert_eq!(resumed.journal_tip(), Some(target));
+        assert_eq!(
+            resumed.reconcile(&disk).map_err(|_| "check")?,
+            ChainState::Verified
+        );
+        assert!(resumed.send(&original.contact(), 1, b"old").is_err());
+        let next = resumed
+            .send(&original.contact(), 2, b"new")
+            .map_err(|_| "next")?;
+        let meta = crate::inspect(&next).map_err(|_| "inspect")?;
+        assert_eq!((meta.number, meta.previous), (3, target.2));
+        let other = tempfile::tempdir().map_err(|_| "temp")?;
+        let mut missing = DiskArchive::open(other.path()).map_err(|_| "empty disk")?;
+        assert_eq!(
+            copy.reconcile(&missing).map_err(|_| "empty")?,
+            ChainState::Empty
+        );
+        assert_eq!(
+            resumed.reconcile(&missing).map_err(|_| "behind")?,
+            ChainState::Behind
+        );
+        missing.store(&two).map_err(|_| "middle")?;
+        assert_eq!(
+            copy.reconcile(&missing).map_err(|_| "gap")?,
+            ChainState::Gap
+        );
+        missing.store(&one).map_err(|_| "first")?;
+        assert_eq!(
+            copy.reconcile(&missing).map_err(|_| "replay")?,
+            ChainState::Verified
+        );
+        assert_eq!(copy.journal_tip(), Some(target));
+        copy.tip = None;
+        let fork = copy.send(&copy.contact(), 1, b"fork").map_err(|_| "fork")?;
+        assert!(
+            copy.reconcile(&missing)
+                .is_ok_and(|s| s == ChainState::Conflict)
+        );
+        let file = other.path().join("history/1970-01-01.0002.lot");
+        drop(missing);
+        std::fs::write(
+            file,
+            [
+                b"LOT\x01".as_slice(),
+                &(fork.len() as u32).to_be_bytes(),
+                &fork,
+            ]
+            .concat(),
+        )
+        .map_err(|_| "conflict")?;
+        let bad = DiskArchive::open(other.path()).map_err(|_| "bad")?;
+        assert_eq!(
+            copy.reconcile(&bad).map_err(|_| "conflict")?,
+            ChainState::Conflict
         );
         Ok(())
     }

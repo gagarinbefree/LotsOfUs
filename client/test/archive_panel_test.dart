@@ -1,0 +1,107 @@
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lotsofus/archive_panel.dart';
+import 'package:lotsofus/client_api.dart';
+import 'package:lotsofus/l10n/generated/strings.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Control the adapter outcome without a live device or filesystem.
+final class _Session implements ArchiveSession {
+  /// Start with another writer holding the lock.
+  String state = 'busy';
+
+  /// Track successful scan release requests.
+  int closes = 0;
+
+  /// Return the public test account label.
+  @override
+  String get accountId => 'account';
+
+  /// Return the test journal label.
+  @override
+  String get journalId => 'journal';
+
+  /// Simulate releasing the test handle without any operating system resource.
+  @override
+  void dispose() {}
+
+  /// Check [root] and return the selected summary or a simulated access error.
+  @override
+  Future<ArchiveSnapshot> openArchive(String root) async {
+    expect(root, 'test-root');
+    if (state == 'busy') throw const ArchiveException('ARCHIVE_BUSY');
+    if (state == 'error') throw StateError('sensitive path');
+    if (state == 'active') throw const ArchiveException('ARCHIVE_OPEN');
+    return archiveStatus();
+  }
+
+  /// Return the latest simulated replay result.
+  @override
+  Future<ArchiveSnapshot> archiveStatus() async => (
+    indexed: '14',
+    rejected: '0',
+    incomplete: '0',
+    duplicates: '0',
+    conflicts: '0',
+    chain: state == 'active' ? 'verified' : state,
+    tipNumber: '12',
+    tipHash: Uint8List(32),
+    tipTimestamp: 12,
+  );
+
+  /// Count a completed release without deleting any files.
+  @override
+  Future<void> closeArchive() async {
+    closes++;
+  }
+
+  /// Reject any unexpected write of [block] by the status view.
+  @override
+  Future<String> importBlock(Uint8List block) => throw StateError('write');
+
+  /// Reject unexpected requests for [journal] at [number] from the status view.
+  @override
+  Future<Uint8List?> readBlock(Uint8List journal, BigInt number) =>
+      throw StateError('read');
+}
+
+/// Confirm the status panel explains incomplete history and allows deliberate rescans.
+void main() {
+  // Use tester to retry a busy archive and exercise the distinct warning states.
+  testWidgets('Retry and recheck never expose private paths', (tester) async {
+    final session = _Session();
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [Strings.delegate],
+        home: Scaffold(
+          body: ArchivePanel(session: session, root: 'test-root'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('another process'), findsOneWidget);
+    session.state = 'error';
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('sensitive'), findsNothing);
+    session.state = 'active';
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('14'), findsOneWidget);
+    expect(find.textContaining('12'), findsOneWidget);
+    for (final entry in {
+      'behind': 'older',
+      'gap': 'missing',
+      'damaged': 'damaged',
+      'conflict': 'conflict',
+      'empty': 'No blocks',
+    }.entries) {
+      session.state = entry.key;
+      await tester.tap(find.text('Rescan'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(entry.value), findsOneWidget);
+    }
+    expect(session.closes, 5);
+  });
+}

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'archive_panel.dart';
 import 'client_api.dart';
 import 'l10n/generated/strings.dart';
 import 'session.dart';
@@ -12,12 +13,17 @@ typedef SaveTarget = ({String slot, VoidCallback reload});
 /// Read one protected device before offering enrollment. No secret reaches this screen.
 class DeviceHome extends StatefulWidget {
   /// Read [slot] through [storage]. Use [onboarding] when empty and [key] for widget identity.
+  /// Pass [archiveRoot] for an isolated test directory.
   const DeviceHome({
+    this.archiveRoot,
     required this.storage,
     required this.slot,
     required this.onboarding,
     super.key,
   });
+
+  /// Optional test directory. Production resolves the app support directory.
+  final String? archiveRoot;
 
   /// The public client storage port.
   final DeviceStorage storage;
@@ -179,6 +185,10 @@ class _DeviceHomeState extends State<DeviceHome> {
                   ] else ...[
                     Text(text.rememberedInfo),
                     const SizedBox(height: 24),
+                    if (device is ArchiveSession) ...[
+                      ArchivePanel(session: device, root: widget.archiveRoot),
+                      const SizedBox(height: 20),
+                    ],
                     PublicIdentifiers(
                       accountId: device.accountId,
                       journalId: device.journalId,

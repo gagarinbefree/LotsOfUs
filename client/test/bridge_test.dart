@@ -34,7 +34,7 @@ void main() {
     final loaded = await openNativeCore(libraryPath: path);
     if (loaded == null) throw StateError('Cannot load the public API');
     core = loaded;
-    expect(core.version, '1.1.0');
+    expect(core.version, '1.2.0');
   });
 
   // Resolve library names for both targets and verify a missing file fails closed.
@@ -80,6 +80,36 @@ void main() {
       }
       expect(await protected.forgetDevice(slot), Platform.isWindows);
       if (Platform.isWindows) expect(await core.resumeDevice(slot), isNull);
+    },
+  );
+
+  // Reopen an isolated archive through the real bridge and compare signed bytes.
+  test(
+    'Verified LOT bytes survive close, reopen and device disposal',
+    () async {
+      final directory = await Directory.systemTemp.createTemp('lots-client-');
+      addTearDown(() => directory.delete(recursive: true));
+      final device = await core.register('Robin');
+      if (device == null) throw StateError('registration failed');
+      addTearDown(device.dispose);
+      final archive = device as ArchiveSession;
+      await expectLater(
+        archive.openArchive(directory.path),
+        throwsA(isA<ArchiveException>()),
+      );
+      device.confirm();
+      final initial = await archive.openArchive(directory.path);
+      expect(initial.chain, 'empty');
+      final bytes = _record();
+      final journal = Uint8List.sublistView(bytes, 1, 33);
+      expect(await archive.readBlock(journal, BigInt.one), isNull);
+      expect(await archive.importBlock(bytes), 'stored');
+      expect(await archive.importBlock(bytes), 'duplicate');
+      expect((await archive.archiveStatus()).indexed, '1');
+      await archive.closeArchive();
+      expect((await archive.openArchive(directory.path)).indexed, '1');
+      expect(await archive.readBlock(journal, BigInt.one), bytes);
+      await archive.closeArchive();
     },
   );
 

@@ -25,7 +25,7 @@ fn process_contract() -> Result<(), Box<dyn std::error::Error>> {
     };
     assert_eq!(
         call("core.getVersion", json!({}))?["result"]["apiVersion"],
-        "1.1.0"
+        "1.2.0"
     );
     assert!(call("core.getCapabilities", json!({}))?["result"]["methods"].is_array());
     assert_eq!(call("invalid", json!({}))?["error"]["code"], -32601);
@@ -60,6 +60,9 @@ fn process_contract() -> Result<(), Box<dyn std::error::Error>> {
     } else {
         assert_eq!(absent["error"]["code"], -32011);
     }
+    let directory = tempfile::tempdir()?;
+    let root = json!({"root":directory.path()});
+    assert_eq!(call("archive.status", json!({}))?["error"]["code"], -32001);
     let profile = call("account.register", json!({"nickname":"Kai"}))?;
     assert_eq!(call("account.getProfile", json!({}))?, profile);
     assert_eq!(
@@ -74,10 +77,41 @@ fn process_contract() -> Result<(), Box<dyn std::error::Error>> {
         call("account.resumeDevice", slot.clone())?["error"]["code"],
         -32002
     );
+    assert_eq!(call("archive.open", root.clone())?["error"]["code"], -32009);
     let backup = call("account.getRecoveryPhrase", json!({}))?;
     assert!(backup["result"]["words"].is_string());
     assert!(call("account.confirmRecoveryPhrase", json!({}))?["result"]["accountId"].is_string());
     assert!(call("account.getRecoveryPhrase", json!({}))?["error"]["code"] == -32005);
+    assert_eq!(
+        call("archive.open", json!({"root":"relative"}))?["error"]["code"],
+        -32602
+    );
+    assert_eq!(call("archive.status", json!({}))?["error"]["code"], -32012);
+    assert_eq!(
+        call("archive.open", root.clone())?["result"]["chain"],
+        "empty"
+    );
+    assert_eq!(call("archive.open", root)?["error"]["code"], -32013);
+    let vectors: Value = serde_json::from_str(include_str!("../../interop/vectors.json"))?;
+    let hex = vectors["bobToAliceHex"].as_str().ok_or("fixture")?;
+    let address = json!({"journalId": &hex[2..66],"number":"1"});
+    assert_eq!(
+        call("archive.readBlock", address.clone())?["result"],
+        Value::Null
+    );
+    assert_eq!(
+        call("archive.importBlock", json!({"block":"00"}))?["error"]["code"],
+        -32006
+    );
+    for expected in ["stored", "duplicate"] {
+        assert_eq!(
+            call("archive.importBlock", json!({"block":hex}))?["result"],
+            expected
+        );
+    }
+    assert_eq!(call("archive.status", json!({}))?["result"]["indexed"], "1");
+    assert_eq!(call("archive.readBlock", address)?["result"]["block"], hex);
+    assert_eq!(call("archive.close", json!({}))?["result"], true);
     assert_eq!(call("account.logout", json!({}))?["result"], true);
     if cfg!(windows) {
         let _ = call("account.restore", backup["result"].clone())?;

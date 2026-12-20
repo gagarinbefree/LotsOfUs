@@ -2,6 +2,8 @@
 
 Accepted for 0.9.0. Extends [the client boundary](0012-client-api.md) and [account recovery](0011-recovery-ui.md).
 
+[ADR 0014](0014-archive-session.md) supersedes the restriction on storing verified journal checkpoints in 0.10.0. The limitations below describe 0.9.0.
+
 ## Context
 
 People want to return after closing Messenger without typing the phrase or creating another journal. A disposable session must remain possible. Recovery on a different installation must still work with the 24 words alone and start an independent journal.

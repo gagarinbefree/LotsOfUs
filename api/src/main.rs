@@ -1,6 +1,8 @@
 //! Optional local JSON-RPC adapter. One trusted parent owns one private process.
 #![forbid(unsafe_code)]
-use lotsofus_api::v1::{self, ApiError, Session, StorageError};
+use lotsofus_api::v1::{
+    self, ApiError, ArchiveFailure, ArchiveStatus, ImportResult, Session, StorageError,
+};
 use serde_json::{Value, json};
 use std::io::{self, BufRead, IsTerminal, Read, Write};
 use zeroize::Zeroizing;
@@ -21,6 +23,11 @@ const METHODS: &[&str] = &[
     "account.rememberDevice",
     "account.resumeDevice",
     "account.forgetDevice",
+    "archive.open",
+    "archive.status",
+    "archive.importBlock",
+    "archive.readBlock",
+    "archive.close",
     "messages.verifiedNickname",
 ];
 
@@ -53,14 +60,16 @@ fn storage_failure(error: StorageError) -> Failure {
 }
 
 /// Return lowercase hex for public identifier `bytes` without exposing a private key.
-fn hex(bytes: [u8; 32]) -> String {
-    bytes
-        .iter()
-        .fold(String::with_capacity(64), |mut encoded, byte| {
+fn hex(bytes: impl AsRef<[u8]>) -> String {
+    let bytes = bytes.as_ref();
+    bytes.iter().fold(
+        String::with_capacity(bytes.len() * 2),
+        |mut encoded, byte| {
             use std::fmt::Write;
             let _ = write!(encoded, "{byte:02x}");
             encoded
-        })
+        },
+    )
 }
 
 /// Return the two public identifiers of `session`.
@@ -80,8 +89,8 @@ fn argument(mut params: Value, key: &str) -> Result<String, Failure> {
     }
 }
 
-/// Decode a hexadecimal signed `block` and return a public name or a framing or validation error.
-fn inspect(block: &str) -> Result<Value, Failure> {
+/// Decode even-length hexadecimal `block` into bytes or reject malformed input.
+fn unhex(block: &str) -> Result<Vec<u8>, Failure> {
     if !block.len().is_multiple_of(2) || !block.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return Err(PARAMS);
     }
@@ -89,8 +98,59 @@ fn inspect(block: &str) -> Result<Value, Failure> {
     for i in (0..block.len()).step_by(2) {
         record.push(u8::from_str_radix(&block[i..i + 2], 16).map_err(|_| PARAMS)?);
     }
+    Ok(record)
+}
+
+/// Decode and verify signed `block` and return its public name or a framing or validation error.
+fn inspect(block: &str) -> Result<Value, Failure> {
+    let record = unhex(block)?;
     let nickname = v1::verified_nickname(&record).map_err(failure)?;
     Ok(json!({"nickname":nickname}))
+}
+
+/// Return the transport classification for archive `error` without any filesystem diagnostics.
+fn archive_failure(error: ArchiveFailure) -> Failure {
+    match error {
+        ArchiveFailure::BackupPending => storage_failure(StorageError::BackupPending),
+        ArchiveFailure::InvalidBlock => failure(ApiError::InvalidBlock),
+        ArchiveFailure::InvalidRoot => PARAMS,
+        ArchiveFailure::NotOpen => (-32012, "ARCHIVE_CLOSED"),
+        ArchiveFailure::AlreadyOpen => (-32013, "ARCHIVE_OPEN"),
+        ArchiveFailure::Busy => (-32014, "ARCHIVE_BUSY"),
+        ArchiveFailure::Unavailable => (-32015, "ARCHIVE_UNAVAILABLE"),
+        ArchiveFailure::Conflict => (-32016, "BLOCK_CONFLICT"),
+        ArchiveFailure::Expired => (-32017, "BLOCK_EXPIRED"),
+    }
+}
+
+/// Encode `status` with decimal strings for lossless unsigned 64-bit values.
+fn summary(status: ArchiveStatus) -> Value {
+    json!({
+        "indexed":status.indexed.to_string(), "rejected":status.rejected.to_string(),
+        "incomplete":status.incomplete.to_string(),"duplicates":status.duplicates.to_string(),
+        "conflicts":status.conflicts.to_string(),"chain":status.chain,
+        "tip":status.tip.map(|tip| json!({"number":tip.number.to_string(),
+            "timestamp":tip.timestamp,"hash":hex(tip.hash)}))
+    })
+}
+
+/// Read one signed record from `device` using exact address fields in `params`.
+/// Return hex or null for a missing record. Reject noncanonical decimal numbers.
+fn read_record(device: &Session, mut params: Value) -> Result<Value, Failure> {
+    let fields = params.as_object_mut().ok_or(PARAMS)?;
+    let journal = fields.remove("journalId").ok_or(PARAMS)?;
+    let journal = unhex(journal.as_str().ok_or(PARAMS)?)?
+        .try_into()
+        .map_err(|_| PARAMS)?;
+    let text = argument(params, "number")?;
+    let number = text.parse::<u64>().map_err(|_| PARAMS)?;
+    if number == 0 || text != number.to_string() {
+        return Err(PARAMS);
+    }
+    Ok(device
+        .read_block(journal, number)
+        .map_err(archive_failure)?
+        .map_or(Value::Null, |block| json!({"block":hex(block)})))
 }
 
 /// Dispatch `method` with named `params` against the process-local `session`.
@@ -105,6 +165,28 @@ fn dispatch(session: &mut Option<Session>, method: &str, params: Value) -> Resul
             Ok(json!({"name":draft.name,"tooLong":draft.too_long}))
         }
         "messages.verifiedNickname" => inspect(&argument(params, "block")?),
+        "archive.open" => {
+            let root = argument(params, "root")?;
+            session
+                .as_mut()
+                .ok_or(EMPTY)?
+                .open_archive(std::path::Path::new(&root))
+                .map(summary)
+                .map_err(archive_failure)
+        }
+        "archive.importBlock" => {
+            let bytes = unhex(&argument(params, "block")?)?;
+            let result = session
+                .as_mut()
+                .ok_or(EMPTY)?
+                .import_block(&bytes)
+                .map_err(archive_failure)?;
+            Ok(json!(match result {
+                ImportResult::Stored => "stored",
+                ImportResult::Duplicate => "duplicate",
+            }))
+        }
+        "archive.readBlock" => read_record(session.as_ref().ok_or(EMPTY)?, params),
         "account.rememberDevice" | "account.forgetDevice" => {
             let slot = argument(params, "slot")?;
             let device = session.as_ref().ok_or(EMPTY)?;
@@ -137,6 +219,20 @@ fn dispatch(session: &mut Option<Session>, method: &str, params: Value) -> Resul
             Ok(profile(session.insert(device)))
         }
         _ if !params.as_object().is_some_and(|p| p.is_empty()) => Err(PARAMS),
+        "archive.status" => session
+            .as_ref()
+            .ok_or(EMPTY)?
+            .archive_status()
+            .map(summary)
+            .map_err(archive_failure),
+        "archive.close" => {
+            session
+                .as_mut()
+                .ok_or(EMPTY)?
+                .close_archive()
+                .map_err(archive_failure)?;
+            Ok(Value::Bool(true))
+        }
         "core.getVersion" => Ok(json!({"apiVersion":v1::VERSION})),
         "core.getCapabilities" => Ok(json!({"methods":METHODS,"deviceStorage":v1::DEVICE_STORAGE})),
         "account.getProfile" => Ok(profile(session.as_ref().ok_or(EMPTY)?)),

@@ -90,6 +90,12 @@ Use [disposable credentials](docs/adr/0013-device-storage.md) only. Never open t
 - Test confirmation and cancellation, temporary access, retries, failed removal and delayed handles. Use the actual Windows credential store and run Android tests on a test device when available. Check the Android initializer symbol for every packaged ABI.
 - Exercise the API through independent processes using `node --test interop/client-api.test.mjs` after building the stdio feature. A host without a protected backend must reject storage without writing plaintext.
 
+## Archive session acceptance tests
+
+- Use temporary directories. Test backup confirmation, an exclusive lock across processes, release on logout, explicit close and repeated open. Exchange a signed fixture between independent Node.js callers and check every byte.
+- Check expired reads, duplicate and conflicting imports, torn tails and tampering. Test newest-first repair, a missing prefix, a stale directory and an interrupted checkpoint. Never advance on a warning.
+- Cross a replay page boundary and resume a saved Windows device. Verify the trusted position survives a restart. Exercise the Flutter panel, retry and rescan using an isolated archive. Require at least 95% line coverage separately for replay, the API archive module and the Flutter archive panel.
+
 ## Block and archive acceptance tests
 
 | Scenario | Expected behavior |
@@ -154,7 +160,7 @@ For registration cover repeated taps, backgrounding, incomplete word lists, sess
 | Accounts, public API library, synchronization and storage | 95% |
 | Network adapters and local API process | 85% |
 | Simulator, measured separately | 85% |
-| Flutter application logic, native adapter, registration, recovery and device screen | 95% |
+| Flutter application logic, native adapter, registration, recovery, device screen and archive panel | 95% |
 | Flutter UI excluding generated resources | 80% |
 
 Report components separately. Line coverage alone cannot establish correctness. Use cargo-mutants to identify missed boundaries and test observable differences.

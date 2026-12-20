@@ -2,8 +2,8 @@
 
 | Area | Choice |
 |---|---|
-| Messenger | Flutter, Dart, Material 3, Riverpod and English ARB resources. Routing with go_router is planned. |
-| [Client API](docs/API.md) | Rust library v1, optional JSON-RPC process with private pipes, Python and Node.js consumers |
+| Messenger | Flutter, Dart, Material 3, Riverpod, path_provider for the app directory and English ARB resources. Routing with go_router is planned. |
+| [Client API](docs/API.md) | Rust library v1 with [archive sessions](docs/adr/0014-archive-session.md), optional JSON-RPC process with private pipes, Python and Node.js consumers |
 | Native adapter | flutter_rust_bridge 2.13.0, CMake on Windows and cargo-ndk 4.1.2 on Android |
 | Engine and console node | Rust, Cargo workspace, Tokio, tracing |
 | [Device credentials](docs/adr/0013-device-storage.md) | keyring-core, windows-native-keyring-store with local persistence and android-native-keyring-store with Android Keystore |

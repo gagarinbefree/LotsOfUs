@@ -1,6 +1,6 @@
-# LotsOfUs Client API 1.1.0
+# LotsOfUs Client API 1.2.0
 
-This is the public client contract for LotsOfUs 0.9.0. It covers local accounts, optional protected devices and signed record inspection. It has no network listener, archive operations, message delivery or history download. For an implementation of the protocol in another language see [Independent clients](CLIENTS.md).
+LotsOfUs 0.10.0 supports local accounts, protected devices, signed block inspection and local LOT archives. It has no network listener, message delivery or history download. For an implementation of the protocol in another language see [Independent clients](CLIENTS.md).
 
 ## Choose an adapter
 
@@ -25,7 +25,7 @@ Send exactly `jsonrpc` with value `"2.0"`, `id` as an unsigned 64-bit integer, `
 
 ```json
 {"jsonrpc":"2.0","id":1,"method":"core.getVersion"}
-{"jsonrpc":"2.0","id":1,"result":{"apiVersion":"1.1.0"}}
+{"jsonrpc":"2.0","id":1,"result":{"apiVersion":"1.2.0"}}
 {"jsonrpc":"2.0","id":2,"method":"account.getProfile"}
 {"jsonrpc":"2.0","id":2,"error":{"code":-32001,"message":"NO_SESSION"}}
 ```
@@ -49,6 +49,11 @@ Both public identifiers encode 32 bytes as 64 lowercase hexadecimal characters. 
 | `account.forgetDevice` | `slot` | Boolean `true` when the credential is absent after removal | `forget` |
 | `account.logout` | None | Releases the device and any pending backup. Returns the boolean `true`. | Drop session |
 | `messages.verifiedNickname` | `block` | Object with authenticated public `nickname` | `v1::verified_nickname` |
+| `archive.open` | `root` | Lock the absolute directory, scan LOT files and return a status snapshot | `open_archive` |
+| `archive.status` | None | Current snapshot including successful imports | `archive_status` |
+| `archive.importBlock` | `block` | Verify a signed block and return `"stored"` or `"duplicate"` | `import_block` |
+| `archive.readBlock` | `journalId`, `number` | Object with `block` in hex or `null` if missing or expired | `read_block` |
+| `archive.close` | None | Release the directory lock and return `true` | `close_archive` |
 
 ### Account lifecycle
 
@@ -79,6 +84,59 @@ For example, the following exchange assumes a fresh process and an empty disposa
 
 See [Node.js](../interop/client-api.test.mjs) for the complete two-process check and [ADR 0013](adr/0013-device-storage.md) for design limits.
 
+## Local archives
+
+Version 1.2.0 adds five `archive.*` methods. Check `core.getCapabilities` before offering them. All require a live account. Finish the backup before opening a directory. Restored and resumed accounts are ready immediately. Temporary sessions can use an archive even when `deviceStorage` is false.
+
+1. Pass `root` as an absolute local directory controlled by your application. Core creates missing directories, obtains the exclusive lock, scans `history/*.lot` and reads the optional `history-days` setting. Opening never prunes files. Use one directory per session at a time. Never accept a path supplied by a peer.
+2. Use `archive.importBlock` with the same signed bytes as `messages.verifiedNickname`. Blocks may belong to any journal and arrive newest first. Identical imports are idempotent. A record outside the configured UTC window is rejected. A successful new import for this device also rechecks its chain.
+3. For `archive.readBlock` supply `journalId` as 32 bytes in hex and `number` as a decimal **string** from `"1"` through `"18446744073709551615"` with no sign or leading zeros. Read results contain the complete signed block as lowercase hex. Message contents remain encrypted. Rust and Dart use binary block data.
+4. Use `archive.status` for current counters. Close and reopen to rescan disk or reload retention. Closing leaves the account active. Logout and process exit also release the lock. After an uncertain append or failed checkpoint the API detaches the archive. Reopen and check the record before retrying.
+
+### Reading a snapshot
+
+`archive.open` and `archive.status` return the same object shape. The following example describes a fresh directory.
+
+```json
+{"indexed":"0","rejected":"0","incomplete":"0","duplicates":"0","conflicts":"0","chain":"empty","tip":null}
+```
+
+All five counters are unsigned decimal strings across all journals. `indexed` counts unique verified blocks, including those still on disk outside the read window. The other counters describe rejected records, partial tails, repeated copies and incompatible records found during the scan. Duplicate import attempts do not add copies. `tip` is null until a position is trusted. Otherwise it holds `number` as a decimal string, `timestamp` as an unsigned 32-bit JSON number in UTC Unix seconds and `hash` as the 64 lowercase hex characters of the signed block's BLAKE3 digest.
+
+| `chain` | Meaning |
+|---|---|
+| `empty` | No position or records for this device |
+| `verified` | Contiguous journal matched its starting point or trusted checkpoint |
+| `gap` | Missing links prevent verification |
+| `behind` | The newest local record is older than the checkpoint or absent |
+| `conflict` | Incompatible records or a mismatch with the trusted chain |
+| `damaged` | A rejected record or incomplete tail was found |
+
+Warnings preserve the old `tip`, even when it is ahead of local data. Scan damage and conflicts anywhere in the archive can prevent advancement. A verified chain says nothing about other journals being complete. See [checkpoint rules](adr/0014-archive-session.md).
+
+### Try a disposable archive
+
+Run this Python 3.10+ example from the repository root after building the process above. It deliberately discards a test account. Ask a real user to record the words before confirmation. The address comes from the public fixture's format 0.2 journal field.
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from examples.python.lotsofus import Client
+
+block = Path("interop/sample.bin").read_bytes()
+with TemporaryDirectory() as root, Client(Path("target/debug/lotsofus-api")) as api:
+    api.call("account.register", nickname="Archive test")
+    api.call("account.confirmRecoveryPhrase")
+    api.call("archive.open", root=str(Path(root).resolve()))
+    assert api.call("archive.importBlock", block=block.hex()) == "stored"
+    record = api.call("archive.readBlock", journalId=block[1:33].hex(), number="1")
+    assert record["block"] == block.hex()
+    assert api.call("archive.status")["indexed"] == "1"
+    api.call("archive.close")
+```
+
+On Windows use `target/debug/lotsofus-api.exe`. The [Node.js test](../interop/client-api.test.mjs) also exercises lock contention and transfers a directory between processes.
+
 ## Failures
 
 Branch on `error.code`. The fixed `error.message` contains no input. Parse and envelope errors return a null ID. Dispatch errors echo the validated ID.
@@ -97,9 +155,17 @@ Branch on `error.code`. The fixed `error.message` contains no input. Parse and e
 | -32006 | `INVALID_BLOCK` | Decoded bytes failed record validation |
 | -32007 | `UNAVAILABLE` | Native resource unavailable |
 | -32008 | `INVALID_SLOT` | Invalid credential slot name |
-| -32009 | `BACKUP_PENDING` | Confirm the new account backup before saving |
+| -32009 | `BACKUP_PENDING` | Confirm the new account backup before saving or opening an archive |
 | -32010 | `DEVICE_CONFLICT` | Another journal occupies the slot |
 | -32011 | `STORAGE_UNAVAILABLE` | Unsupported, unavailable or invalid credential storage |
+| -32012 | `ARCHIVE_CLOSED` | Open an archive first |
+| -32013 | `ARCHIVE_OPEN` | Close the current archive before opening another |
+| -32014 | `ARCHIVE_BUSY` | Another owner holds the directory lock |
+| -32015 | `ARCHIVE_UNAVAILABLE` | Storage, scan, settings or checkpoint failure |
+| -32016 | `BLOCK_CONFLICT` | Imported block conflicts with verified data |
+| -32017 | `BLOCK_EXPIRED` | Imported block predates the retention window |
+
+A relative root, malformed journal ID or noncanonical block number returns `INVALID_PARAMS`. A well-formed hex string containing an invalid signed record returns `INVALID_BLOCK`.
 
 ## Trust boundary
 

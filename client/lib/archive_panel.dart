@@ -1,0 +1,152 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
+
+import 'client_api.dart';
+import 'l10n/generated/strings.dart';
+
+/// Show public archive counters separately from the active signing journal.
+class ArchivePanel extends StatefulWidget {
+  /// Use [session] to check [root] or the app support directory. Identify the panel by [key].
+  const ArchivePanel({required this.session, this.root, super.key});
+
+  /// The account owns the native handle and releases its lock on disposal.
+  final ArchiveSession session;
+
+  /// Optional absolute directory for an isolated test archive.
+  final String? root;
+
+  /// Return isolated state for one attached session.
+  @override
+  State<ArchivePanel> createState() => _ArchivePanelState();
+}
+
+/// Keep verification off the UI thread and never read LOT files in Dart.
+class _ArchivePanelState extends State<ArchivePanel> {
+  /// Last successful scan, excluding any message contents.
+  ArchiveSnapshot? _report;
+
+  /// Prevent overlapping open and close requests.
+  bool _loading = true;
+
+  /// Distinguish lock contention from other access failures.
+  bool _busy = false;
+
+  /// Start the first replay after attaching the account widget.
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_scan());
+  }
+
+  /// Return a fresh snapshot after opening [root] or reuse an already attached session.
+  Future<ArchiveSnapshot> _attach(String root) async {
+    try {
+      return await widget.session.openArchive(root);
+    } on ArchiveException catch (error) {
+      if (error.code != 'ARCHIVE_OPEN') rethrow;
+      return widget.session.archiveStatus();
+    }
+  }
+
+  /// Reopen on explicit rescan and complete after displaying the result or a fixed error.
+  Future<void> _scan() async {
+    final session = widget.session;
+    if (!_loading) setState(() => _loading = true);
+    ArchiveSnapshot? result;
+    var busy = false;
+    try {
+      if (_report != null) await session.closeArchive();
+      final root =
+          widget.root ??
+          (await getApplicationSupportDirectory()).uri
+              .resolve('archive')
+              .toFilePath();
+      if (!mounted) return;
+      result = await _attach(root);
+    } on Object catch (error) {
+      busy = error is ArchiveException && error.code == 'ARCHIVE_BUSY';
+    }
+    if (!mounted) return;
+    setState(() {
+      _report = result;
+      _busy = busy;
+      _loading = false;
+    });
+  }
+
+  /// Return the localized explanation for the native [state] using [text].
+  String _description(String state, Strings text) => switch (state) {
+    'empty' => text.archiveEmpty,
+    'verified' => text.archiveVerified,
+    'gap' => text.archiveGap,
+    'conflict' => text.archiveConflict,
+    'behind' => text.archiveBehind,
+    _ => text.archiveDamaged,
+  };
+
+  /// Build a compact archive card in [context], with warnings and a retry or rescan action.
+  @override
+  Widget build(BuildContext context) {
+    final text = Strings.of(context);
+    final theme = Theme.of(context);
+    final report = _report;
+    final healthy = report?.chain == 'empty' || report?.chain == 'verified';
+    final color = healthy || _loading
+        ? theme.colorScheme.primary
+        : theme.colorScheme.error;
+    return Card.filled(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.inventory_2_outlined, color: color),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    text.archiveTitle,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (_loading) ...[
+              Text(text.archiveReading),
+              const SizedBox(height: 8),
+              const LinearProgressIndicator(),
+            ] else ...[
+              if (report != null) ...[
+                Text(text.archiveBlocks(report.indexed)),
+                if (report.tipNumber case final String number)
+                  Text(text.archiveTip(number)),
+                const SizedBox(height: 8),
+                Text(
+                  _description(report.chain, text),
+                  style: TextStyle(color: color),
+                ),
+              ] else
+                Text(
+                  _busy ? text.archiveBusy : text.archiveUnavailable,
+                  style: TextStyle(color: color),
+                ),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: _scan,
+                  icon: const Icon(Icons.refresh),
+                  label: Text(report == null ? text.retry : text.rescan),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

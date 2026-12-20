@@ -79,8 +79,109 @@ pub fn resume_device(slot: String) -> Result<Option<Enrollment>, String> {
         .map_err(|_| "STORAGE_UNAVAILABLE".to_owned())
 }
 
+/// Path-free summary of the verified archive and this device's trusted journal.
+pub struct ArchiveView {
+    /// Number of verified records represented as unsigned decimal text.
+    pub indexed: String,
+    /// Rejected records in the last replay.
+    pub rejected: String,
+    /// Segments with torn tails.
+    pub incomplete: String,
+    /// Repeated copies seen during replay.
+    pub duplicates: String,
+    /// Signed conflicts on disk.
+    pub conflicts: String,
+    /// Stable public chain state.
+    pub chain: String,
+    /// Trusted sequence, absent for a new journal.
+    pub tip_number: Option<String>,
+    /// UTC Unix seconds at the trusted tip.
+    pub tip_timestamp: Option<u32>,
+    /// Digest of the trusted signed record.
+    pub tip_hash: Option<Vec<u8>>,
+}
+
+/// Return the transport representation of public API snapshot `status`.
+fn archive_view(status: v1::ArchiveStatus) -> ArchiveView {
+    ArchiveView {
+        indexed: status.indexed.to_string(),
+        rejected: status.rejected.to_string(),
+        incomplete: status.incomplete.to_string(),
+        duplicates: status.duplicates.to_string(),
+        conflicts: status.conflicts.to_string(),
+        chain: status.chain.to_owned(),
+        tip_number: status.tip.map(|tip| tip.number.to_string()),
+        tip_timestamp: status.tip.map(|tip| tip.timestamp),
+        tip_hash: status.tip.map(|tip| tip.hash.to_vec()),
+    }
+}
+
+/// Map `error` to a fixed public message without disclosing paths or records.
+fn archive_error(error: v1::ArchiveFailure) -> String {
+    use v1::ArchiveFailure::*;
+    match error {
+        BackupPending => "BACKUP_PENDING",
+        AlreadyOpen => "ARCHIVE_OPEN",
+        NotOpen => "ARCHIVE_CLOSED",
+        Busy => "ARCHIVE_BUSY",
+        InvalidRoot => "INVALID_PARAMS",
+        InvalidBlock => "INVALID_BLOCK",
+        Expired => "BLOCK_EXPIRED",
+        Conflict => "BLOCK_CONFLICT",
+        Unavailable => "ARCHIVE_UNAVAILABLE",
+    }
+    .to_owned()
+}
+
 /// Expose public identifiers and restrict backup access to the review step.
 impl Enrollment {
+    /// Open the absolute archive `root` and return its verified summary or a fixed failure.
+    pub fn open_archive(&mut self, root: String) -> Result<ArchiveView, String> {
+        self.session
+            .open_archive(std::path::Path::new(&root))
+            .map(archive_view)
+            .map_err(archive_error)
+    }
+
+    /// Return the current archive summary or a fixed error when closed.
+    pub fn archive_status(&self) -> Result<ArchiveView, String> {
+        self.session
+            .archive_status()
+            .map(archive_view)
+            .map_err(archive_error)
+    }
+
+    /// Store authenticated `block` and return stored, duplicate or a fixed failure.
+    pub fn import_block(&mut self, block: Vec<u8>) -> Result<String, String> {
+        self.session
+            .import_block(&block)
+            .map(|result| match result {
+                v1::ImportResult::Stored => "stored".to_owned(),
+                v1::ImportResult::Duplicate => "duplicate".to_owned(),
+            })
+            .map_err(archive_error)
+    }
+
+    /// Read signed bytes from `journal` at decimal `number`, returning None for absent
+    /// records or a fixed error for invalid parameters and storage failures.
+    pub fn read_block(&self, journal: Vec<u8>, number: String) -> Result<Option<Vec<u8>>, String> {
+        let key = journal
+            .try_into()
+            .map_err(|_| "INVALID_PARAMS".to_owned())?;
+        let n = number
+            .parse::<u64>()
+            .map_err(|_| "INVALID_PARAMS".to_owned())?;
+        if n == 0 || n.to_string() != number {
+            return Err("INVALID_PARAMS".to_owned());
+        }
+        self.session.read_block(key, n).map_err(archive_error)
+    }
+
+    /// Drop the session's active archive or report an already closed attachment.
+    pub fn close_archive(&mut self) -> Result<(), String> {
+        self.session.close_archive().map_err(archive_error)
+    }
+
     /// Persist this confirmed device in `slot`. Return false if the OS or API refuses.
     pub fn remember_device(&self, slot: String) -> bool {
         self.session.remember(&slot).is_ok()

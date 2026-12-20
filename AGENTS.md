@@ -16,6 +16,7 @@ These decisions apply to the entire project and future sessions. Use them in pla
 - The [public client API](docs/API.md) is the exclusive route from Messenger to Core. Expose a use case through `api/` before using it in a client. Keep Flutter and its generator out of the public Rust library. The bridge adapts transport types only. Do not depend directly on engine types, private files or cryptographic libraries from the client. Check the boundary with `tools/check-client-api.ps1`.
 - Keep all official client operations available to third-party clients. Document public methods, inputs, outputs, errors, lifecycle and compatibility. Test contracts and an independent caller. Version the API independently from the application and wire formats.
 - Developers must also be able to implement a compatible client in any language without Flutter, Rust, FFI or reading reference sources. Follow [ADR 0003](docs/adr/0003-independent-clients.md). When an external contract changes, update the language-neutral specification, version, compatibility rules, reference vectors and bidirectional tests in a second language. Cover identity, encryption, blocks, LOT files, sync and P2P. Check interoperability in CI. Claim only verified levels of support.
+- Follow [ADR 0014](docs/adr/0014-archive-session.md) for archive access. Keep the directory lock in the API session, verify continuity before updating a device checkpoint and preserve the last trusted position on warnings. Use isolated temporary archives and disposable credential slots for tests.
 
 ## Product invariants
 
