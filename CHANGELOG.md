@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Organized GitHub Actions into project checks, parallel platform builds and a summary with coverage and seven-day debug downloads for Android, Windows and Linux.
+- Organized GitHub Actions into project checks, independent test and build jobs for each platform and a summary with coverage and seven-day debug downloads for Android, Windows and Linux.
 
 ## 0.20.0. Messenger destinations and local search
 

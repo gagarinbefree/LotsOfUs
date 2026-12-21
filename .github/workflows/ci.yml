@@ -52,15 +52,15 @@ jobs:
         shell: pwsh
         run: ./tools/check-client-api.ps1
 
-  rust:
-    name: Core tests and Linux tools
+  core:
+    name: Core tests
     needs: project
     runs-on: ubuntu-latest
     timeout-minutes: 35
     outputs:
       coverage: ${{ steps.coverage.outputs.coverage }}
       report: ${{ steps.report.outputs.artifact-id }}
-      package: ${{ steps.package.outputs.artifact-id }}
+      version: ${{ needs.project.outputs.version }}
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -77,8 +77,6 @@ jobs:
         run: cargo clippy --workspace --exclude lotsofus-simulator --features lotsofus-api/stdio --all-targets --locked -- -D warnings
       - name: Run unit tests and local multi-process P2P scenarios
         run: cargo test --workspace --exclude lotsofus-simulator --features lotsofus-api/stdio --locked
-      - name: Build the node and process API
-        run: cargo build --workspace --exclude lotsofus-simulator --features lotsofus-api/stdio --locked
       - name: Check archive operations
         run: cargo run --locked -p lotsofus-node -- --self-test
       - name: Verify account and conversation recovery
@@ -110,27 +108,97 @@ jobs:
           name: rust-coverage
           path: target/rust.lcov
           if-no-files-found: error
-      - name: Package the tested Linux executables
-        env:
-          VERSION: ${{ needs.project.outputs.version }}
-        run: tar -czf "$RUNNER_TEMP/LotsOfUs-$VERSION-linux-x64-debug.tar.gz" -C target/debug lotsofus-node lotsofus-api
-      - name: Upload Linux node and API
-        id: package
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          path: ${{ runner.temp }}/LotsOfUs-${{ needs.project.outputs.version }}-linux-x64-debug.tar.gz
-          archive: false
-          retention-days: 7
-          if-no-files-found: error
 
   android:
-    name: Android tests and APK
+    name: Android tests
     needs: project
     runs-on: ubuntu-latest
     timeout-minutes: 45
     outputs:
       coverage: ${{ steps.client.outputs.coverage }}
       report: ${{ steps.client.outputs.report }}
+      version: ${{ needs.project.outputs.version }}
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Analyze and test Flutter and the Rust bridge
+        id: client
+        uses: ./.github/actions/test-client
+        with:
+          target: android
+
+  windows:
+    name: Windows tests
+    needs: project
+    runs-on: windows-2022
+    timeout-minutes: 45
+    outputs:
+      coverage: ${{ steps.client.outputs.coverage }}
+      report: ${{ steps.client.outputs.report }}
+      version: ${{ needs.project.outputs.version }}
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Analyze and test Flutter and the Rust bridge
+        id: client
+        uses: ./.github/actions/test-client
+        with:
+          target: windows
+      - name: Run Messenger integration tests on Windows
+        run: flutter test integration_test/bridge_test.dart -d windows --no-pub
+
+  linux:
+    name: Linux tools
+    needs: core
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      package: ${{ steps.package.outputs.artifact-id }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Select Rust for Linux
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          rustup override set "$RUST_VERSION"
+      - name: Build the node and process API
+        run: cargo build --workspace --exclude lotsofus-simulator --features lotsofus-api/stdio --locked
+      - name: Verify the packaged executables
+        run: |
+          target/debug/lotsofus-node --self-test
+          target/debug/lotsofus-node --recovery-check
+          python3 -B examples/python/check_client.py target/debug/lotsofus-api
+      - name: Package the tested Linux executables
+        env:
+          VERSION: ${{ needs.core.outputs.version }}
+        run: tar -czf "$RUNNER_TEMP/LotsOfUs-$VERSION-linux-x64-debug.tar.gz" -C target/debug lotsofus-node lotsofus-api
+      - name: Upload Linux node and API
+        id: package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ runner.temp }}/LotsOfUs-${{ needs.core.outputs.version }}-linux-x64-debug.tar.gz
+          archive: false
+          retention-days: 7
+          if-no-files-found: error
+
+  apk:
+    name: APK
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
       package: ${{ steps.package.outputs.artifact-id }}
     defaults:
       run:
@@ -146,11 +214,8 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: gradle
-      - name: Analyze and test Flutter and the Rust bridge
-        id: client
-        uses: ./.github/actions/test-client
-        with:
-          target: apk
+      - name: Prepare the Messenger client
+        uses: ./.github/actions/setup-client
       - name: Install the three Android Rust targets
         run: |
           rustup target add armv7-linux-androideabi aarch64-linux-android x86_64-linux-android
@@ -162,25 +227,23 @@ jobs:
         run: ../tools/check-apk.ps1
       - name: Stage the verified APK
         env:
-          VERSION: ${{ needs.project.outputs.version }}
+          VERSION: ${{ needs.android.outputs.version }}
         run: cp build/app/outputs/flutter-apk/app-debug.apk "$RUNNER_TEMP/LotsOfUs-$VERSION-android-debug.apk"
       - name: Upload Android APK
         id: package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: ${{ runner.temp }}/LotsOfUs-${{ needs.project.outputs.version }}-android-debug.apk
+          path: ${{ runner.temp }}/LotsOfUs-${{ needs.android.outputs.version }}-android-debug.apk
           archive: false
           retention-days: 7
           if-no-files-found: error
 
-  windows:
-    name: Windows tests and desktop app
-    needs: project
+  desktop:
+    name: Desktop
+    needs: windows
     runs-on: windows-2022
     timeout-minutes: 45
     outputs:
-      coverage: ${{ steps.client.outputs.coverage }}
-      report: ${{ steps.client.outputs.report }}
       package: ${{ steps.package.outputs.artifact-id }}
     defaults:
       run:
@@ -190,11 +253,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Analyze and test Flutter and the Rust bridge
-        id: client
-        uses: ./.github/actions/test-client
-        with:
-          target: windows
+      - name: Prepare the Messenger client
+        uses: ./.github/actions/setup-client
       - name: Build Windows x64
         run: flutter build windows --debug --no-pub
       - name: Test the packaged DLL
@@ -202,8 +262,7 @@ jobs:
         run: |
           $env:LOTSOFUS_TEST_LIBRARY = (Resolve-Path 'build/windows/x64/runner/Debug/lotsofus_bridge.dll').Path
           flutter test --no-pub
-      # The integration test rebuilds the runner with a different entry point.
-      - name: Preserve the desktop app before the integration build
+      - name: Stage the verified desktop app
         shell: pwsh
         run: |
           $source = 'build/windows/x64/runner/Debug'
@@ -212,20 +271,18 @@ jobs:
           foreach ($file in 'lotsofus.exe','lotsofus_bridge.dll','flutter_windows.dll','data/flutter_assets/kernel_blob.bin') {
             if (!(Test-Path -LiteralPath (Join-Path $bundle $file) -PathType Leaf)) { throw "Missing $file" }
           }
-      - name: Run Messenger integration tests on Windows
-        run: flutter test integration_test/bridge_test.dart -d windows --no-pub
       - name: Upload Windows app and native libraries
         id: package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: LotsOfUs-${{ needs.project.outputs.version }}-windows-x64-debug
+          name: LotsOfUs-${{ needs.windows.outputs.version }}-windows-x64-debug
           path: ${{ runner.temp }}/messenger/
           retention-days: 7
           if-no-files-found: error
 
   summary:
     name: Checks and downloads
-    needs: [project, rust, android, windows]
+    needs: [project, core, android, windows, linux, apk, desktop]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

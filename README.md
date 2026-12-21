@@ -368,7 +368,7 @@ cargo test --workspace --exclude lotsofus-simulator --features lotsofus-api/stdi
 cargo llvm-cov --workspace --exclude lotsofus-simulator --features lotsofus-api/stdio --locked --lcov --output-path target/rust.lcov
 ```
 
-Use cargo-llvm-cov 0.9.4 and matching LLVM tools. Run `./tools/check-release.ps1` and `./tools/check-client-api.ps1` with PowerShell 7. The [CI workflow](.github/workflows/ci.yml) checks release metadata and the client API boundary before running three jobs in parallel. Each job tests its own build. Open **Checks and downloads** in the run summary to see the results, component coverage and LCOV reports. See [CI checks](QUALITY.md#github-actions) to reproduce them.
+Use cargo-llvm-cov 0.9.4 and matching LLVM tools. Run `./tools/check-release.ps1` and `./tools/check-client-api.ps1` with PowerShell 7. The [CI workflow](.github/workflows/ci.yml) checks release metadata and the client API boundary before starting three independent test jobs. Core tests unlock Linux tools, Android tests unlock the APK and Windows tests unlock the desktop app. Open **Checks and downloads** in the run summary to see the results, component coverage and LCOV reports. See [CI checks](QUALITY.md#github-actions) to reproduce them.
 
 ## Contributors
 

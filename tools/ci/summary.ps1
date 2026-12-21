@@ -8,11 +8,12 @@ param(
 $ErrorActionPreference = 'Stop'
 $jobs = $JobsJson | ConvertFrom-Json -AsHashtable
 $labels = [ordered]@{
-    rust = 'Core and API'
+    core = 'Core and API'
     android = 'Android'
     windows = 'Windows'
 }
-$downloads = @{rust='Linux x64 · TAR.GZ'; android='Universal APK'; windows='Windows x64 · ZIP'}
+$builds = @{core='linux'; android='apk'; windows='desktop'}
+$downloads = @{core='Linux x64 · TAR.GZ'; android='Universal APK'; windows='Windows x64 · ZIP'}
 $statuses = @{success='✅ Passed'; failure='❌ Failed'; skipped='⏭️ Skipped'; cancelled='⏹️ Cancelled'}
 
 # Return a download for numeric Id under this run using static Title, or a placeholder.
@@ -35,7 +36,8 @@ $passed = $jobs.project.result -eq 'success'
 $measured = @{}
 foreach ($key in $labels.Keys) {
     $job = $jobs[$key]
-    if ($job.result -ne 'success' -or $job.outputs.package -notmatch '^[1-9][0-9]*$' -or
+    $build = $jobs[$builds[$key]]
+    if ($job.result -ne 'success' -or $build.result -ne 'success' -or $build.outputs.package -notmatch '^[1-9][0-9]*$' -or
         $job.outputs.report -notmatch '^[1-9][0-9]*$' -or !$job.outputs.coverage) {
         $passed = $false
     }
@@ -57,25 +59,26 @@ if ($passed) {
     "**Checks need attention** · Project checks $($statuses[$jobs.project.result])"
 }
 ''
-'| Component | Result | Line coverage | Debug build | Report |'
-'| :--- | :--- | ---: | :--- | :--- |'
+'| Component | Tests | Build | Line coverage | Download | Report |'
+'| :--- | :--- | :--- | ---: | :--- | :--- |'
 foreach ($key in $labels.Keys) {
     $job = $jobs[$key]
+    $build = $jobs[$builds[$key]]
     $package = 'Unavailable'
-    if ($job.result -eq 'success') {
-        $package = Format-Artifact $job.outputs.package $downloads[$key]
+    if ($job.result -eq 'success' -and $build.result -eq 'success') {
+        $package = Format-Artifact $build.outputs.package $downloads[$key]
     }
     $report = Format-Artifact $job.outputs.report 'LCOV'
     $rows = $measured[$key]
     $score = 'Unavailable'
     if ($rows.Count) {
         # Rust targets overlap. Never sum their line counts into a single percentage.
-        $score = if ($key -eq 'rust') { "$($rows.Count) components" } else {
+        $score = if ($key -eq 'core') { "$($rows.Count) components" } else {
             $overall = $rows | Where-Object Source -eq 'lib/'
             if ($overall) { Format-Rate $overall } else { 'Unavailable' }
         }
     }
-    "| $($labels[$key]) | $($statuses[$job.result]) | $score | $package | $report |"
+    "| $($labels[$key]) | $($statuses[$job.result]) | $($statuses[$build.result]) | $score | $package | $report |"
 }
 ''
 'Debug builds are for testing. Sign in to download within 7 days. Verify the source before running a pull request build.'

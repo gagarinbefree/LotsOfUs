@@ -14,18 +14,8 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Set up Flutter
-      uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
-      with:
-        flutter-version: ${{ env.FLUTTER_VERSION }}
-        channel: stable
-        cache: true
-    - name: Set up native client tools
-      working-directory: client
-      shell: bash
-      run: |
-        rustup toolchain install "$RUST_VERSION" --profile minimal --component rustfmt,clippy
-        rustup override set "$RUST_VERSION"
+    - name: Prepare the Messenger client
+      uses: ./.github/actions/setup-client
     - name: Check and build the native bridge
       working-directory: client/rust
       shell: bash
@@ -34,14 +24,6 @@ runs:
         cargo clippy --locked --all-targets -- -D warnings
         cargo test --locked
         cargo build --locked
-    - name: Restore locked Flutter dependencies
-      working-directory: client
-      shell: pwsh
-      run: flutter pub get --enforce-lockfile
-    - name: Generate English resources
-      working-directory: client
-      shell: pwsh
-      run: flutter gen-l10n
     - name: Check Dart formatting
       working-directory: client
       shell: pwsh

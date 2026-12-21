@@ -12,10 +12,18 @@ function Assert-Contains([string]$Text, [string]$Expected) {
     if (!$Text.Contains($Expected)) { throw "Missing report text: $Expected" }
 }
 
-# Build a synthetic job with the supplied Package and Report artifact IDs and Coverage JSON.
+# Require one named build job after its platform tests, with no cross-platform dependency.
+foreach ($pair in @(@('core','linux'), @('android','apk'), @('windows','desktop'))) {
+    $source, $target = $pair
+    if ($workflow -notmatch "(?m)^  ${target}:\r?\n    name: [^\r\n]+\r?\n    needs: $source\s*$") {
+        throw "$target must follow $source directly."
+    }
+}
+
+# Build a synthetic test job with the supplied Report artifact ID and Coverage JSON.
 # Return the same fields as a successful GitHub Actions dependency.
-function New-JobFixture([string]$Package, [string]$Report, [string]$Coverage) {
-    return @{result='success'; outputs=@{package=$Package; report=$Report; coverage=$Coverage}}
+function New-JobFixture([string]$Report, [string]$Coverage) {
+    return @{result='success'; outputs=@{report=$Report; coverage=$Coverage}}
 }
 
 # Render synthetic Jobs and return a single Markdown string without touching a live run.
@@ -27,33 +35,43 @@ function Read-Summary([hashtable]$Jobs) {
 $fixture = '[{"Source":"lib/","Hit":8,"Found":10,"Minimum":80}]'
 $jobs = @{
     project = @{result='success'; outputs=@{version='1.2.3'; api='1.7.0'}}
-    rust = New-JobFixture '11' '21' '[{"Source":"core/src/sync.rs","Hit":96,"Found":100,"Minimum":95}]'
-    android = New-JobFixture '12' '22' $fixture
-    windows = New-JobFixture '13' '23' $fixture
+    core = New-JobFixture '21' '[{"Source":"core/src/sync.rs","Hit":96,"Found":100,"Minimum":95}]'
+    android = New-JobFixture '22' $fixture
+    windows = New-JobFixture '23' $fixture
+    linux = @{result='success'; outputs=@{package='11'}}
+    apk = @{result='success'; outputs=@{package='12'}}
+    desktop = @{result='success'; outputs=@{package='13'}}
 }
 $summary = Read-Summary $jobs
-foreach ($value in 'All checks passed','LotsOfUs 1.2.3','Client API 1.7.0','80.00%','96.00%','core/src/sync.rs','Windows','Android','Linux') {
+foreach ($value in '| Tests | Build |','All checks passed','LotsOfUs 1.2.3','Client API 1.7.0','80.00%','96.00%','core/src/sync.rs','Windows','Android','Linux') {
     Assert-Contains $summary $value
 }
 foreach ($id in 11,12,13,21,22,23) {
     Assert-Contains $summary "https://github.com/example/project/actions/runs/42/artifacts/$id)"
 }
-$jobs.windows.outputs.package = ''
+$jobs.desktop.outputs.package = ''
 $summary = Read-Summary $jobs
 if ($summary -match 'All checks passed|/artifacts/\)') { throw 'A missing artifact was reported as ready.' }
-$jobs.windows.outputs.package = '13'
+$jobs.desktop.outputs.package = '13'
 $jobs.android.result = 'failure'
-$jobs.windows = @{result='skipped'; outputs=@{}}
+$jobs.apk = @{result='skipped'; outputs=@{}}
+$jobs.desktop.result = 'failure'
 $summary = Read-Summary $jobs
 Assert-Contains $summary 'Failed'
 Assert-Contains $summary 'Skipped'
+if ($summary -notmatch 'Android [|][^|]+Failed [|][^|]+Skipped' -or
+    $summary -notmatch 'Windows [|][^|]+Passed [|][^|]+Failed') {
+    throw 'Test and build results must be shown separately.'
+}
 Assert-Contains $summary '/artifacts/22)'
 if ($summary -match 'All checks passed|/artifacts/12\)|/artifacts/13\)') {
     throw 'Failed or skipped builds must not look ready to download.'
 }
 $jobs.project = @{result='failure'; outputs=@{}}
-$jobs.rust = @{result='cancelled'; outputs=@{}}
-$jobs.android = @{result='skipped'; outputs=@{}}
+$jobs.core = @{result='cancelled'; outputs=@{}}
+foreach ($key in 'android','windows','linux','desktop') {
+    $jobs[$key] = @{result='skipped'; outputs=@{}}
+}
 $summary = Read-Summary $jobs
 Assert-Contains $summary 'Cancelled'
 if ($summary -match 'All checks passed|/artifacts/') { throw 'Unexpected output for an incomplete run.' }
