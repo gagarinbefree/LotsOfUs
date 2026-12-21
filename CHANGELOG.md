@@ -6,6 +6,7 @@
 - Added Client API 1.8.0 with a portable Rust session and WebAssembly bindings. The wire and storage formats are unchanged.
 - Publish signed Android APKs, Windows and Linux packages and SHA-256 checksums from tested main revisions.
 
+- Cancel superseded GitHub Actions runs on main and isolate checks for each pull request.
 - Organized GitHub Actions into project checks, independent test and build jobs for each platform and a summary with coverage and seven-day workflow downloads for Android, Windows and Linux.
 
 ## 0.20.0. Messenger destinations and local search

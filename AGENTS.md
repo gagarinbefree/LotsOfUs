@@ -38,6 +38,7 @@ These decisions apply to the entire project and future sessions. Use them in pla
 ## Workflow
 
 - While the owner works alone, push the owner's changes directly to main after checks without a separate branch or Pull Request. External contributors submit Pull Requests. Once the first external contributor joins, use shared branches and review for the owner too. Never rewrite shared history.
+- Keep workflow concurrency scoped to the Git ref. Every new push to main must cancel obsolete runs on main. Keep each pull request independent.
 - Use TDD for behavior changes. Write and run the test first, confirm why it fails, implement the smallest passing change, then refactor and rerun. Start bug fixes with a reproduction.
 - Apply SOLID, DRY, KISS, YAGNI, Clean Architecture, ports and adapters, dependency injection, offline-first design, security by design and defensive programming.
 - Implement protocol and storage rules once in Rust. Flutter uses Material 3, Riverpod and a typed bridge. The app, CLI and simulator share the engine.

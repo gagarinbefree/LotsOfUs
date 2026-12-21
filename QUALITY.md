@@ -4,7 +4,7 @@ TDD, SOLID, Material 3 and static analysis for Dart and Rust are required. These
 
 ## GitHub Actions
 
-[Test and build LotsOfUs](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml) runs on pushes, pull requests and manual dispatch. Every pushed version retains its own run. New commits on an open pull request supersede its older PR checks. Test and build jobs have read-only repository access. Only the original repository's main branch can publish. Separate jobs receive the Android signing environment, Pages permissions and release write permission.
+[Test and build LotsOfUs](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml) runs on pushes, pull requests and manual dispatch. A push to main cancels older workflow runs on main. Each pull request has an independent group. A manual run waits for the current run on the same ref. Test and build jobs have read-only repository access. Only the original repository's main branch can publish. Separate jobs receive the Android signing environment, Pages permissions and release write permission.
 
 1. **Project checks** validates the workflow with actionlint, tests the reporting scripts and checks release metadata and the Messenger API boundary.
 2. **Core tests**, **Android tests** and **Windows tests** run in parallel. Their respective build jobs **Linux tools**, **APK** and **Desktop** each require only the corresponding test job. Both clients use the same [bridge and Flutter checks](.github/actions/test-client/action.yml). The Windows integration tests build a separate runner in the test job. Fresh build jobs verify the packaged executable, APK architectures and desktop DLL before upload. Public runners never build or execute the simulator.

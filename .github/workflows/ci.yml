@@ -8,10 +8,10 @@ on:
 permissions:
   contents: read
 
-# Keep every pushed version and manual run. Only supersede older checks of the same PR.
+# Only the newest push or PR update needs to finish for each ref.
 concurrency:
-  group: lotsofus-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: lotsofus-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
 
 env:
   FLUTTER_VERSION: '3.50.1'

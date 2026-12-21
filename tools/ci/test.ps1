@@ -12,6 +12,12 @@ function Assert-Contains([string]$Text, [string]$Expected) {
     if (!$Text.Contains($Expected)) { throw "Missing report text: $Expected" }
 }
 
+# Require a stable per-ref group so a new main push cancels obsolete work across all jobs.
+$group = '  group: lotsofus-${{ github.ref }}'
+$cancel = '  cancel-in-progress: ${{ github.event_name == ''push'' || github.event_name == ''pull_request'' }}'
+Assert-Contains $workflow $group
+Assert-Contains $workflow $cancel
+
 # Require one named build job after its platform tests, with no cross-platform dependency.
 foreach ($pair in @(@('core','linux'), @('android','apk'), @('windows','desktop'), @('web','pwa'))) {
     $source, $target = $pair
