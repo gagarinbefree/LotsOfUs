@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { join, resolve, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
-import { packageShell } from './package-web.mjs';
+import { packageShell, stageShell } from './package-web.mjs';
 
 const web = new URL('../client/web/', import.meta.url);
 
@@ -32,14 +32,20 @@ test('Manifest stays inside the Pages project and offers all icon sizes', async 
   assert.ok(!html.includes('https://'));
 });
 
-/** Use `t` for fixture cleanup. Return a fake output tree with all required local resources. */
-async function fixture(t) {
+/** Return a fresh disposable directory and register bounded cleanup with `t`. */
+async function scratch(t) {
   const root = await mkdtemp(join(tmpdir(), 'lots-shell-'));
   t.after(async () => {
     if (dirname(resolve(root)) === resolve(tmpdir()) && /lots-shell-[a-zA-Z0-9]+$/.test(root)) {
       await rm(root, {recursive: true, force: true});
     }
   });
+  return root;
+}
+
+/** Populate the temporary tree owned by `t` and return its path. */
+async function fixture(t) {
+  const root = await scratch(t);
   const required = ['index.html', 'manifest.webmanifest', 'boot.mjs', 'flutter_bootstrap.js',
     'main.dart.js', 'assets/fonts/fallback/Roboto-Regular.ttf', 'engine/lots.js',
     'engine/lots_bg.wasm', 'canvaskit/canvaskit.wasm', 'icons/app-192.png',
@@ -50,6 +56,19 @@ async function fixture(t) {
   }
   return root;
 }
+
+/** Use two temporary directories owned by `t` to verify the upload boundary. */
+test('Only public, required build outputs reach Pages', async t => {
+  const root = await fixture(t);
+  const target = join(await scratch(t), 'site');
+  await writeFile(join(root, 'private.lot'), 'test');
+  await writeFile(join(root, 'tool.metadata'), 'unused');
+  await stageShell(root, target);
+  await assert.rejects(readFile(join(target, 'private.lot')), {code:'ENOENT'});
+  await assert.rejects(readFile(join(target, 'tool.metadata')), {code:'ENOENT'});
+  await packageShell(target, '0.21.0', '1.8.0');
+  await assert.rejects(stageShell(root, target), {code:'EEXIST'});
+});
 
 /** Use the isolated `t` directory to check updates, private file rejection and local fallback. */
 test('Cache is reproducible and rejects missing resources or private data', async t => {

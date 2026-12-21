@@ -231,14 +231,14 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: LotsOfUs-Web
-          path: client/build/web
+          path: client/build/pages
           retention-days: 7
           if-no-files-found: error
       - name: Stage the identical files for Pages
         if: github.repository == 'gagarinbefree/LotsOfUs' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:
-          path: client/build/web
+          path: client/build/pages
 
   linux:
     name: Linux tools

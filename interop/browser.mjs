@@ -8,7 +8,7 @@ import { chromium } from 'playwright-core';
 import { account, open, send } from './reference.mjs';
 import { parseSegment, segment } from './segment.mjs';
 
-const root = fileURLToPath(new URL('../client/build/web/', import.meta.url));
+const root = fileURLToPath(new URL('../client/build/pages/', import.meta.url));
 const types = {'.js':'text/javascript', '.mjs':'text/javascript', '.json':'application/json',
   '.html':'text/html', '.wasm':'application/wasm', '.webmanifest':'application/manifest+json',
   '.png':'image/png', '.svg':'image/svg+xml', '.ttf':'font/ttf'};

@@ -1,6 +1,6 @@
 // Assemble a static, content-addressed inventory after Flutter and wasm-bindgen.
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
@@ -57,6 +57,23 @@ function approved(path) {
   return /^(assets|canvaskit)\/.+\.(bin|json|otf|ttf|woff2|frag|png|js|mjs|wasm|symbols|map)$/.test(path);
 }
 
+/** Copy only owned public resources from `root` into a fresh `target`.
+ * Reject links and existing destinations. Keep compiler metadata and maps out of Pages. */
+export async function stageShell(root, target) {
+  await mkdir(target);
+  for (const entry of await readdir(root, {recursive: true, withFileTypes: true})) {
+    if (entry.isDirectory()) continue;
+    if (!entry.isFile()) throw Error('Unsupported web entry');
+    const source = join(entry.parentPath, entry.name);
+    const path = relative(root, source).split(sep).join('/');
+    if (!approved(path) || path.startsWith('.') || /\.(map|symbols)$/.test(path)
+      || path === 'flutter_service_worker.js' || path.startsWith('canvaskit/skwasm')) continue;
+    const dest = join(target, path);
+    await mkdir(join(dest, '..'), {recursive:true});
+    await copyFile(source, dest);
+  }
+}
+
 /** Inventory clean build output at `root` with public `version` and `api` versions.
  * Write the project-scoped worker and return its cache revision. Fail on missing local resources. */
 export async function packageShell(root, version, api) {
@@ -90,6 +107,8 @@ export async function packageShell(root, version, api) {
 if (import.meta.main) {
   const output = fileURLToPath(new URL('../client/build/web/', import.meta.url));
   await icons(output);
-  const revision = await packageShell(output, process.argv[2], process.argv[3]);
+  const target = fileURLToPath(new URL('../client/build/pages/', import.meta.url));
+  await stageShell(output, target);
+  const revision = await packageShell(target, process.argv[2], process.argv[3]);
   console.log('Offline cache revision ' + revision);
 }
