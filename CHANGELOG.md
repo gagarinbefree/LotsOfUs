@@ -1,5 +1,12 @@
 # LotsOfUs changelog
 
+## 0.22.0. Safer native archive writes
+
+- Stage, sync and verify a complete LOT revision before publishing it. A failed preparation keeps the previous segment intact. Reopen after an uncertain write before resuming replication or changing retention.
+- Detect same-size edits to the active segment and changed headers on indexed reads. Preserve damaged and conflicting segments and start a fresh part for later imports.
+- Limit newly written parts to 128 KiB to bound temporary space. Existing LOT v1 files up to 8 MiB remain readable. Client API 1.8.0 and wire formats are unchanged.
+- Test partial writes, interrupted processes, concurrent changes and restart with disposable archives.
+
 ## 0.21.0. Flutter Web and verified downloads
 
 - Added an installable [Flutter PWA](https://gagarinbefree.github.io/LotsOfUs/) with offline startup, disposable accounts and manual encrypted LOT exchange. Browser sessions do not persist keys, synchronize automatically or connect to peers.

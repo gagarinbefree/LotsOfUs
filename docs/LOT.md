@@ -23,9 +23,11 @@ The [JavaScript codec](../interop/segment.mjs) strictly reads and writes complet
 ## Local archive layout since 0.3.0
 
 - Use `history/YYYY-MM-DD.PPPP.lot`. The signed UTC send time determines the day, regardless of download date. Part numbers from 1 through 4,294,967,295 have four to ten decimal digits. Pad to four digits only. Part 10000 follows 9999.
-- Scan by ascending day, numeric part and byte offset. Append to the last part of the day. Start a new part if the full record would exceed the cap or if the tail is damaged. Never split a block across files.
+- Scan by ascending day, numeric part and byte offset. Append to the last usable part of the day. Start a new part if the full record would exceed the cap or if the tail is damaged. Writers may rotate earlier. The 0.22.0 native writer rotates at 128 KiB and seals parts with rejected records or conflicts. Never split a block across files.
 - The reference implementation creates `history` and opens an empty `.lot-archive.lock` in the archive root for exclusive locking. Only one instance may open it. The file may remain after closing, so its existence does not prove a live lock.
 - Sync the file and update the in-memory table before acknowledging a write. Reopen after a write error before reading or retrying. Reimport identifies a duplicate if the full record reached disk.
+
+In 0.22.0 a [native commit](adr/0024-archive-writes.md) replaces the verified active part with its original bytes followed by a single new frame. Only complete, published `.lot` files participate in replay. A crash can leave a hidden `.lot-stage-*` file with encrypted records and public metadata. Exclude these files from transfers.
 
 Since 0.5.0 an optional root file `history-days` records [local retention](adr/0007-history.md). To transfer records alone, close the archive and copy only `history`. A fresh unconfigured node retains all available history. Applying a shorter window to an existing directory can immediately remove old files.
 

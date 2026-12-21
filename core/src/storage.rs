@@ -220,7 +220,7 @@ mod tests {
         assert_eq!(archive.store(&fork)?, Insert::Conflict);
         drop(archive);
         let other = dir.path().join("history/1970-01-01.0002.lot");
-        segment::append(&other, 0, &fork)?;
+        segment::write_frame(&mut std::fs::File::create_new(other)?, true, &fork)?;
         let archive = DiskArchive::open(dir.path())?;
         assert_eq!(archive.report().conflicts, 1);
         assert_eq!(archive.range(author.journal(), 1..=1, 1)?, [first]);

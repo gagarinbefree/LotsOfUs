@@ -233,10 +233,17 @@ mod tests {
     use super::*;
     use lotsofus_core::Device;
 
-    /// Corrupt a distant predecessor after opening. A later append can reach disk before
-    /// replay detects damage. Close the handle, preserve the intact tail and warn on reopen.
+    /// Require detachment on a changed predecessor in both the active part
+    /// and an older UTC day. Return fixed fixture errors without message data.
     #[test]
     fn recheck_after_import_detaches_on_tamper() -> Result<(), &'static str> {
+        check_tampered_import(3, 1)?;
+        check_tampered_import(86400, 2)
+    }
+
+    /// Import a third record at `timestamp`. Return success if the damaged part
+    /// stays intact and exactly `remaining` records survive replay, or a fixture error.
+    fn check_tampered_import(timestamp: u32, remaining: u64) -> Result<(), &'static str> {
         let home = tempfile::tempdir().map_err(|_| "directory")?;
         let root = home.path();
         let mut session = Session::register("A").map_err(|_| "register")?;
@@ -253,10 +260,10 @@ mod tests {
         let file = root.join("history/1970-01-01.0001.lot");
         let mut data = std::fs::read(&file).map_err(|_| "segment")?;
         data[100] ^= 1;
-        std::fs::write(&file, data).map_err(|_| "damage")?;
+        std::fs::write(&file, &data).map_err(|_| "damage")?;
         let third = session
             .device
-            .send(&recipient, 3, b"third")
+            .send(&recipient, timestamp, b"third")
             .map_err(|_| "third")?;
         assert_eq!(
             session.import_block(&third),
@@ -266,7 +273,12 @@ mod tests {
         let report = session.open_archive(root).map_err(|_| "reopen")?;
         assert_eq!(
             (report.indexed, report.rejected, report.chain),
-            (2, 1, "damaged")
+            (remaining, 1, "damaged")
+        );
+        assert!(std::fs::read(&file).map_err(|_| "readback")? == data);
+        assert_eq!(
+            root.join("history/1970-01-02.0001.lot").exists(),
+            timestamp == 86400
         );
         assert_eq!(
             ArchiveFailure::from(ArchiveError::Invalid(lotsofus_core::Error::InvalidBlock)),

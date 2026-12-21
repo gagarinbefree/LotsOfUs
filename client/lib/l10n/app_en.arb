@@ -121,7 +121,7 @@
   "archiveDamaged": "Some records are damaged or incomplete. Intact blocks are still available.",
   "archiveBehind": "The archive is older than the saved device position. Reconnect the original archive.",
   "archiveBusy": "The archive is open in another process. Close it and try again.",
-  "archiveUnavailable": "The archive could not be verified. Check local storage and try again.",
+  "archiveUnavailable": "The archive could not be verified. Check free space and reopen the archive. Keep the original files.",
   "rescan": "Rescan",
   "chats": "Chats",
   "contacts": "Contacts",
@@ -185,5 +185,5 @@
   "sendClock": "Check your device clock before sending.",
   "sendBlocked": "Check the device journal before sending.",
   "chatError": "Could not read the local archive.",
-  "uncertain": "Could not confirm the write. Reopen the archive and check your history before trying again."
+  "uncertain": "Could not confirm the write. Check free space, reopen the archive and check your history before sending again."
 }

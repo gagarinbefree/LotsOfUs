@@ -1,4 +1,6 @@
 //! Rebuild the volatile index from signed LOT segments under a single writer lock.
+/// Stage and publish complete segment revisions.
+mod commit;
 /// Persistent local preferences and safe expiration of complete UTC segments.
 mod retention;
 use super::{Archive, ArchiveError, Insert, JournalId, Report, classify, inspect, segment};
@@ -34,6 +36,11 @@ impl Position {
     /// Return the bytes at this offset or an error if the segment changed or cannot be read.
     fn read(&self) -> Result<Vec<u8>, ArchiveError> {
         let mut file = File::open(&self.file)?;
+        let mut header = [0; 4];
+        file.read_exact(&mut header)?;
+        if &header != segment::MAGIC {
+            return Err(ArchiveError::Corrupt);
+        }
         file.seek(SeekFrom::Start(u64::from(self.offset) - 4))?;
         let mut prefix = [0; 4];
         file.read_exact(&mut prefix)?;
@@ -56,6 +63,8 @@ struct Tail {
     part: u32,
     /// Full capacity seals damaged tails without rewriting them.
     size: u64,
+    /// Digest of the complete writable part at its last successful scan or commit.
+    digest: Option<blake3::Hash>,
     /// Path of the append target, shared across its index entries.
     file: Option<Arc<Path>>,
 }
@@ -190,6 +199,7 @@ impl DiskArchive {
         for (day, part, name) in paths {
             let file: Arc<Path> = self.history.join(&name).into();
             let bytes = segment::read(&file)?;
+            let warnings = (self.report.rejected, self.report.conflicts);
             let end = segment::scan(&bytes, |offset, record| {
                 let Ok(meta) = inspect(record) else {
                     self.report.rejected += 1;
@@ -207,7 +217,12 @@ impl DiskArchive {
                 Ok(())
             })?;
             let size = match end {
-                segment::End::Clean => bytes.len() as u64,
+                segment::End::Clean
+                    if warnings == (self.report.rejected, self.report.conflicts) =>
+                {
+                    bytes.len() as u64
+                }
+                segment::End::Clean => segment::CAP,
                 segment::End::Incomplete => {
                     self.report.incomplete += 1;
                     segment::CAP
@@ -222,6 +237,7 @@ impl DiskArchive {
                 Tail {
                     part,
                     size,
+                    digest: (size < commit::TARGET).then(|| blake3::hash(&bytes)),
                     file: Some(file),
                 },
             );
@@ -254,14 +270,23 @@ impl DiskArchive {
         Ok(())
     }
 
+    /// Return a replay requirement after any uncertain filesystem mutation.
+    pub(crate) fn ensure_ready(&self) -> Result<(), ArchiveError> {
+        if self.dirty {
+            Err(ArchiveError::Reopen)
+        } else {
+            Ok(())
+        }
+    }
+
     /// Select a segment, flush it and only then advance the index.
     /// Write `bytes` to the day identified by `meta`. Return success after indexing or propagate a storage error.
     fn persist(&mut self, meta: &crate::Metadata<'_>, bytes: &[u8]) -> Result<(), ArchiveError> {
         let day = segment::day(meta.timestamp)?;
         let tail = self.tails.entry(day.clone()).or_default();
-        if tail.part == 0 || tail.size + 4 + bytes.len() as u64 > segment::CAP {
+        if tail.part == 0 || tail.size + 4 + bytes.len() as u64 > commit::TARGET {
             tail.part = tail.part.checked_add(1).ok_or(ArchiveError::Corrupt)?;
-            tail.size = 0;
+            tail.digest = None;
             tail.file = Some(
                 self.history
                     .join(format!("{day}.{:04}.lot", tail.part))
@@ -269,7 +294,8 @@ impl DiskArchive {
             );
         }
         let file = tail.file.clone().ok_or(ArchiveError::Corrupt)?;
-        let offset = segment::append(&file, tail.size, bytes)?;
+        let (offset, digest) = commit::append(&file, tail.digest, bytes)?;
+        tail.digest = Some(digest);
         tail.size = offset + bytes.len() as u64;
         self.index(meta, bytes, file, offset)
     }
@@ -280,9 +306,7 @@ impl Archive for DiskArchive {
     /// Never acknowledge a block until the append and index update succeed.
     /// Validate signed `bytes` and return their insertion outcome or a validation or storage error.
     fn store(&mut self, bytes: &[u8]) -> Result<Insert, ArchiveError> {
-        if self.dirty {
-            return Err(ArchiveError::Reopen);
-        }
+        self.ensure_ready()?;
         let meta = inspect(bytes)?;
         let result = classify(self, &meta, bytes)?;
         if result == Insert::Stored {
@@ -301,9 +325,7 @@ impl Archive for DiskArchive {
         span: RangeInclusive<u64>,
         limit: usize,
     ) -> Result<Vec<Vec<u8>>, ArchiveError> {
-        if self.dirty {
-            return Err(ArchiveError::Reopen);
-        }
+        self.ensure_ready()?;
         let Some(positions) = self.index.get(&journal) else {
             return Ok(Vec::new());
         };

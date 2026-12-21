@@ -5,6 +5,7 @@
 *.profraw
 *.profdata
 *.lot
+.lot-stage-*
 .lot-archive.lock
 history-days
 *.sqlite*

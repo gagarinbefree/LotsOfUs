@@ -1,13 +1,13 @@
 //! LOT v1 framing. A segment contains unmodified signed block-v2 records.
 use super::ArchiveError;
 use std::{
-    fs::{File, OpenOptions},
+    fs::File,
     io::{Read, Write},
     path::Path,
 };
 
 /// The file signature includes the segment version byte.
-const MAGIC: &[u8; 4] = b"LOT\x01";
+pub(super) const MAGIC: &[u8; 4] = b"LOT\x01";
 /// A signed block has two bounded variable length fields.
 const MAX: usize = 176 + 255 + 65535;
 /// Bound startup memory and file size independently of the claimed record sizes.
@@ -86,26 +86,4 @@ pub(super) fn write_frame(
     writer.write_all(&size.to_be_bytes())?;
     writer.write_all(record)?;
     Ok(())
-}
-
-/// Persist a frame at exactly the expected offset before exposing it in memory.
-/// Append `record` at `path` only when the file size matches `expected`.
-/// Return the payload offset after flush or an error on mismatch or I/O failure.
-pub(super) fn append(path: &Path, expected: u64, record: &[u8]) -> Result<u64, ArchiveError> {
-    let fresh = expected == 0;
-    let mut file = OpenOptions::new()
-        .append(true)
-        .create_new(fresh)
-        .open(path)?;
-    if file.metadata()?.len() != expected {
-        return Err(ArchiveError::Corrupt);
-    }
-    write_frame(&mut file, fresh, record)?;
-    let offset = expected + if fresh { 8 } else { 4 };
-    file.sync_all()?;
-    #[cfg(unix)]
-    if fresh {
-        File::open(path.parent().ok_or(ArchiveError::Corrupt)?)?.sync_all()?;
-    }
-    Ok(offset)
 }

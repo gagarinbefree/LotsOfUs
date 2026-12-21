@@ -128,6 +128,9 @@ Use [disposable credentials](docs/adr/0013-device-storage.md) only. Never open t
 | Receive device records 3, 1, 3, 2 | Detect a gap, then retain three unique linked records |
 | Different signed records at one position | Report a conflict and prevent silent replacement |
 | Stop after a block or tear the next length or body | Reopen all complete records, preserve the partial tail, reject the incomplete entry and append in the next part |
+| Exhaust storage during a staged write | Inject StorageFull at multiple offsets. Leave the old bytes intact and never publish a partial first part. |
+| Exit before publication | Stop the isolated child process without cleanup. Reopen the prior state and store the same record exactly once. |
+| Change an open segment | Reject altered headers on reads and detect equal-length edits before replacing a part. Block inventory and retention changes after uncertain writes until reopen. |
 | Archive without a database | Rebuild offsets in memory without a persistent index. Preserve unrelated files. |
 | LOT v1 | Verify bounds, rollover, UTC day, damage, duplicates, conflicting signatures and independent exchange |
 | Reconnect two writing groups through one node | Match conflict-free hash sets over the common window |

@@ -1,4 +1,4 @@
-# LotsOfUs 0.21.0
+# LotsOfUs 0.22.0
 
 [![Test and build LotsOfUs](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml)
 
@@ -20,9 +20,9 @@ Use a disposable test account. Open the link online, wait for the first download
 
 ### Native Messenger
 
-Messenger 0.21.0 opens saved accounts in **Chats**. Use **Contacts** for public cards and **Settings** for network and archive controls. **Starting the network or starting history recovery requires your explicit action.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
+Messenger 0.22.0 opens saved accounts in **Chats**. Use **Contacts** for public cards and **Settings** for network and archive controls. **Starting the network or starting history recovery requires your explicit action.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
 
-**Upgrading.** You can reopen saved devices from 0.9.0 through 0.20.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
+**Upgrading.** You can reopen saved devices from 0.9.0 through 0.21.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
 
 ### Find nearby nodes
 
@@ -108,6 +108,14 @@ Open **Settings** and find **Local archive** under **Saved device**. Messenger u
 - **Verified blocks across all journals** counts unique signed records, including other people's encrypted messages. A new device can have zero blocks of its own even in a large archive.
 - **Last trusted block on this device** is the last position Core could confirm in this device's chain. A gap, conflict, damaged file or older copy leaves that position unchanged.
 - Stop the network and choose **Rescan** to check the files again. If another process has the directory open, close it and choose **Try again**. Keep the original files if the warning persists. Rescanning does not fetch missing blocks or delete damaged data.
+
+### After a crash or a full disk
+
+Messenger 0.22.0 prepares each native archive update in a temporary file before replacing the active part. A failure during preparation leaves the previous part available. A successful write means the message was saved locally. Delivery still requires a network path.
+
+1. Free space outside the archive. Keep the saved device, encrypted files and recovery backup. Avoid reinstalling or choosing **Forget this device** while a send is pending.
+2. Restart Messenger or reopen the archive. A saved device can replay the exact encrypted message it reserved before the interruption. Check the conversation before sending again.
+3. If damage is reported, stop the network and preserve a copy of the archive. Intact records can still be read. Use **Rescan** after restoring a known good copy. A rescan alone cannot repair missing bytes.
 
 ### Write and reopen a conversation
 
@@ -359,7 +367,7 @@ cargo test --locked -p lotsofus-core --test history
 
 ### Storage and network design
 
-Each device maintains its own signed journal. A block holds one message. Daily LOT segments grow up to 8 MiB each. The core verifies segments at startup and rebuilds offsets in memory without SQLite or a disk index. A broken final frame leaves earlier complete records readable. The root contains the archive lock and optional `history-days` setting.
+Each device maintains its own signed journal. A block holds one message. Native writers start a new daily part before an update would exceed 128 KiB. Readers still accept [LOT v1](docs/LOT.md) parts up to 8 MiB. The [commit procedure](docs/adr/0024-archive-writes.md) verifies the previous part and the staged copy. It requires space for both during a write. The core verifies segments at startup and rebuilds offsets in memory without SQLite or a disk index. A broken final frame leaves earlier complete records readable. The root contains the archive lock and optional `history-days` setting.
 
 GossipSub carries new records. On connection and every ten seconds the node compares inventory pages across journals from newest to oldest, fetching one missing block per request. Large archives increase startup costs and inventory traffic. See the [architecture](ARCHITECTURE.md), [storage decision](docs/adr/0005-archive.md), [retention rules](docs/adr/0007-history.md) and [bridge decision](docs/adr/0009-bridge.md).
 
@@ -377,11 +385,13 @@ The [JavaScript reference](interop/reference.mjs) uses public synthetic identiti
 
 ### Quality checks
 
+Run `cargo test --locked -p lotsofus-core --test resilience` and `cargo test --locked -p lotsofus-core --lib storage::disk::commit::tests` for file changes, simulated storage exhaustion and interrupted processes. The tests use disposable directories.
+
 ```sh
 cargo fmt --all -- --check
-cargo clippy --workspace --exclude lotsofus-simulator --features lotsofus-api/stdio --all-targets --locked -- -D warnings
-cargo test --workspace --exclude lotsofus-simulator --features lotsofus-api/stdio --locked
-cargo llvm-cov --workspace --exclude lotsofus-simulator --features lotsofus-api/stdio --locked --lcov --output-path target/rust.lcov
+cargo clippy --workspace --exclude lotsofus-simulator --features lotsofus-api/stdio,lotsofus-api/browser --all-targets --locked -- -D warnings
+cargo test --workspace --exclude lotsofus-simulator --features lotsofus-api/stdio,lotsofus-api/browser --locked
+cargo llvm-cov --workspace --exclude lotsofus-simulator --features lotsofus-api/stdio,lotsofus-api/browser --locked --lcov --output-path target/rust.lcov
 ```
 
 Use cargo-llvm-cov 0.9.4 and matching LLVM tools. Run `./tools/check-release.ps1` and `./tools/check-client-api.ps1` with PowerShell 7. The [CI workflow](.github/workflows/ci.yml) checks release metadata and the client API boundary before starting four independent test jobs. Web tests unlock the Flutter PWA. Core tests unlock Linux tools, Android tests unlock the APK and Windows tests unlock the desktop app. Open **Checks and downloads** in the run summary to see the results, component coverage and LCOV reports. See [CI checks](QUALITY.md#github-actions) to reproduce them.

@@ -136,9 +136,7 @@ impl DiskArchive {
     /// Never remove a directory, symlink, partial segment or unrelated application file.
     /// Drop eligible history before UTC second `cutoff` and return cleanup counts or an archive error.
     pub(crate) fn expire(&mut self, cutoff: u64) -> Result<Cleanup, ArchiveError> {
-        if self.dirty {
-            return Err(ArchiveError::Reopen);
-        }
+        self.ensure_ready()?;
         let mut stats = Cleanup::default();
         if cutoff == 0 {
             return Ok(stats);
@@ -193,6 +191,7 @@ impl DiskArchive {
             tail.part = last;
             tail.size = segment::CAP;
             tail.file = None;
+            tail.digest = None;
             true
         });
         self.dirty = false;

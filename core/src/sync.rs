@@ -189,6 +189,7 @@ impl Replica {
     /// Persist explicit policy changes, then expire old data and refresh the serving view.
     /// Apply `policy` at UTC seconds `now` and return cleanup statistics or a persistence error.
     pub fn set_history(&mut self, policy: Retention, now: u64) -> Result<Cleanup, ArchiveError> {
+        self.archive.ensure_ready()?;
         let cutoff = policy.cutoff(now);
         if self.history != policy {
             self.archive.save_history(policy)?;
@@ -243,6 +244,7 @@ impl Replica {
     /// Answer one strict request without allocating in proportion to peer-supplied values.
     /// Decode `query` and return a bounded response packet or a protocol or storage error.
     pub fn answer(&self, query: &[u8]) -> Result<Vec<u8>, SyncError> {
+        self.archive.ensure_ready()?;
         let mut reply = vec![2];
         match query {
             [0] => {

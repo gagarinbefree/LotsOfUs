@@ -1,6 +1,6 @@
 # LotsOfUs Client API 1.8.0
 
-LotsOfUs 0.21.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
+LotsOfUs 0.22.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
 
 ## Choose an adapter
 
@@ -133,7 +133,7 @@ Version 1.2.0 adds five `archive.*` methods. Check `core.getCapabilities` before
 1. Pass `root` as an absolute local directory controlled by your application. Core creates missing directories, obtains the exclusive lock, scans `history/*.lot` and reads the optional `history-days` setting. Opening never prunes files. Use one directory per session at a time. Never accept a path supplied by a peer.
 2. Use `archive.importBlock` with the same signed bytes as `messages.verifiedNickname`. Blocks may belong to any journal and arrive newest first. Identical imports are idempotent. A record outside the configured UTC window is rejected. A successful new import for this device also rechecks its chain.
 3. For `archive.readBlock` supply `journalId` as 32 bytes in hex and `number` as a decimal **string** from `"1"` through `"18446744073709551615"` with no sign or leading zeros. Read results contain the complete signed block as lowercase hex. Message contents remain encrypted. Rust and Dart use binary block data.
-4. Use `archive.status` for current counters. Close and reopen to rescan disk or reload retention. Closing leaves the account active. Logout and process exit also release the lock. After an uncertain append or failed checkpoint the API detaches the archive. Reopen and check the record before retrying.
+4. Use `archive.status` for current counters. Close and reopen to rescan disk or reload retention. Closing leaves the account active. Logout and process exit also release the lock. After an uncertain append or failed checkpoint the API detaches the archive. Reopen and check the record before retrying. Make space outside the archive if necessary. A failure before [publication](adr/0024-archive-writes.md) leaves the old file intact. A failure after publication may leave the new block available on rescan.
 
 ### Reading a snapshot
 
