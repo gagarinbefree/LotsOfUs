@@ -33,6 +33,8 @@ Since 0.5.0 an optional root file `history-days` records [local retention](adr/0
 
 ## Verification and recovery
 
+The 0.23.0 native reader checks the file length before allocating a frame buffer. It consumes signed records in order, reusing that buffer. A read failure within the measured size or a length change during replay aborts the scan. A stable file that already ended inside a frame follows the incomplete-tail rules below. The [local memory strategy](adr/0025-streaming-replay.md) does not change file bytes or exchange limits.
+
 1. Scan all segments at startup. The reference client refuses to open invalid `.lot` names, unsupported headers, oversized files and I/O failures. Leave unrelated files unchanged.
 2. If EOF interrupts a valid header prefix, length or block, preserve earlier complete records, increment `incomplete` and stop scanning this part. An empty file is a truncated header. A complete header with zero records is valid.
 3. For an out-of-range length increment `rejected` and stop until the next part. Do not guess the next boundary. For a valid length with a bad signature, other verification failure or wrong day, increment `rejected` and continue at the declared boundary. Do not truncate files automatically.

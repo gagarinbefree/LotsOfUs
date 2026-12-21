@@ -1,10 +1,21 @@
 //! Commit a bounded, verified LOT part without modifying its live bytes in place.
 use super::{ArchiveError, File, Path, fs, segment};
-use std::io::Write;
+use std::io::{Read, Write};
 
 /// Bound the extra space and write amplification of replacing the active part.
 /// Larger LOT v1 files remain readable up to the format's 8 MiB limit.
 pub(super) const TARGET: u64 = 128 * 1024;
+
+/// Return the full replacement image at `path` only within the smaller write
+/// budget. Propagate read errors and reject an oversized or growing file.
+fn read_image(path: &Path) -> Result<Vec<u8>, ArchiveError> {
+    let mut image = Vec::new();
+    File::open(path)?.take(TARGET + 1).read_to_end(&mut image)?;
+    if image.len() as u64 > TARGET {
+        return Err(ArchiveError::Corrupt);
+    }
+    Ok(image)
+}
 
 /// Read the regular file at `path` within the replacement budget. Return its
 /// bytes only when they still match the last verified `expected` digest.
@@ -13,7 +24,7 @@ fn checked_part(path: &Path, expected: blake3::Hash) -> Result<Vec<u8>, ArchiveE
     if !metadata.is_file() || metadata.len() > TARGET {
         return Err(ArchiveError::Corrupt);
     }
-    let bytes = segment::read(path)?;
+    let bytes = read_image(path)?;
     if blake3::hash(&bytes) != expected {
         return Err(ArchiveError::Corrupt);
     }
@@ -66,7 +77,7 @@ fn publish(
         .tempfile_in(parent)?;
     write(staged.as_file_mut())?;
     staged.as_file().sync_all()?;
-    if blake3::hash(&segment::read(staged.path())?) != digest {
+    if blake3::hash(&read_image(staged.path())?) != digest {
         return Err(ArchiveError::Corrupt);
     }
     if let Some(expected) = previous {

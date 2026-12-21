@@ -1,6 +1,6 @@
 # LotsOfUs roadmap
 
-LotsOfUs 0.22.0 protects native LOT updates against interrupted writes. The temporary Flutter Web client continues to use [Client API 1.8.0](docs/API.md#browser-sessions).
+LotsOfUs 0.23.0 checks native LOT files one frame at a time when opening an archive and verifying old parts before expiry. The temporary Flutter Web client continues to use [Client API 1.8.0](docs/API.md#browser-sessions).
 
 ## First checkpoint
 
@@ -33,6 +33,7 @@ Synthetic tests cover registration, identity recovery and reading recent incomin
 | 0.21.0, implemented | [Flutter PWA and encrypted file exchange](docs/adr/0023-browser.md), signed Android packages and release archives. |
 | 0.20.0, implemented | [Messenger navigation](docs/adr/0022-messenger.md), conversations, contacts and settings. |
 | 0.22.0, implemented | [Native LOT commits](docs/adr/0024-archive-writes.md), simulated storage exhaustion, interrupted writes and recovery checks. |
+| 0.23.0, implemented | [Streaming replay](docs/adr/0025-streaming-replay.md), compact positions and memory checks with large and small frames. |
 | 9. Resilience | Test startup without default peers, LAN connectivity, relays, disk failures, interoperability and simulations at 10, 100 and 1000 peers. Repeat critical flows on real devices. |
 
 Develop the console archive node, simulator and nightly checks alongside the corresponding components. See [platform plans](TECH_STACK.md).

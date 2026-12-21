@@ -4,6 +4,8 @@
 
 The node stores verified encrypted messages without a Messenger account. Anyone connected can retrieve retained blocks and inspect public metadata. There is no spam filter or disk quota. Monitor free space. Use test data and a dedicated private directory protected by your account's access controls. Never put it in a shared or synchronized folder.
 
+The 0.23.0 node streams LOT frames when rebuilding its index and checking old parts before removal. Run `lotsofus-node --archive-check DIR` with the node stopped to verify a local archive. Peak memory depends on record count, journal count and the active workload. See [memory checks](../QUALITY.md#archive-memory-checks).
+
 After a storage failure, stop the node, free space outside the archive and restart it. Inventory requests fail while a write is uncertain. Keep suspect files for diagnosis. See [LOT recovery](../docs/LOT.md#verification-and-recovery).
 
 Run `lotsofus-node --serve my-archive --config node/example.conf` from the checkout. Windows users can run `target\debug\lotsofus-node.exe` after building. Copy the example to a private `node.conf` before editing. The example uses loopback. Replace the IP with an interface you intend to expose to share records with other machines. Share the printed address privately. Keep the port and IP fixed for reconnects.

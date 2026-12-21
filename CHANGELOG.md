@@ -1,5 +1,12 @@
 # LotsOfUs changelog
 
+## 0.23.0. Lower memory use when opening archives
+
+- Stream LOT files during native startup and retention checks. Reuse a single payload buffer per file and compute writable part digests incrementally.
+- Sort compact dates and numeric part numbers. Share repeated participant IDs within a journal while preserving exact filtering.
+- Fail a scan if a file changes length during verification. Continue to preserve incomplete tails already present on open.
+- No migration is required. Client API 1.8.0, block 0.2, LOT v1 and P2P v1 remain compatible.
+
 ## 0.22.0. Safer native archive writes
 
 - Stage, sync and verify a complete LOT revision before publishing it. A failed preparation keeps the previous segment intact. Reopen after an uncertain write before resuming replication or changing retention.

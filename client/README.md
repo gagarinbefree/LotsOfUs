@@ -1,4 +1,8 @@
-# LotsOfUs client 0.22.0
+# LotsOfUs client 0.23.0
+
+## Large archives
+
+Android and Windows use the [streaming LOT reader](../docs/adr/0025-streaming-replay.md) through the existing public API. The client still waits for signature verification before displaying results. Browser sessions keep their own temporary in-memory history and the same 8 MiB import limit.
 
 ## Native storage recovery
 
@@ -60,7 +64,7 @@ npm --prefix interop ci --ignore-scripts
 (cd client && flutter pub get --enforce-lockfile && flutter gen-l10n)
 node --test interop/web-assets.test.mjs
 (cd client && flutter test --platform chrome test/portable_test.dart)
-bash tools/web/build.sh 0.22.0 1.8.0
+bash tools/web/build.sh 0.23.0 1.8.0
 ```
 
 The [build script](../tools/web/build.sh) runs `flutter build web --release` for `/LotsOfUs/` with local web resources, adds the public WebAssembly bindings and checks the output in Chrome. Use a fresh build directory for each release. Serve `client/build/pages` at that path on HTTPS or localhost. See [ADR 0023](../docs/adr/0023-browser.md). Android release builds remain unsigned until the isolated signing job runs.

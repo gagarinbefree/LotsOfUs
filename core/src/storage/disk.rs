@@ -23,7 +23,7 @@ struct Position {
     /// Length of the signed bytes.
     size: u32,
     /// Public participant IDs for filtering before opening a message.
-    participants: [JournalId; 2],
+    participants: Arc<[JournalId; 2]>,
     /// Signed UTC time used for global newest-first ordering.
     timestamp: u32,
     /// Detect changes between initial verification and a subsequent read.
@@ -87,7 +87,7 @@ pub struct DiskArchive {
 
 /// Reject noncanonical segment names before indexing files.
 /// Parse segment file `name` and return its UTC day and part number, rejecting malformed names.
-fn parts(name: &str) -> Result<(&str, u32), ArchiveError> {
+fn parts(name: &str) -> Result<(time::Date, u32), ArchiveError> {
     let fail = || ArchiveError::Corrupt;
     let (date, part) = name
         .strip_suffix(".lot")
@@ -110,7 +110,34 @@ fn parts(name: &str) -> Result<(&str, u32), ArchiveError> {
     if n == 0 || format!("{n:04}") != part {
         return Err(fail());
     }
-    Ok((date, n))
+    Ok((parsed, n))
+}
+
+/// Stream the segment at `path` into `visit` in physical order. Return the
+/// framing state, original length and optional digest for a writable part.
+/// Reject changes in file length during verification and propagate read errors.
+fn scan_file(
+    path: &Path,
+    mut visit: impl FnMut(usize, &[u8]) -> Result<(), ArchiveError>,
+) -> Result<(segment::End, u64, Option<blake3::Hash>), ArchiveError> {
+    let file = File::open(path)?;
+    let length = file.metadata()?.len();
+    let mut reader = std::io::BufReader::new(&file);
+    let mut hasher = (length < commit::TARGET).then(blake3::Hasher::new);
+    if let Some(hash) = &mut hasher {
+        hash.update(segment::MAGIC);
+    }
+    let end = segment::scan_reader(&mut reader, length, |offset, record| {
+        if let Some(hash) = &mut hasher {
+            segment::write_frame(hash, false, record)?;
+        }
+        visit(offset, record)
+    })?;
+    if file.metadata()?.len() != length {
+        return Err(ArchiveError::Corrupt);
+    }
+    let digest = hasher.map(|hash| hash.finalize());
+    Ok((end, length, digest))
 }
 
 /// Keep all index lifecycle operations under one directory lock.
@@ -193,14 +220,14 @@ impl DiskArchive {
                 .into_string()
                 .map_err(|_| ArchiveError::Corrupt)?;
             let (date, part) = parts(&name)?;
-            paths.push((date.to_owned(), part, name));
+            paths.push((date, part));
         }
-        paths.sort();
-        for (day, part, name) in paths {
-            let file: Arc<Path> = self.history.join(&name).into();
-            let bytes = segment::read(&file)?;
+        paths.sort_unstable();
+        for (date, part) in paths {
+            let day = date.to_string();
+            let file: Arc<Path> = self.history.join(format!("{day}.{part:04}.lot")).into();
             let warnings = (self.report.rejected, self.report.conflicts);
-            let end = segment::scan(&bytes, |offset, record| {
+            let (end, length, digest) = scan_file(&file, |offset, record| {
                 let Ok(meta) = inspect(record) else {
                     self.report.rejected += 1;
                     return Ok(());
@@ -220,7 +247,7 @@ impl DiskArchive {
                 segment::End::Clean
                     if warnings == (self.report.rejected, self.report.conflicts) =>
                 {
-                    bytes.len() as u64
+                    length
                 }
                 segment::End::Clean => segment::CAP,
                 segment::End::Incomplete => {
@@ -237,7 +264,7 @@ impl DiskArchive {
                 Tail {
                     part,
                     size,
-                    digest: (size < commit::TARGET).then(|| blake3::hash(&bytes)),
+                    digest: digest.filter(|_| size < commit::TARGET),
                     file: Some(file),
                 },
             );
@@ -254,18 +281,25 @@ impl DiskArchive {
         file: Arc<Path>,
         offset: u64,
     ) -> Result<(), ArchiveError> {
+        let rows = self.index.entry(meta.journal).or_default();
+        let pair = [meta.sender.id(), meta.recipient];
+        // Reuse a matching pair for consecutive messages without a global account table.
+        let participants = rows
+            .last_key_value()
+            .filter(|(_, position)| *position.participants == pair)
+            .map_or_else(
+                || Arc::new(pair),
+                |(_, position)| position.participants.clone(),
+            );
         let position = Position {
             timestamp: meta.timestamp,
-            participants: [meta.sender.id(), meta.recipient],
+            participants,
             file,
             offset: u32::try_from(offset).map_err(|_| ArchiveError::Corrupt)?,
             size: u32::try_from(bytes.len()).map_err(|_| ArchiveError::Corrupt)?,
             digest: *blake3::hash(bytes).as_bytes(),
         };
-        self.index
-            .entry(meta.journal)
-            .or_default()
-            .insert(meta.number, position);
+        rows.insert(meta.number, position);
         self.report.indexed += 1;
         Ok(())
     }
@@ -338,5 +372,67 @@ impl Archive for DiskArchive {
             .take(limit)
             .map(|(_, pos)| pos.read())
             .collect()
+    }
+}
+
+/// Keep the in-memory position compact on both 32-bit and 64-bit targets.
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Verify that growth during a scan invalidates its snapshot. Return any
+    /// setup failure without consulting a real archive.
+    #[test]
+    fn growth_during_replay_is_rejected() -> Result<(), ArchiveError> {
+        use std::io::Write;
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("part.lot");
+        segment::write_frame(&mut File::create_new(&path)?, true, &[1; 494])?;
+        let result = scan_file(&path, |_, _| {
+            File::options().append(true).open(&path)?.write_all(&[0])?;
+            Ok(())
+        });
+        assert!(matches!(result, Err(ArchiveError::Corrupt)));
+        Ok(())
+    }
+
+    /// Check participant sharing and exact account filters across a recipient
+    /// change, replay and a new append. Return fixture or archive errors.
+    #[test]
+    fn shared_participants_preserve_filters() -> Result<(), ArchiveError> {
+        use crate::Device;
+        let dir = tempfile::tempdir()?;
+        let (mut owner, _) = Device::register("A")?;
+        let (first, _) = Device::register("B")?;
+        let (second, _) = Device::register("C")?;
+        let mut disk = DiskArchive::open(dir.path())?;
+        for time in 1..=2 {
+            disk.store(&owner.send(&first.contact(), time, b"a")?)?;
+        }
+        let path = dir.path().join("history/1970-01-01.0001.lot");
+        let before = fs::read(&path)?;
+        drop(disk);
+        let mut disk = DiskArchive::open(dir.path())?;
+        disk.store(&owner.send(&second.contact(), 3, b"b")?)?;
+        assert!(fs::read(path)?.starts_with(&before));
+        let id = owner.journal();
+        let rows = &disk.index[&id];
+        assert!(Arc::ptr_eq(&rows[&1].participants, &rows[&2].participants));
+        assert_eq!(
+            disk.messages_for(first.contact().id(), 0),
+            [(2, 2, id), (1, 1, id)]
+        );
+        assert_eq!(disk.messages_for(second.contact().id(), 0), [(3, 3, id)]);
+        assert_eq!(
+            disk.messages_for(owner.contact().id(), 2),
+            [(3, 3, id), (2, 2, id)]
+        );
+        Ok(())
+    }
+
+    /// Bound the inline cost per B-tree slot, including unused capacity.
+    #[test]
+    fn compact_index_position() {
+        assert!(std::mem::size_of::<Position>() <= 80);
     }
 }

@@ -1,4 +1,4 @@
-# LotsOfUs 0.22.0
+# LotsOfUs 0.23.0
 
 [![Test and build LotsOfUs](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml)
 
@@ -20,9 +20,11 @@ Use a disposable test account. Open the link online, wait for the first download
 
 ### Native Messenger
 
-Messenger 0.22.0 opens saved accounts in **Chats**. Use **Contacts** for public cards and **Settings** for network and archive controls. **Starting the network or starting history recovery requires your explicit action.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
+Messenger 0.23.0 opens saved accounts in **Chats**. Use **Contacts** for public cards and **Settings** for network and archive controls. **Starting the network or starting history recovery requires your explicit action.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
 
-**Upgrading.** You can reopen saved devices from 0.9.0 through 0.21.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
+**Large archives.** On Android and Windows, opening a local archive now checks one record at a time. This reduces temporary memory use, especially with large files from older versions. The first scan still verifies every signature. Larger histories take more time and memory to index. Your history setting stays the same.
+
+**Upgrading.** You can reopen saved devices from 0.9.0 through 0.22.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
 
 ### Find nearby nodes
 
@@ -111,7 +113,7 @@ Open **Settings** and find **Local archive** under **Saved device**. Messenger u
 
 ### After a crash or a full disk
 
-Messenger 0.22.0 prepares each native archive update in a temporary file before replacing the active part. A failure during preparation leaves the previous part available. A successful write means the message was saved locally. Delivery still requires a network path.
+Messenger 0.23.0 prepares each native archive update in a temporary file before replacing the active part. A failure during preparation leaves the previous part available. A successful write means the message was saved locally. Delivery still requires a network path.
 
 1. Free space outside the archive. Keep the saved device, encrypted files and recovery backup. Avoid reinstalling or choosing **Forget this device** while a send is pending.
 2. Restart Messenger or reopen the archive. A saved device can replay the exact encrypted message it reserved before the interruption. Check the conversation before sending again.
@@ -367,7 +369,7 @@ cargo test --locked -p lotsofus-core --test history
 
 ### Storage and network design
 
-Each device maintains its own signed journal. A block holds one message. Native writers start a new daily part before an update would exceed 128 KiB. Readers still accept [LOT v1](docs/LOT.md) parts up to 8 MiB. The [commit procedure](docs/adr/0024-archive-writes.md) verifies the previous part and the staged copy. It requires space for both during a write. The core verifies segments at startup and rebuilds offsets in memory without SQLite or a disk index. A broken final frame leaves earlier complete records readable. The root contains the archive lock and optional `history-days` setting.
+Each device maintains its own signed journal. A block holds one message. Native writers start a new daily part before an update would exceed 128 KiB. Readers still accept [LOT v1](docs/LOT.md) parts up to 8 MiB. The [commit procedure](docs/adr/0024-archive-writes.md) verifies the previous part and the staged copy. It requires space for both during a write. At startup and before expiry, the [reader](core/src/storage/segment.rs) reuses one payload buffer of at most 65,966 bytes per part. This limit excludes I/O buffers, authentication work and the in-memory index. Offsets and full record digests are rebuilt at startup without SQLite or a disk index. [Archive memory checks](QUALITY.md#archive-memory-checks) describe the test cases. A broken final frame leaves earlier complete records readable. The root contains the archive lock and optional `history-days` setting.
 
 GossipSub carries new records. On connection and every ten seconds the node compares inventory pages across journals from newest to oldest, fetching one missing block per request. Large archives increase startup costs and inventory traffic. See the [architecture](ARCHITECTURE.md), [storage decision](docs/adr/0005-archive.md), [retention rules](docs/adr/0007-history.md) and [bridge decision](docs/adr/0009-bridge.md).
 
@@ -385,7 +387,7 @@ The [JavaScript reference](interop/reference.mjs) uses public synthetic identiti
 
 ### Quality checks
 
-Run `cargo test --locked -p lotsofus-core --test resilience` and `cargo test --locked -p lotsofus-core --lib storage::disk::commit::tests` for file changes, simulated storage exhaustion and interrupted processes. The tests use disposable directories.
+Run `cargo test --locked -p lotsofus-core --lib storage::` for scanner and index checks. Run `cargo test --locked -p lotsofus-core --test resilience` and `cargo test --locked -p lotsofus-core --lib storage::disk::commit::tests` for file changes, simulated storage exhaustion and interrupted processes. The tests use disposable directories.
 
 ```sh
 cargo fmt --all -- --check

@@ -114,9 +114,8 @@ impl DiskArchive {
     /// Recheck frame boundaries and each digest against the verified scan before unlinking.
     /// Return whether the entire segment `path` belongs to `day` and predates `cutoff`, or a scan error.
     fn can_expire(&self, path: &Path, day: &str, cutoff: u64) -> Result<bool, ArchiveError> {
-        let bytes = segment::read(path)?;
         let mut safe = true;
-        let end = segment::scan(&bytes, |_, record| {
+        let (end, _, _) = super::scan_file(path, |_, record| {
             let Ok(meta) = super::inspect(record) else {
                 safe = false;
                 return Ok(());
@@ -155,17 +154,18 @@ impl DiskArchive {
             }
             let name = item.file_name();
             let (day, part) = parts(name.to_str().ok_or(ArchiveError::Corrupt)?)?;
-            if day >= first.as_str() {
+            let day = day.to_string();
+            if day >= first {
                 continue;
             }
             if item.file_type()?.is_file()
-                && self.tails.get(day).is_some_and(|tail| part <= tail.part)
-                && self.can_expire(&path, day, cutoff)?
+                && self.tails.get(&day).is_some_and(|tail| part <= tail.part)
+                && self.can_expire(&path, &day, cutoff)?
             {
                 expired.insert(path);
             } else {
                 stats.preserved += 1;
-                let largest = surviving.entry(day.to_owned()).or_default();
+                let largest = surviving.entry(day).or_default();
                 *largest = (*largest).max(part);
             }
         }

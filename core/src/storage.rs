@@ -100,7 +100,7 @@ impl MemoryArchive {
         let mut staged = self.clone();
         let mut added = Vec::new();
         let mut day = None;
-        let end = segment::scan(bytes, |_, block| {
+        let end = segment::scan_reader(&mut &bytes[..], bytes.len() as u64, |_, block| {
             let meta = inspect(block)?;
             let current = meta.timestamp / 86_400;
             if day.replace(current).is_some_and(|prior| prior != current) {

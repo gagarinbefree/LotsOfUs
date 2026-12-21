@@ -140,6 +140,12 @@ Use [disposable credentials](docs/adr/0013-device-storage.md) only. Never open t
 
 Test [single-phrase recovery](docs/adr/0002-recovery.md) without the original phone or local database. Use 24 test words without a password. Verify both directions, the same account and a new chain. Check access with a phrase copy and denial with a different valid phrase. Repeat with a network archive as described in the [roadmap](ROADMAP.md).
 
+## Archive memory checks
+
+Run `cargo test --locked -p lotsofus-core --lib storage::` for bounded scan buffers, visitor failure, changing file sizes, position size, participant routing and append after replay. Run `cargo test --locked -p lotsofus-core --test disk --test history --test resilience` to cover the 8 MiB limit, replay diagnostics, older parts, retention and interrupted writes.
+
+To compare versions, build the node with identical profiles on one machine. Use the same disposable archive for every run. Start a fresh `lotsofus-node --archive-check DIR` process at least three times per version. Record the median peak working set and check indexed, rejected, incomplete, duplicate and conflict counts. Use one near-limit file with large frames and a separate case with many small frames. Report the archive sizes and journal counts. The process measurement includes the executable, allocator and index. The regression tests limit the record buffer and position layout directly.
+
 ## P2P v1
 
 Run [two independent API processes](interop/client-api.test.mjs) and test [network controls](api/tests/network.rs) with temporary archives. Cover disabled startup, pinned addresses, offline catch-up, bidirectional exchange, shutdown and subsequent lock acquisition. The session network module and Flutter network screen require 95% line coverage. The embedded worker requires 85%. Check the packaged application against a second isolated session and verify decrypted receipt.

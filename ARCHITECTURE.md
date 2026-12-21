@@ -52,6 +52,8 @@ The optional `ReconnectSession` schedules pinned retries through Rust. `HistoryS
 
 The `Archive` port accepts verified records and reads a journal range newest first. `MemoryArchive` supports testing. `DiskArchive` writes [LOT segments](docs/LOT.md) by UTC day and verifies records while rebuilding an in-memory offset table on open. There is no separate database or disk index. The lock file stores no archive state. Contacts, settings and private keys stay outside the segments. See [ADR 0005](docs/adr/0005-archive.md).
 
+The [streaming reader](docs/adr/0025-streaming-replay.md) orders numeric date and part pairs, then passes one verified frame at a time to the archive. Replay checks signatures, neighbors and dates and incrementally hashes writable tails. The retention pass reuses the same framing code. The index can share identical public participant pairs within a journal. Filtering compares full IDs.
+
 The [native writer](core/src/storage/disk/commit.rs) stages a complete part under the lock, syncs and verifies it, then publishes it in the same directory. Only a confirmed publication advances the index. The active part has an in-memory digest. [ADR 0024](docs/adr/0024-archive-writes.md) describes the space budget, recovery boundaries and compatibility.
 
 The [sync engine](core/src/sync.rs) consumes and emits packets independently of libp2p. `Replica` maintains ordered descriptors for verified entries. Each peer has a `Pull` with a page cursor. The [node adapter](node/src/network.rs) handles QUIC, TCP with Noise and Yamux, mDNS, GossipSub and request correlation. Messenger and the console share this adapter through the public API and the node library.
