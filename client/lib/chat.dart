@@ -143,6 +143,24 @@ class _ConversationsState extends State<ConversationsPage>
     _peers = widget.session.conversations();
   });
 
+  /// Import one selected segment from [session] and refresh only on success.
+  /// Complete silently on cancellation or show a fixed error on invalid data.
+  Future<void> _import(PortableSession session) async {
+    final t = Strings.of(context);
+    String message;
+    try {
+      final count = await session.importLot();
+      if (!mounted || count == null) return;
+      _reload();
+      message = t.importCount(count);
+    } on Object {
+      if (!mounted) return;
+      message = t.importFailed;
+    }
+    final bar = SnackBar(content: Text(message));
+    ScaffoldMessenger.of(context).showSnackBar(bar);
+  }
+
   /// Show the public card and finish after an explicit copy or dismissal.
   Future<void> _share() async {
     final t = Strings.of(context);
@@ -219,6 +237,7 @@ class _ConversationsState extends State<ConversationsPage>
     final searching = _query != null;
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: widget.session is! PortableSession,
         title: searching
             ? TextField(
                 autofocus: true,
@@ -243,11 +262,18 @@ class _ConversationsState extends State<ConversationsPage>
               icon: Icon(searching ? Icons.close : Icons.search),
             ),
           if (!searching) ...[
-            IconButton(
-              tooltip: t.refresh,
-              onPressed: _reload,
-              icon: const Icon(Icons.refresh),
-            ),
+            if (widget.session case final PortableSession session)
+              IconButton(
+                tooltip: t.importLot,
+                onPressed: () => _import(session),
+                icon: const Icon(Icons.file_open_outlined),
+              )
+            else
+              IconButton(
+                tooltip: t.refresh,
+                onPressed: _reload,
+                icon: const Icon(Icons.refresh),
+              ),
             IconButton(
               tooltip: t.myCard,
               onPressed: _share,
@@ -303,7 +329,11 @@ class _ConversationsState extends State<ConversationsPage>
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            chats ? t.newChatHint : t.noChatsBody,
+                            widget.session is PortableSession
+                                ? t.webChatHint
+                                : chats
+                                ? t.newChatHint
+                                : t.noChatsBody,
                             textAlign: TextAlign.center,
                           ),
                         ],
@@ -433,7 +463,9 @@ class _AddCardState extends State<_AddCard> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (_id case final String id) ...[
-            Text(t.checkPeer),
+            Text(
+              widget.session is PortableSession ? t.webCheckPeer : t.checkPeer,
+            ),
             const SizedBox(height: 16),
             SelectableText(id, style: const TextStyle(fontFamily: 'monospace')),
           ] else
@@ -679,7 +711,9 @@ class _ThreadState extends State<_Thread> with _LiveArchive<_Thread> {
                     vertical: 6,
                   ),
                   child: Text(
-                    t.localOnly,
+                    widget.session is PortableSession
+                        ? t.webLocalOnly
+                        : t.localOnly,
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodySmall,
                   ),
@@ -696,7 +730,7 @@ class _ThreadState extends State<_Thread> with _LiveArchive<_Thread> {
                           itemCount: _rows.length + 1,
                           itemBuilder: (context, index) {
                             if (index < _rows.length) {
-                              return _Bubble(_rows[index]);
+                              return _Bubble(_rows[index], widget.session);
                             }
                             if (_readFailed) return _Retry(_older);
                             if (!_more || _busy) return const SizedBox.shrink();
@@ -778,11 +812,25 @@ class _ThreadState extends State<_Thread> with _LiveArchive<_Thread> {
 
 /// A signed message with distinct alignment and colors for the two participants.
 class _Bubble extends StatelessWidget {
-  /// Display [item] in the active conversation only.
-  const _Bubble(this.item);
+  /// Display [item] and expose downloads only for a portable [session].
+  const _Bubble(this.item, this.session);
+
+  /// Client API capability owning this readable message.
+  final MessagingSession session;
 
   /// Authenticated text and signed sender metadata.
   final ChatMessage item;
+
+  /// Offer this record through [session] and use [context] for a fixed error.
+  void _download(BuildContext context, PortableSession session) {
+    try {
+      session.downloadLot(item.journalId, item.number);
+    } on Object {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(Strings.of(context).downloadFailed)),
+      );
+    }
+  }
 
   /// Lay out the signed nickname, text and local time within the width of [context].
   @override
@@ -823,6 +871,12 @@ class _Bubble extends StatelessWidget {
               _when(context, item.timestamp),
               style: theme.textTheme.labelSmall?.copyWith(color: ink),
             ),
+            if (session case final PortableSession active)
+              TextButton.icon(
+                onPressed: () => _download(context, active),
+                icon: const Icon(Icons.download_outlined),
+                label: Text(Strings.of(context).downloadLot),
+              ),
           ],
         ),
       ),

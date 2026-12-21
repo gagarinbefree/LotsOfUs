@@ -4,11 +4,12 @@ TDD, SOLID, Material 3 and static analysis for Dart and Rust are required. These
 
 ## GitHub Actions
 
-[Test and build LotsOfUs](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml) runs on pushes, pull requests and manual dispatch. Every pushed version retains its own run. New commits on an open pull request supersede its older PR checks. The workflow has read-only repository access. Use temporary test data and no deployment credentials.
+[Test and build LotsOfUs](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml) runs on pushes, pull requests and manual dispatch. Every pushed version retains its own run. New commits on an open pull request supersede its older PR checks. Test and build jobs have read-only repository access. Only the original repository's main branch can publish. Separate jobs receive the Android signing environment, Pages permissions and release write permission.
 
 1. **Project checks** validates the workflow with actionlint, tests the reporting scripts and checks release metadata and the Messenger API boundary.
 2. **Core tests**, **Android tests** and **Windows tests** run in parallel. Their respective build jobs **Linux tools**, **APK** and **Desktop** each require only the corresponding test job. Both clients use the same [bridge and Flutter checks](.github/actions/test-client/action.yml). The Windows integration tests build a separate runner in the test job. Fresh build jobs verify the packaged executable, APK architectures and desktop DLL before upload. Public runners never build or execute the simulator.
-3. **Checks and downloads** reports the results after the platform jobs, including failures and skipped jobs. Review the component tables and download the LCOV files for details. Rust scopes overlap and are reported separately. Android and Windows each measure Flutter on their build host. The APK check inspects binaries. Run Android device tests separately.
+3. **Web tests** checks the wasm32 API, widget behavior and manifest before **Flutter PWA** compiles the shared app, validates local dependencies, reloads offline and exchanges LOT files with the independent JavaScript client. Portable sessions, browser bindings and the temporary Flutter home each require 95% line coverage.
+4. **Checks and downloads** reports the results after the platform jobs, including failures and skipped jobs. Review the component tables and download the LCOV files for details. Rust scopes overlap and are reported separately. Android and Windows each measure Flutter on their build host. The APK check inspects binaries. Run Android device tests separately.
 
 Run these commands from the repository root in PowerShell 7. The first command uses temporary fixtures. The remaining commands read the reports produced by the Rust and Flutter checks below.
 
@@ -18,7 +19,7 @@ Run these commands from the repository root in PowerShell 7. The first command u
 ./tools/ci/coverage.ps1 -Suite Flutter -Report client/coverage/lcov.info -OutputFile target/ci-flutter.txt
 ```
 
-[Coverage limits](tools/ci/coverage.ps1) use the same [LCOV reader](tools/check-coverage.ps1) as individual checks. An absent report, missing source or result below its limit fails the job. Downloadable debug packages expire after seven days. Validate the commit and source before running a build.
+[Coverage limits](tools/ci/coverage.ps1) use the same [LCOV reader](tools/check-coverage.ps1) as individual checks. An absent report, missing source or result below its limit fails the job. Downloadable workflow packages expire after seven days. Validate the commit and source before running a build.
 
 ## Development cycle
 

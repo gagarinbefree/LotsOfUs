@@ -62,8 +62,8 @@ pub enum Insert {
     Conflict,
 }
 
-/// Local storage for one instance of the offline test client.
-#[derive(Default)]
+/// Verified in-memory records for a disposable client or a synthetic test.
+#[derive(Clone, Default)]
 pub struct MemoryArchive {
     journals: BTreeMap<JournalId, BTreeMap<u64, Vec<u8>>>,
 }

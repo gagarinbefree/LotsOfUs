@@ -63,3 +63,7 @@ The console calls `Replica::resume` to restore the [local policy](docs/adr/0007-
 The [simulator](simulator/README.md) replaces the network with an event queue and a controlled Tokio clock. Each virtual peer owns its own `Replica` and `DiskArchive` and uses the same `Pull`. An independent check compares each peer's available hash set against the expected subset of eight synthetic blocks. See [ADR 0008](docs/adr/0008-simulator.md).
 
 Clients can also implement the [published protocols](docs/CLIENTS.md) and vectors without Flutter, Rust or FFI. [ADR 0003](docs/adr/0003-independent-clients.md) requires independent interoperability tests for these formats.
+
+## Browser client
+
+The [temporary Flutter Web session](docs/adr/0023-browser.md) calls the public WebAssembly adapter. It shares the message and storage rules of the Rust engine. Only explicit LOT file exchange crosses the device boundary.

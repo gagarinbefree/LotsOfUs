@@ -1,18 +1,29 @@
 //! Client API v1. Dropping a session ends its local device lifetime.
 /// Exclusive LOT access and local journal continuity.
+#[cfg(not(target_arch = "wasm32"))]
 mod archive;
 /// Local archive history controls and verified cleanup counts.
+#[cfg(not(target_arch = "wasm32"))]
 mod history;
+#[cfg(not(target_arch = "wasm32"))]
 pub use history::{HistoryError, HistoryReport};
 /// Signed contacts, local sends and participant history.
 mod messages;
+/// Temporary messaging with explicitly imported and exported LOT files.
+mod portable;
+pub use portable::PortableSession;
 /// Opt-in networking over the attached session archive.
+#[cfg(not(target_arch = "wasm32"))]
 mod network;
+#[cfg(not(target_arch = "wasm32"))]
 pub use archive::{ArchiveFailure, ArchiveStatus, Checkpoint, ImportResult};
 pub use messages::{Conversation, Message, MessageError, hex, verify_card};
+#[cfg(not(target_arch = "wasm32"))]
 pub use network::{NetworkError, NetworkStatus};
 /// Protected device persistence on supported hosts.
+#[cfg(not(target_arch = "wasm32"))]
 mod device;
+#[cfg(not(target_arch = "wasm32"))]
 pub use device::{DEVICE_STORAGE, StorageError};
 use lotsofus_core::{Device, RecoveryPhrase};
 use zeroize::Zeroizing;
@@ -62,6 +73,7 @@ pub fn verified_nickname(record: &[u8]) -> Result<&str, ApiError> {
 /// Own one independent device. The native keys and optional backup stay private.
 pub struct Session {
     device: Device,
+    #[cfg(not(target_arch = "wasm32"))]
     archive: Option<archive::Attachment>,
     backup: Option<RecoveryPhrase>,
 }
@@ -75,6 +87,7 @@ impl Session {
             _ => ApiError::Unavailable,
         })?;
         Ok(Self {
+            #[cfg(not(target_arch = "wasm32"))]
             archive: None,
             device,
             backup: Some(backup),
@@ -100,6 +113,7 @@ impl Session {
             _ => ApiError::Unavailable,
         })?;
         Ok(Self {
+            #[cfg(not(target_arch = "wasm32"))]
             archive: None,
             device,
             backup: None,

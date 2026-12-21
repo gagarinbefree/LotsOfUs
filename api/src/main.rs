@@ -1,5 +1,8 @@
 //! Optional local JSON-RPC adapter. One trusted parent owns one private process.
 #![forbid(unsafe_code)]
+/// JSON values shared with the WebAssembly adapter.
+mod client_json;
+use client_json::{message, peer};
 use lotsofus_api::v1::{
     self, ApiError, ArchiveFailure, ArchiveStatus, ImportResult, Session, StorageError, hex,
 };
@@ -172,13 +175,6 @@ fn message_failure(error: v1::MessageError) -> Failure {
     (code, error.code())
 }
 
-/// Serialize a participant-only `item` without formatting plaintext into diagnostics.
-fn message(item: v1::Message) -> Value {
-    json!({"accountId":item.account_id,"journalId":item.journal_id,"number":item.number,
-    "timestamp":item.timestamp,"nickname":item.nickname,"outgoing":item.outgoing,
-    "cursor":item.cursor,"text":item.text})
-}
-
 /// Take optional string `key` from `params`, returning an error for a wrong type.
 fn optional(params: &mut Value, key: &str) -> Result<Option<String>, Failure> {
     match params.as_object_mut().ok_or(PARAMS)?.remove(key) {
@@ -208,30 +204,46 @@ fn messaging(
     }
     let device = session.as_mut().ok_or(EMPTY)?;
     match method {
-        "messages.send"=>{
-            let nickname=optional(&mut params,"nickname")?;
-            let text=Zeroizing::new(optional(&mut params,"text")?.ok_or(PARAMS)?);
-            let card=argument(params,"card")?;
-            device.send_message(&card,&text,nickname.as_deref()).map(message).map_err(message_failure)
+        "messages.send" => {
+            let nickname = optional(&mut params, "nickname")?;
+            let text = Zeroizing::new(optional(&mut params, "text")?.ok_or(PARAMS)?);
+            let card = argument(params, "card")?;
+            device
+                .send_message(&card, &text, nickname.as_deref())
+                .map(message)
+                .map_err(message_failure)
         }
-        "messages.read"=>{
-            let journal=optional(&mut params,"journalId")?.ok_or(PARAMS)?;
-            let n=argument(params,"number")?;
-            Ok(device.read_message(&journal,&n).map_err(message_failure)?.map_or(Value::Null,message))
+        "messages.read" => {
+            let journal = optional(&mut params, "journalId")?.ok_or(PARAMS)?;
+            let n = argument(params, "number")?;
+            Ok(device
+                .read_message(&journal, &n)
+                .map_err(message_failure)?
+                .map_or(Value::Null, message))
         }
-        "messages.list"=>{
-            let before=optional(&mut params,"before")?;
-            let size=optional(&mut params,"limit")?.unwrap_or_else(||"20".into());
-            let limit=size.parse::<u32>().map_err(|_|PARAMS)?;
-            if limit.to_string()!=size{return Err(PARAMS);}
-            let id=argument(params,"accountId")?;
-            let rows=device.list_messages(&id,before.as_deref(),limit).map_err(message_failure)?;
+        "messages.list" => {
+            let before = optional(&mut params, "before")?;
+            let size = optional(&mut params, "limit")?.unwrap_or_else(|| "20".into());
+            let limit = size.parse::<u32>().map_err(|_| PARAMS)?;
+            if limit.to_string() != size {
+                return Err(PARAMS);
+            }
+            let id = argument(params, "accountId")?;
+            let rows = device
+                .list_messages(&id, before.as_deref(), limit)
+                .map_err(message_failure)?;
             Ok(Value::Array(rows.into_iter().map(message).collect()))
         }
-        _ if !params.as_object().is_some_and(|p|p.is_empty())=>Err(PARAMS),
-        "account.getContactCard"=>Ok(json!({"card":device.contact_card()})),
-        _=>Ok(Value::Array(device.conversations().map_err(message_failure)?.into_iter().map(|row|
-            json!({"accountId":row.account_id,"nickname":row.nickname,"card":row.card,"timestamp":row.timestamp})).collect()))
+        _ if !params.as_object().is_some_and(|p| p.is_empty()) => Err(PARAMS),
+        "account.getContactCard" => Ok(json!({"card":device.contact_card()})),
+        _ => Ok(Value::Array(
+            device
+                .conversations()
+                .map_err(message_failure)?
+                .into_iter()
+                .map(peer)
+                .collect(),
+        )),
     }
 }
 

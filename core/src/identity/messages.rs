@@ -32,6 +32,47 @@ impl Device {
         self.reconcile(disk)
     }
 
+    /// Reject blank or oversized `text` before reconciling or changing a device journal.
+    fn validate_text(text: &str) -> Result<(), TextError> {
+        if text.trim().is_empty() || text.len() > 1024 {
+            return Err(TextError::InvalidText);
+        }
+        Ok(())
+    }
+
+    /// Seal one UTF-8 `text` for `recipient` at UTC `time` using optional display `name`.
+    /// Return signed bytes and advance the volatile tip, or report a validation or signing error.
+    pub fn seal_text(
+        &mut self,
+        recipient: &Contact,
+        time: u32,
+        text: &str,
+        name: Option<&str>,
+    ) -> Result<Vec<u8>, TextError> {
+        Self::validate_text(text)?;
+        self.sign_text(recipient, time, text, name)
+    }
+
+    /// Sign a validated `text` for `recipient` at UTC `time`, applying optional `name`.
+    /// Return the signed record or a fixed nickname, clock or signing failure.
+    fn sign_text(
+        &mut self,
+        recipient: &Contact,
+        time: u32,
+        text: &str,
+        name: Option<&str>,
+    ) -> Result<Vec<u8>, TextError> {
+        if let Some(value) = name {
+            self.set_nickname(value).map_err(|_| TextError::Nickname)?;
+        }
+        self.send(recipient, time, text.as_bytes())
+            .map_err(|error| match error {
+                Error::InvalidNickname => TextError::Nickname,
+                Error::Clock => TextError::Clock,
+                _ => TextError::Unavailable,
+            })
+    }
+
     /// Sign `text` for `recipient` at Unix `time`, optionally setting `name`, and append to
     /// `disk`. Return the committed tip. On uncertainty, reopen the archive before retrying.
     pub fn append_text(
@@ -42,9 +83,7 @@ impl Device {
         text: &str,
         name: Option<&str>,
     ) -> Result<JournalTip, TextError> {
-        if text.trim().is_empty() || text.len() > 1024 {
-            return Err(TextError::InvalidText);
-        }
+        Self::validate_text(text)?;
         if self.pending.is_some()
             || !matches!(
                 self.reconcile(disk).map_err(|_| TextError::Unavailable)?,
@@ -53,17 +92,8 @@ impl Device {
         {
             return Err(TextError::UnsafeJournal);
         }
-        if let Some(value) = name {
-            self.set_nickname(value).map_err(|_| TextError::Nickname)?;
-        }
         let old = self.tip;
-        let record = self
-            .send(recipient, time, text.as_bytes())
-            .map_err(|error| match error {
-                Error::InvalidNickname => TextError::Nickname,
-                Error::Clock => TextError::Clock,
-                _ => TextError::Unavailable,
-            })?;
+        let record = self.sign_text(recipient, time, text, name)?;
         self.tip = old;
         self.reserve(&record).map_err(|_| TextError::Unavailable)?;
         self.pending = Some(record);

@@ -1,6 +1,6 @@
 [package]
 name = "lotsofus-api"
-version = "1.7.0"
+version = "1.8.0"
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
@@ -8,14 +8,19 @@ publish.workspace = true
 [lints]
 workspace = true
 
-[dependencies]
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 lotsofus-node = { path = "../node" }
 tempfile = "3.23"
+
+[dependencies]
 lotsofus-core = { path = "../core" }
 zeroize = "1.9"
 serde_json = { version = "1", optional = true }
 
+wasm-bindgen = { version = "=0.2.130", optional = true }
+
 [features]
+browser = ["dep:serde_json", "dep:wasm-bindgen"]
 stdio = ["dep:serde_json"]
 
 [[bin]]

@@ -1,8 +1,12 @@
 # LotsOfUs changelog
 
-## Unreleased
+## 0.21.0. Flutter Web and verified downloads
 
-- Organized GitHub Actions into project checks, independent test and build jobs for each platform and a summary with coverage and seven-day debug downloads for Android, Windows and Linux.
+- Added an installable [Flutter PWA](https://gagarinbefree.github.io/LotsOfUs/) with offline startup, disposable accounts and manual encrypted LOT exchange. Browser sessions do not persist keys, synchronize automatically or connect to peers.
+- Added Client API 1.8.0 with a portable Rust session and WebAssembly bindings. The wire and storage formats are unchanged.
+- Publish signed Android APKs, Windows and Linux packages and SHA-256 checksums from tested main revisions.
+
+- Organized GitHub Actions into project checks, independent test and build jobs for each platform and a summary with coverage and seven-day workflow downloads for Android, Windows and Linux.
 
 ## 0.20.0. Messenger destinations and local search
 

@@ -33,6 +33,13 @@ function Format-Rate($Row) {
 $version = $jobs.project.outputs.version
 $api = $jobs.project.outputs.api
 $passed = $jobs.project.result -eq 'success'
+foreach ($key in 'web','pwa') {
+    if ($jobs[$key].result -ne 'success') { $passed = $false }
+}
+if ($jobs.pwa.outputs.package -notmatch '^[1-9][0-9]*$') { $passed = $false }
+foreach ($key in 'pages','sign','release') {
+    if ($jobs[$key].result -in 'failure','cancelled') { $passed = $false }
+}
 $measured = @{}
 foreach ($key in $labels.Keys) {
     $job = $jobs[$key]
@@ -67,6 +74,13 @@ foreach ($key in $labels.Keys) {
     $package = 'Unavailable'
     if ($job.result -eq 'success' -and $build.result -eq 'success') {
         $package = Format-Artifact $build.outputs.package $downloads[$key]
+        if ($key -eq 'android' -and $jobs.sign) {
+            $package = if ($jobs.sign.result -eq 'success') {
+                Format-Artifact $jobs.sign.outputs.package 'Signed APK'
+            } else {
+                Format-Artifact $build.outputs.package 'Unsigned APK (ZIP)'
+            }
+        }
     }
     $report = Format-Artifact $job.outputs.report 'LCOV'
     $rows = $measured[$key]
@@ -80,8 +94,17 @@ foreach ($key in $labels.Keys) {
     }
     "| $($labels[$key]) | $($statuses[$job.result]) | $($statuses[$build.result]) | $score | $package | $report |"
 }
+$web = if ($jobs.pwa.result -eq 'success') { Format-Artifact $jobs.pwa.outputs.package 'Flutter Web ZIP' } else { 'Unavailable' }
+"| Web | $($statuses[$jobs.web.result]) | $($statuses[$jobs.pwa.result]) | Chrome | $web | Offline test |"
 ''
-'Debug builds are for testing. Sign in to download within 7 days. Verify the source before running a pull request build.'
+if ($jobs.pages.result -eq 'success') {
+    '[GitHub Pages](https://gagarinbefree.github.io/LotsOfUs/)'
+}
+if ($jobs.release.result -eq 'success') {
+    '[Releases](https://github.com/gagarinbefree/LotsOfUs/releases)'
+}
+''
+'Workflow downloads expire after 7 days. Use disposable accounts. Verify the source before running a pull request build.'
 foreach ($key in $labels.Keys) {
     if (!$measured[$key].Count) { continue }
     ''

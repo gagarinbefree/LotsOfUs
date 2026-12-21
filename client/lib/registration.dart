@@ -4,7 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'device.dart';
 import 'l10n/generated/strings.dart';
-import 'nickname.dart';
+import 'client_api.dart';
+import 'portable_home.dart';
 import 'session.dart';
 
 /// Review a public name, back up a new local account and keep its session alive.
@@ -149,6 +150,9 @@ class _RegistrationState extends State<RegistrationPage>
     final title = theme.textTheme.headlineSmall;
     final id = _id;
     final words = _words;
+    if (_session case final PortableSession active when id != null) {
+      return PortableHome(session: active);
+    }
     return PopScope<void>(
       canPop: _session == null,
       onPopInvokedWithResult: (popped, _) {

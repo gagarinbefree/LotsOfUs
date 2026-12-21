@@ -1,4 +1,4 @@
-# LotsOfUs 0.20.0
+# LotsOfUs 0.21.0
 
 [![Test and build LotsOfUs](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml)
 
@@ -6,9 +6,23 @@
 
 LotsOfUs is a prototype messenger for communities that want to keep a shared encrypted history available through outages. Each participating device can retain all journals for a chosen period or keep a complete archive. No mining or transaction fees are involved.
 
-Messenger 0.20.0 opens saved accounts in **Chats**. Use **Contacts** for public cards and **Settings** for network and archive controls. **Starting the network or starting history recovery requires your explicit action.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
+**[Open the Flutter web app](https://gagarinbefree.github.io/LotsOfUs/)** | **[Download Android, Windows or Linux](https://github.com/gagarinbefree/LotsOfUs/releases/latest)**
 
-**Upgrading.** You can reopen saved devices from 0.9.0 through 0.19.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
+### Browser preview
+
+Use a disposable test account. Open the link online, wait for the first download and choose Install app or Add to Home Screen in your browser. The app can reopen offline after the cache is ready. Register a nickname and back up the 24 words or restore a test account.
+
+1. In Contacts, share **My card**. Compare account IDs over a trusted channel before saving a card.
+2. Write a message. Choose **Download .lot file** on that message and transfer the file to the other person. Text is encrypted. The recipient ID, nickname, signing key, time and size are public.
+3. In Chats, use **Import .lot file** to read a complete LOT segment up to 8 MiB. Duplicate records are ignored.
+
+**Closing or reloading the tab clears the account, messages and contacts.** Keep the words and encrypted files separately. Restore the account, check the ID in Settings and reimport the files. A new journal is created on each restore. The browser has no direct P2P connections, automatic synchronization or saved devices. Never enter a real recovery phrase into this preview.
+
+### Native Messenger
+
+Messenger 0.21.0 opens saved accounts in **Chats**. Use **Contacts** for public cards and **Settings** for network and archive controls. **Starting the network or starting history recovery requires your explicit action.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
+
+**Upgrading.** You can reopen saved devices from 0.9.0 through 0.20.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
 
 ### Find nearby nodes
 
@@ -57,9 +71,9 @@ In either list, select **Search** and type part of a public nickname or account 
 
 Use a disposable LotsOfUs account. You can create one offline and restore it from 24 words on Windows or Android. **Saving keys is optional.** Keep a written backup before closing the app. Never enter a wallet seed or a phrase from another service.
 
-For a test build, sign in to GitHub, open [Test and build LotsOfUs](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml?query=branch%3Amain) and choose a successful run on `main`. Its summary links to the Android APK, Windows x64 ZIP and Linux x64 command-line tools. Download within seven days. These are debug builds for disposable accounts. A new Android build can have a different debug signing key. Keep your recovery backup before changing installations.
+Get the signed APK, Windows x64 ZIP or Linux x64 tools from [Releases](https://github.com/gagarinbefree/LotsOfUs/releases). Verify downloads against `SHA256SUMS.txt`. Windows binaries are unsigned. The Android release certificate differs from previous debug builds. Back up your recovery phrase and encrypted history before switching installations. Uninstalling the old app can erase its local data.
 
-On Windows, keep the full application directory together and open `lotsofus.exe`. The app needs its matching `lotsofus_bridge.dll`. On Android, install the development APK on a test device. See the [client instructions](client/README.md) to build either version.
+On Windows, keep the full application directory together and open `lotsofus.exe`. The app needs its matching `lotsofus_bridge.dll`. On Android, install the signed APK on a test device. See the [client instructions](client/README.md) to build either version.
 
 1. Enter a nickname in any writing system and select **Preview**. Rust trims surrounding whitespace and accepts up to 255 UTF-8 bytes. Names can repeat. The interface stays in English.
 2. Review the public metadata and the recovery warning. Go back to edit the name or choose **Create account**. Preview alone creates no keys.
@@ -170,7 +184,9 @@ git clone https://github.com/gagarinbefree/LotsOfUs.git
 cd LotsOfUs
 ```
 
-### Client API 1.7.0
+### Client API 1.8.0
+
+The optional [browser adapter](docs/API.md#browser-sessions) exposes temporary accounts, text, contacts and LOT exchange through WebAssembly. Flutter uses one entry point for all platforms. See the [web build instructions](client/README.md#flutter-web) and [independent browser exchange test](interop/browser.mjs).
 
 LotsOfUs Core and LotsOfUs Messenger live in **one repository**. Use [the public API](docs/API.md) to build your own client without implementing the protocol. The Flutter app in [client/](client/README.md) uses this same API through a typed native adapter. Its screens never access engine keys, archives or generated bindings directly.
 
@@ -368,7 +384,7 @@ cargo test --workspace --exclude lotsofus-simulator --features lotsofus-api/stdi
 cargo llvm-cov --workspace --exclude lotsofus-simulator --features lotsofus-api/stdio --locked --lcov --output-path target/rust.lcov
 ```
 
-Use cargo-llvm-cov 0.9.4 and matching LLVM tools. Run `./tools/check-release.ps1` and `./tools/check-client-api.ps1` with PowerShell 7. The [CI workflow](.github/workflows/ci.yml) checks release metadata and the client API boundary before starting three independent test jobs. Core tests unlock Linux tools, Android tests unlock the APK and Windows tests unlock the desktop app. Open **Checks and downloads** in the run summary to see the results, component coverage and LCOV reports. See [CI checks](QUALITY.md#github-actions) to reproduce them.
+Use cargo-llvm-cov 0.9.4 and matching LLVM tools. Run `./tools/check-release.ps1` and `./tools/check-client-api.ps1` with PowerShell 7. The [CI workflow](.github/workflows/ci.yml) checks release metadata and the client API boundary before starting four independent test jobs. Web tests unlock the Flutter PWA. Core tests unlock Linux tools, Android tests unlock the APK and Windows tests unlock the desktop app. Open **Checks and downloads** in the run summary to see the results, component coverage and LCOV reports. See [CI checks](QUALITY.md#github-actions) to reproduce them.
 
 ## Contributors
 

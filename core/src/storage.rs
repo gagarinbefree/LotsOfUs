@@ -89,6 +89,58 @@ fn classify(
     Ok(Insert::Stored)
 }
 
+/// Transfer complete LOT files between independent in-memory sessions.
+impl MemoryArchive {
+    /// Verify a bounded single-day LOT segment in `bytes` and return new record positions.
+    /// Ignore exact duplicates. A broken frame, signature or chain leaves the archive intact.
+    pub fn import_lot(&mut self, bytes: &[u8]) -> Result<Vec<(u32, u64, JournalId)>, ArchiveError> {
+        if bytes.len() as u64 > segment::CAP {
+            return Err(ArchiveError::Corrupt);
+        }
+        let mut staged = self.clone();
+        let mut added = Vec::new();
+        let mut day = None;
+        let end = segment::scan(bytes, |_, block| {
+            let meta = inspect(block)?;
+            let current = meta.timestamp / 86_400;
+            if day.replace(current).is_some_and(|prior| prior != current) {
+                return Err(ArchiveError::Corrupt);
+            }
+            match classify(&staged, &meta, block)? {
+                Insert::Conflict => return Err(ArchiveError::Corrupt),
+                Insert::Duplicate => (),
+                Insert::Stored => {
+                    staged.insert(meta.journal, meta.number, block);
+                    added.push((meta.timestamp, meta.number, meta.journal));
+                }
+            }
+            Ok(())
+        })?;
+        if end != segment::End::Clean {
+            return Err(ArchiveError::Corrupt);
+        }
+        *self = staged;
+        Ok(added)
+    }
+
+    /// Return a complete one-frame segment for signed `journal` position `number`.
+    /// Never include another peer's records. Reject missing or unauthenticated positions.
+    pub fn export_lot(&self, journal: JournalId, number: u64) -> Result<Vec<u8>, ArchiveError> {
+        let block = self
+            .journals
+            .get(&journal)
+            .and_then(|rows| rows.get(&number))
+            .ok_or(ArchiveError::Corrupt)?;
+        let meta = inspect(block)?;
+        if meta.journal != journal || meta.number != number {
+            return Err(ArchiveError::Corrupt);
+        }
+        let mut result = Vec::with_capacity(block.len() + 8);
+        segment::write_frame(&mut result, true, block)?;
+        Ok(result)
+    }
+}
+
 /// Apply the same signed-block policy used by the durable adapter.
 impl Archive for MemoryArchive {
     /// Index only authenticated records, with no silent replacement.

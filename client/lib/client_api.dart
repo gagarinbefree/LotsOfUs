@@ -120,6 +120,18 @@ abstract interface class MessagingSession {
   Future<List<ChatPeer>> conversations();
 }
 
+/// Temporary messaging through user-selected LOT files without platform storage.
+abstract interface class PortableSession
+    implements AccountSession, MessagingSession {
+  /// Pick and verify one complete segment. Return its new record count, null on
+  /// cancellation or throw [ArchiveException] without exposing file contents.
+  Future<int?> importLot();
+
+  /// Offer the readable record at [journal] and [number] as a LOT file.
+  /// Throw [ArchiveException] if access or download preparation fails.
+  void downloadLot(String journal, String number);
+}
+
 /// Public listener state and currently authenticated transport connections.
 typedef NetworkSnapshot = ({bool running, List<String> addresses, int peers});
 

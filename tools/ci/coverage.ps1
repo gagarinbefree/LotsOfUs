@@ -12,6 +12,8 @@ $ErrorActionPreference = 'Stop'
 $limits = if ($Suite -eq 'Rust') {
     [ordered]@{
         'api/src/v1.rs' = 95
+        'api/src/v1/portable.rs' = 95
+        'api/src/browser.rs' = 95
         'api/src/v1/device.rs' = 95
         'core/src/identity/vault.rs' = 95
         'api/src/v1/messages.rs' = 95
@@ -44,6 +46,7 @@ $limits = if ($Suite -eq 'Rust') {
         'lib/device.dart' = 95
         'lib/archive_panel.dart' = 95
         'lib/chat.dart' = 95
+        'lib/portable_home.dart' = 95
         'lib/network.dart' = 95
         'lib/background.dart' = 95
         'lib/retrieve.dart' = 95

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="LotsOfUs">
+  <defs>
+    <linearGradient id="sky" x2="0.84" y2="1">
+      <stop stop-color="#7567e8"/>
+      <stop offset="1" stop-color="#4034a0"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#sky)"/>
+  <path fill="#c6bdff" d="M296 172a123 110 0 0 1 98 177l12 51-59-20a123 110 0 0 1-51-208Z"/>
+  <path fill="#fff" d="M92 229c0-70 57-121 139-121s142 48 142 121c0 72-59 122-142 122-21 0-40-3-58-9l-65 25 14-63c-19-20-30-46-30-75Z"/>
+  <g fill="#5146be">
+    <circle cx="166" cy="228" r="20"/>
+    <circle cx="232" cy="228" r="20"/>
+    <circle cx="298" cy="228" r="20"/>
+  </g>
+</svg>

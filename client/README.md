@@ -1,8 +1,8 @@
-# LotsOfUs client 0.20.0
+# LotsOfUs client 0.21.0
 
 ## Public API
 
-This Flutter app is the reference client of [LotsOfUs Client API 1.7.0](../README.md#client-api-170). The engine, API and app share one repository. The native bridge depends only on the public API crate and flutter_rust_bridge. The optional JSON process is for other clients and is never needed by Flutter.
+This Flutter app is the reference client of [LotsOfUs Client API 1.8.0](../README.md#client-api-180). The engine, API and app share one repository. The native bridge depends only on the public API crate and flutter_rust_bridge. The optional JSON process is for other clients and is never needed by Flutter.
 
 ```text
 Widgets -> AccountCore / ClientApi -> native_core.dart -> client/rust -> lotsofus-api -> lotsofus-core
@@ -43,6 +43,23 @@ Before selecting **Connect**, check **Reconnect until stopped** to keep trying t
 ## History settings
 
 Choose **History settings** in the local archive panel. Keep all by default. To limit history, disable **Keep all history**, enter a number of days and select **Apply**. Read the warning before **Confirm**. The choice applies to every journal, including messages for other accounts. Messenger enforces the saved choice on attachment and checks every minute. A previously saved limit may delete old verified local files on upgrade. Back up important records first. Reconnecting to a complete peer can recover available history after expansion. See [the API](../docs/API.md#history-settings).
+
+## Flutter Web
+
+Open the [installable web app](https://gagarinbefree.github.io/LotsOfUs/). This temporary preview uses the same Material widgets and public API as native Messenger. Only the app shell is cached. Use the import control in Chats and the download control on each message. Closing the tab ends the session.
+
+With Flutter 3.50.1, Rust 1.99, Node 24, Chrome and wasm-bindgen-cli 0.2.130, run from the repository root on Linux.
+
+```sh
+rustup target add wasm32-unknown-unknown
+npm --prefix interop ci --ignore-scripts
+(cd client && flutter pub get --enforce-lockfile && flutter gen-l10n)
+node --test interop/web-assets.test.mjs
+(cd client && flutter test --platform chrome test/portable_test.dart)
+bash tools/web/build.sh 0.21.0 1.8.0
+```
+
+The [build script](../tools/web/build.sh) runs `flutter build web --release` for `/LotsOfUs/` with local web resources, adds the public WebAssembly bindings and checks the output in Chrome. Serve `client/build/web` at that path on HTTPS or localhost. See [ADR 0023](../docs/adr/0023-browser.md). Android release builds remain unsigned until the isolated signing job runs.
 
 ## Build and test
 

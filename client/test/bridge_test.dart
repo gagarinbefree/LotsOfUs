@@ -34,7 +34,7 @@ void main() {
     final loaded = await openNativeCore(libraryPath: path);
     if (loaded == null) throw StateError('Cannot load the public API');
     core = loaded;
-    expect(core.version, '1.7.0');
+    expect(core.version, '1.8.0');
   });
 
   // Exercise all chat calls on a real library using a disposable signed conversation.

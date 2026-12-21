@@ -72,6 +72,22 @@ pub(super) fn scan(
     Ok(End::Clean)
 }
 
+/// Write an optional header for a `fresh` stream and one verified `record` to `writer`.
+/// Return after writing the complete frame or propagate a length or I/O error.
+pub(super) fn write_frame(
+    writer: &mut impl Write,
+    fresh: bool,
+    record: &[u8],
+) -> Result<(), ArchiveError> {
+    if fresh {
+        writer.write_all(MAGIC)?;
+    }
+    let size = u32::try_from(record.len()).map_err(|_| ArchiveError::Corrupt)?;
+    writer.write_all(&size.to_be_bytes())?;
+    writer.write_all(record)?;
+    Ok(())
+}
+
 /// Persist a frame at exactly the expected offset before exposing it in memory.
 /// Append `record` at `path` only when the file size matches `expected`.
 /// Return the payload offset after flush or an error on mismatch or I/O failure.
@@ -84,13 +100,8 @@ pub(super) fn append(path: &Path, expected: u64, record: &[u8]) -> Result<u64, A
     if file.metadata()?.len() != expected {
         return Err(ArchiveError::Corrupt);
     }
-    if fresh {
-        file.write_all(MAGIC)?;
-    }
+    write_frame(&mut file, fresh, record)?;
     let offset = expected + if fresh { 8 } else { 4 };
-    let size = u32::try_from(record.len()).map_err(|_| ArchiveError::Corrupt)?;
-    file.write_all(&size.to_be_bytes())?;
-    file.write_all(record)?;
     file.sync_all()?;
     #[cfg(unix)]
     if fresh {

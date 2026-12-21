@@ -4,7 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'device.dart';
 import 'l10n/generated/strings.dart';
-import 'nickname.dart';
+import 'client_api.dart';
+import 'portable_home.dart';
 import 'session.dart';
 
 /// Restore the same account on a fresh device without requiring a nickname.
@@ -125,6 +126,9 @@ class _RecoveryState extends State<RecoveryPage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final session = _session;
+    if (session case final PortableSession active) {
+      return PortableHome(session: active);
+    }
     final text = Strings.of(context);
     final theme = Theme.of(context);
     return PopScope<void>(

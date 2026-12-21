@@ -62,3 +62,7 @@ Rewrite the root README in the release commit or pull request. Use this order th
 3. Contributors need a submission process and verifiable acceptance criteria.
 
 Update affected component READMEs and [CHANGELOG.md](CHANGELOG.md). Synchronize application versions in both Cargo manifests and lockfiles, Flutter's pubspec and the interop npm manifest and lockfile. Version the API, block format and network protocol independently. Run `./tools/check-release.ps1` from the root to check headings and versions. Maintainers review the content and run examples before release.
+
+## Publishing a version
+
+Increase the application version and Android build number for a new release. Run the release checks and update the change notes. Four independent build paths gate publication. Only pushes and manual runs on the original main branch can publish. The signing job receives only the unsigned APK and environment secrets. GitHub Pages serves the verified web tree. GitHub Releases uses the application tag, for example `v0.21.0`, and includes three native downloads and SHA256SUMS.txt. Never move a published tag or replace published assets. A repeated version keeps its existing release.

@@ -1,19 +1,20 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'design_system/theme.dart';
 import 'l10n/generated/strings.dart';
-import 'native_core.dart';
+import 'native_core.dart' if (dart.library.js_interop) 'web_core.dart';
 import 'client_api.dart';
 import 'device.dart';
 import 'recovery.dart';
 import 'registration.dart';
 
-/// Start without arguments and complete once the native status has reached Flutter.
+/// Start without arguments and complete after the platform API is ready.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final validator = await openNativeCore();
-  runApp(MainApp(validator: validator, storage: validator));
+  runApp(MainApp(validator: validator, storage: kIsWeb ? null : validator));
 }
 
 /// Application root for the localized Material interface.
@@ -215,7 +216,7 @@ class _NicknamePage extends ConsumerWidget {
                   ),
                   const SizedBox(height: 14),
                   Text(
-                    text.note,
+                    kIsWeb ? text.webNotice : text.note,
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodySmall,
                   ),

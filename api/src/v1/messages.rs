@@ -1,8 +1,13 @@
 //! Local conversations over authenticated LOT records. No transport or plaintext cache.
-use super::{Session, archive::Attachment};
-use lotsofus_core::{Archive, ChainState, Contact, TextError, inspect};
+use super::Session;
+#[cfg(not(target_arch = "wasm32"))]
+use super::archive::Attachment;
+#[cfg(not(target_arch = "wasm32"))]
+use lotsofus_core::{Archive, ChainState, TextError};
+use lotsofus_core::{Contact, inspect};
+use std::collections::BTreeMap;
+#[cfg(not(target_arch = "wasm32"))]
 use std::{
-    collections::BTreeMap,
     io::Write,
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -109,13 +114,22 @@ pub fn verify_card(card: &str) -> Result<String, MessageError> {
 }
 
 /// Validate the complete device binding in `card` and return the authenticated contact.
-fn contact(card: &str) -> Result<Contact, MessageError> {
+pub(super) fn contact(card: &str) -> Result<Contact, MessageError> {
     Contact::from_card(&decode::<161>(card).map_err(|_| MessageError::Card)?)
         .map_err(|_| MessageError::Card)
 }
 
 /// Public record ordering. Ties are resolved by sequence and journal.
-type Key = (u32, u64, [u8; 32]);
+pub(super) type Key = (u32, u64, [u8; 32]);
+
+/// Return the decoded `journal` and canonical positive decimal `number` or reject malformed input.
+pub(super) fn position(journal: &str, number: &str) -> Result<([u8; 32], u64), MessageError> {
+    let n = number.parse::<u64>().map_err(|_| MessageError::Params)?;
+    if n == 0 || n.to_string() != number {
+        return Err(MessageError::Params);
+    }
+    Ok((decode(journal)?, n))
+}
 
 /// Parse canonical `cursor` from a previous message or reject it without disk access.
 fn boundary(cursor: &str) -> Result<Key, MessageError> {
@@ -137,26 +151,49 @@ impl Session {
         hex(self.device.contact_card())
     }
 
+    /// Open an authenticated `block` only for this account and at or after the UTC `cutoff`.
+    /// Return its text and signed metadata, or no result for nonparticipants and expired data.
+    pub(super) fn open_text(
+        &self,
+        block: &[u8],
+        cutoff: u64,
+    ) -> Result<Option<Message>, MessageError> {
+        let meta = inspect(block).map_err(|_| MessageError::Unavailable)?;
+        if u64::from(meta.timestamp) < cutoff {
+            return Ok(None);
+        }
+        let Ok(bytes) = self.device.open(block) else {
+            return Ok(None);
+        };
+        let Ok(text) = std::str::from_utf8(&bytes) else {
+            return Ok(None);
+        };
+        let outgoing = meta.sender.id() == self.account_id();
+        let account_id = hex(if outgoing {
+            meta.recipient
+        } else {
+            meta.sender.id()
+        });
+        let journal_id = hex(meta.journal);
+        let number = meta.number;
+        Ok(Some(Message {
+            cursor: format!("{:08x}{number:016x}{journal_id}", meta.timestamp),
+            nickname: meta.nickname.to_owned(),
+            text: text.to_owned(),
+            number: number.to_string(),
+            timestamp: meta.timestamp,
+            journal_id,
+            account_id,
+            outgoing,
+        }))
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Session {
     /// Return the locked attachment or a closed-archive error.
     fn attached(&self) -> Result<&Attachment, MessageError> {
         self.archive.as_ref().ok_or(MessageError::Closed)
-    }
-
-    /// Read and reverify the explicitly saved public cards. Reject malformed local data.
-    fn cards(&self) -> Result<BTreeMap<String, String>, MessageError> {
-        let path = &self.attached()?.contacts;
-        let mut cards = BTreeMap::new();
-        match std::fs::symlink_metadata(path) {
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(cards),
-            Ok(meta) if meta.is_file() && meta.len() <= 161 * 4096 => (),
-            _ => return Err(MessageError::Unavailable),
-        }
-        let bytes = std::fs::read(path).map_err(|_| MessageError::Unavailable)?;
-        for chunk in bytes.chunks(161) {
-            let item = Contact::from_card(chunk).map_err(|_| MessageError::Unavailable)?;
-            cards.insert(hex(item.id()), hex(chunk));
-        }
-        Ok(cards)
     }
 
     /// Verify `card`, atomically store this public contact after consent and return its ID.
@@ -235,11 +272,55 @@ impl Session {
         journal: &str,
         number: &str,
     ) -> Result<Option<Message>, MessageError> {
-        let n = number.parse::<u64>().map_err(|_| MessageError::Params)?;
-        if n == 0 || n.to_string() != number {
-            return Err(MessageError::Params);
+        let (key, n) = position(journal, number)?;
+        self.message(key, n)
+    }
+
+    /// Return at most `limit` (1 to 50) readable messages with `account` before the
+    /// optional exclusive `before` cursor. Reject malformed input without a partial page.
+    pub fn list_messages(
+        &self,
+        account: &str,
+        before: Option<&str>,
+        limit: u32,
+    ) -> Result<Vec<Message>, MessageError> {
+        page(self, account, before, limit)
+    }
+
+    /// Return distinct local contacts and readable threads in descending activity order.
+    /// Never label an outgoing-only thread with the local sender's own nickname.
+    pub fn conversations(&self) -> Result<Vec<Conversation>, MessageError> {
+        threads(self)
+    }
+}
+
+/// Read verified records independently of the archive adapter.
+pub(super) trait Source {
+    /// Return verified public cards or an archive error, without changing the address book.
+    fn cards(&self) -> Result<BTreeMap<String, String>, MessageError>;
+    /// Return candidate positions in descending timestamp, sequence and journal order.
+    fn keys(&self) -> Result<Vec<Key>, MessageError>;
+    /// Return the participant text at `journal` position `number`, or no readable record.
+    fn message(&self, journal: [u8; 32], number: u64) -> Result<Option<Message>, MessageError>;
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Source for Session {
+    /// Read and reverify the explicitly saved public cards. Reject malformed local data.
+    fn cards(&self) -> Result<BTreeMap<String, String>, MessageError> {
+        let path = &self.attached()?.contacts;
+        let mut cards = BTreeMap::new();
+        match std::fs::symlink_metadata(path) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(cards),
+            Ok(meta) if meta.is_file() && meta.len() <= 161 * 4096 => (),
+            _ => return Err(MessageError::Unavailable),
         }
-        self.message(decode(journal)?, n)
+        let bytes = std::fs::read(path).map_err(|_| MessageError::Unavailable)?;
+        for chunk in bytes.chunks(161) {
+            let item = Contact::from_card(chunk).map_err(|_| MessageError::Unavailable)?;
+            cards.insert(hex(item.id()), hex(chunk));
+        }
+        Ok(cards)
     }
 
     /// Decrypt `journal` at `number` only for participants, returning no metadata on denial.
@@ -255,33 +336,10 @@ impl Session {
         else {
             return Ok(None);
         };
-        let meta = inspect(&block).map_err(|_| MessageError::Unavailable)?;
-        if u64::from(meta.timestamp) < live.cutoff().map_err(|_| MessageError::Unavailable)? {
-            return Ok(None);
-        }
-        let Ok(bytes) = self.device.open(&block) else {
-            return Ok(None);
-        };
-        let Ok(text) = std::str::from_utf8(&bytes) else {
-            return Ok(None);
-        };
-        let outgoing = meta.sender.id() == self.account_id();
-        let account_id = hex(if outgoing {
-            meta.recipient
-        } else {
-            meta.sender.id()
-        });
-        let journal_id = hex(journal);
-        Ok(Some(Message {
-            cursor: format!("{:08x}{number:016x}{journal_id}", meta.timestamp),
-            nickname: meta.nickname.to_owned(),
-            text: text.to_owned(),
-            number: number.to_string(),
-            timestamp: meta.timestamp,
-            journal_id,
-            account_id,
-            outgoing,
-        }))
+        self.open_text(
+            &block,
+            live.cutoff().map_err(|_| MessageError::Unavailable)?,
+        )
     }
 
     /// Return participant addresses filtered by the current UTC window, newest first.
@@ -296,70 +354,70 @@ impl Session {
                 live.cutoff().map_err(|_| MessageError::Unavailable)?,
             ))
     }
+}
 
-    /// Return at most `limit` (1 to 50) readable messages with `account` before the
-    /// optional exclusive `before` cursor. Reject malformed input without a partial page.
-    pub fn list_messages(
-        &self,
-        account: &str,
-        before: Option<&str>,
-        limit: u32,
-    ) -> Result<Vec<Message>, MessageError> {
-        let id = hex(decode::<32>(account)?);
-        if !(1..=50).contains(&limit) {
-            return Err(MessageError::Params);
-        }
-        let boundary = before.map(boundary).transpose()?;
-        let mut result = Vec::new();
-        for key in self.keys()? {
-            if boundary.is_some_and(|b| key >= b) {
-                continue;
-            }
-            if let Some(message) = self.message(key.2, key.1)?
-                && message.account_id == id
-            {
-                result.push(message);
-                if result.len() == limit as usize {
-                    break;
-                }
-            }
-        }
-        Ok(result)
+/// Read up to `limit` messages with `account` from `source` before an exclusive `before` cursor.
+/// Return a newest-first page or reject invalid IDs, cursors, page sizes or archive failures.
+pub(super) fn page(
+    source: &impl Source,
+    account: &str,
+    before: Option<&str>,
+    limit: u32,
+) -> Result<Vec<Message>, MessageError> {
+    let id = hex(decode::<32>(account)?);
+    if !(1..=50).contains(&limit) {
+        return Err(MessageError::Params);
     }
+    let boundary = before.map(boundary).transpose()?;
+    let mut result = Vec::new();
+    for key in source.keys()? {
+        if boundary.is_some_and(|b| key >= b) {
+            continue;
+        }
+        if let Some(message) = source.message(key.2, key.1)?
+            && message.account_id == id
+        {
+            result.push(message);
+            if result.len() == limit as usize {
+                break;
+            }
+        }
+    }
+    Ok(result)
+}
 
-    /// Return distinct local contacts and readable threads in descending activity order.
-    /// Never label an outgoing-only thread with the local sender's own nickname.
-    pub fn conversations(&self) -> Result<Vec<Conversation>, MessageError> {
-        let mut rows = BTreeMap::new();
-        for (account_id, card) in self.cards()? {
-            rows.insert(
-                account_id.clone(),
-                Conversation {
-                    account_id,
-                    card: Some(card),
+/// Return readable threads and verified contacts from `source` in activity order.
+/// Propagate access failures instead of displaying an incomplete address book.
+pub(super) fn threads(source: &impl Source) -> Result<Vec<Conversation>, MessageError> {
+    let mut rows = BTreeMap::new();
+    for (account_id, card) in source.cards()? {
+        rows.insert(
+            account_id.clone(),
+            Conversation {
+                account_id,
+                card: Some(card),
+                nickname: None,
+                timestamp: None,
+            },
+        );
+    }
+    for (time, n, journal) in source.keys()? {
+        if let Some(m) = source.message(journal, n)? {
+            let row = rows
+                .entry(m.account_id.clone())
+                .or_insert_with(|| Conversation {
+                    account_id: m.account_id,
+                    card: None,
                     nickname: None,
                     timestamp: None,
-                },
-            );
-        }
-        for (time, n, journal) in self.keys()? {
-            if let Some(m) = self.message(journal, n)? {
-                let row = rows
-                    .entry(m.account_id.clone())
-                    .or_insert_with(|| Conversation {
-                        account_id: m.account_id,
-                        card: None,
-                        nickname: None,
-                        timestamp: None,
-                    });
-                row.timestamp.get_or_insert(time);
-                if !m.outgoing && row.nickname.is_none() {
-                    row.nickname = Some(m.nickname);
-                }
+                });
+            row.timestamp.get_or_insert(time);
+            if !m.outgoing && row.nickname.is_none() {
+                row.nickname = Some(m.nickname);
             }
         }
-        let mut list: Vec<_> = rows.into_values().collect();
-        list.sort_by_key(|row| std::cmp::Reverse(row.timestamp));
-        Ok(list)
     }
+    let mut list: Vec<_> = rows.into_values().collect();
+    list.sort_by_key(|row| std::cmp::Reverse(row.timestamp));
+    Ok(list)
 }

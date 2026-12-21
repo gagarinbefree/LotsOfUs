@@ -24,6 +24,11 @@ zeroize = "1.8"
 
 tempfile = "3.23"
 
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# Both random number dependencies must use browser entropy.
+getrandom = { version = "0.3", features = ["wasm_js"] }
+getrandom02 = { package = "getrandom", version = "0.2", features = ["js"] }
+
 [dev-dependencies]
 proptest = "1"
 hex-literal = "1"

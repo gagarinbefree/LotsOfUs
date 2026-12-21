@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; form-action 'none'">
+  <meta name="theme-color" content="#5146be">
+  <meta name="description" content="Exchange encrypted LotsOfUs message files in a temporary browser session. Use test accounts only.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="LotsOfUs">
+  <title>LotsOfUs Messenger</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/touch.png">
+  <link rel="icon" type="image/svg+xml" href="mark.svg">
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+    body { margin: 0; background: light-dark(#fbf8ff, #16151d); }
+    main { min-height: 100dvh; display: grid; place-content: center; text-align: center; padding-inline: 24px; }
+    img { margin: 0 auto; border-radius: 22px; }
+    h1 { font-size: 1.65rem; letter-spacing: -.04em; font-weight: 650; margin: 18px 0 6px; }
+    p { margin: 0 auto 20px; font-size: .95rem; max-width: 25rem; line-height: 1.5; }
+    progress { accent-color: #675acb; margin: 0 auto; }
+    a { color: light-dark(#5146be, #c8c0ff); }
+  </style>
+</head>
+<body>
+  <main id="startup" aria-live="polite">
+    <img width="80" height="80" src="mark.svg" alt="">
+    <h1>LotsOfUs</h1>
+    <p id="status">Opening your messenger...</p>
+    <progress aria-label="Opening"></progress>
+    <a hidden href="./">Try again</a>
+    <noscript>To use this app, enable JavaScript and WebAssembly.</noscript>
+  </main>
+  <script type="module" src="boot.mjs"></script>
+</body>
+</html>

@@ -23,3 +23,7 @@ Use ed25519-dalek for Ed25519 signatures, BLAKE3 for hashes, BIP39 for recovery 
 ## Platforms
 
 Target Windows and Android first, then Linux and iOS, then macOS. The archive node must operate without Flutter and support Docker deployment. No central registration, paid services or cloud storage are required. Pin SDKs and dependencies in project configuration and verify tools in each build environment.
+
+## Flutter Web
+
+Compile the shared Flutter application for the web and the public Rust API for wasm32-unknown-unknown. Use wasm-bindgen 0.2.130, a scoped service worker and Playwright with installed Chrome. See the [build steps](client/README.md#flutter-web).

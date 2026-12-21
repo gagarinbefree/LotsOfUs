@@ -71,3 +71,9 @@ An enabled Android foreground service can reveal app use and activity timing. A 
 Messenger enforces a saved finite window when attaching an archive, including a preference written by the console. Inspect backups before upgrading. A trusted expired tip can anchor the next send when no local records survive. Expanding the window may require fetching earlier records before the next write. See [ADR 0017](docs/adr/0017-foreground-sync.md).
 
 Choosing a shorter period deletes older verified files locally, including from existing archives. Check the system clock first and keep a separate complete copy of important data. [Local pruning](docs/adr/0007-history.md) cannot revoke remote copies or guarantee secure erasure.
+
+## Browser preview and distribution
+
+Only use disposable test identities on the [web app](docs/adr/0023-browser.md). Scripts served by the site and extensions with page access can read input. The worker stores public static files only. Browser memory cannot guarantee immediate erasure. Downloaded LOT files expose signed metadata. Protect them separately.
+
+The official Android certificate SHA-256 is `a7030391844c25f421bc005bfb6cdaee456645186f206d571d61f06334622b79`. Check with `apksigner verify --print-certs LotsOfUs-Android.apk`. Keep the signing identity separate from all messaging credentials. The signing environment must allow only main. Never commit signing material or expose it to build scripts.

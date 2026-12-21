@@ -1,6 +1,6 @@
-# LotsOfUs Client API 1.7.0
+# LotsOfUs Client API 1.8.0
 
-LotsOfUs 0.20.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
+LotsOfUs 0.21.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
 
 ## Choose an adapter
 
@@ -14,6 +14,26 @@ python examples/python/check_client.py target/debug/lotsofus-api
 ```
 
 On Windows append `.exe` to the executable path. The [Python 3.10+ example](../examples/python/check_client.py) registers a temporary account, confirms the backup and checks recovery in another process. See the [wrapper](../examples/python/lotsofus.py) and [Node.js tests](../interop/client-api.test.mjs) for full exchanges.
+
+## Browser sessions
+
+API 1.8 adds the optional Rust `v1::PortableSession` and WebAssembly `BrowserSession` binding. The native JSON-RPC method set is unchanged. Initialize the default export of `engine/lots.js` once. Call `version()` to check compatibility. The following calls are synchronous. JSON results are strings using the same message and conversation fields as [local messaging](#local-messaging).
+
+| Call | Result |
+| --- | --- |
+| `preview(input)`, `verified_nickname(bytes)` | JSON with name and tooLong, or the authenticated nickname of a signed block |
+| `BrowserSession.register(name)`, `BrowserSession.restore(words)` | A new handle with an independent journal. Only registration has a pending backup |
+| `account_id()`, `journal_id()`, `card()` | Lowercase hexadecimal public identifiers and signed card |
+| `reveal()`, `confirm()` | Pending words for display, then permanent backup disposal and the account ID |
+| `verify(card, save)` | Verified ID. Save the card in RAM only when requested |
+| `send(card, text, nickname, time)` | One JSON message in memory. Pass optional nickname and unsigned UTC Unix seconds |
+| `read(journal, number)`, `list(account, before, limit)` | JSON row or null, or up to 50 rows before an optional exclusive cursor. Use decimal string numbers |
+| `conversations()` | JSON array of contacts and visible threads |
+| `import_lot(bytes)` | Count of new records from a complete LOT v1 Uint8Array. Verify every frame and its neighbors before committing. Reject mixed UTC dates, invalid signatures, conflicting records or files over 8 MiB as a unit |
+| `export_lot(journal, number)` | One readable signed message framed as a Uint8Array. No other records are included |
+| `free()` | Release the handle exactly once. Discard its in-memory state |
+
+Omit optional arguments with `undefined`. Errors throw public codes, including `BACKUP_PENDING`, `BACKUP_UNAVAILABLE`, `INVALID_RECOVERY_PHRASE`, `INVALID_BLOCK` and the existing input and messaging failures. Confirm before using contacts or messages. Never log inputs or responses. A successful send has no delivery implication. The [browser contract test](../interop/browser.mjs) verifies exchange in both directions.
 
 ## Compatibility and framing
 

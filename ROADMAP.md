@@ -1,6 +1,6 @@
 # LotsOfUs roadmap
 
-LotsOfUs 0.20.0 adds responsive navigation and local search for conversations and saved contacts. Messenger supports session retries, live conversation updates and local history settings through [Client API 1.7.0](docs/API.md).
+LotsOfUs 0.21.0 includes a temporary Flutter Web client on GitHub Pages and native downloads on GitHub Releases. Browser sessions use [Client API 1.8.0](docs/API.md#browser-sessions).
 
 ## First checkpoint
 
@@ -30,6 +30,7 @@ Synthetic tests cover registration, identity recovery and reading recent incomin
 | 0.17.0, implemented | Android foreground service and notifications. |
 | 0.18.0, implemented | Network history retrieval after phrase recovery. |
 | 0.19.0, implemented | Blocked paths and partition tests. |
+| 0.21.0, implemented | [Flutter PWA and encrypted file exchange](docs/adr/0023-browser.md), signed Android packages and release archives. |
 | 0.20.0, implemented | [Messenger navigation](docs/adr/0022-messenger.md), conversations, contacts and settings. |
 | 9. Resilience | Test startup without default peers, LAN connectivity, relays, disk failures, interoperability and simulations at 10, 100 and 1000 peers. Repeat critical flows on real devices. |
 

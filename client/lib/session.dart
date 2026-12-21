@@ -2,15 +2,19 @@ import 'package:material_ui/material_ui.dart';
 
 import 'l10n/generated/strings.dart';
 
-/// Ask before discarding a live device using [context]. Complete after handling the decision.
-Future<void> requestSessionExit(BuildContext context) async {
+/// Use [context] to confirm discarding a live device, explaining [temporary]
+/// data loss for browser sessions. Complete after handling the decision.
+Future<void> requestSessionExit(
+  BuildContext context, {
+  bool temporary = false,
+}) async {
   final text = Strings.of(context);
   final leave = await showDialog<bool>(
     context: context,
     builder: (dialog) => AlertDialog(
       scrollable: true,
       title: Text(text.leaveTitle),
-      content: Text(text.leaveBody),
+      content: Text(temporary ? text.webLeave : text.leaveBody),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialog, false),
