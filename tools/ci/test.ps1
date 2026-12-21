@@ -20,6 +20,11 @@ foreach ($pair in @(@('core','linux'), @('android','apk'), @('windows','desktop'
     }
 }
 
+# A release build must refresh the platform registrant to drop test-only plugins.
+if ($workflow -match 'flutter build (apk|windows) --release[^\r\n]*--no-pub') {
+    throw 'Release builds must regenerate the production plugin registrant.'
+}
+
 # Build a synthetic test job with the supplied Report artifact ID and Coverage JSON.
 # Return the same fields as a successful GitHub Actions dependency.
 function New-JobFixture([string]$Report, [string]$Coverage) {
