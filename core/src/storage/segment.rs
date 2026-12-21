@@ -122,18 +122,17 @@ mod tests {
         }
         let mut offset = 8;
         let mut addresses = Vec::new();
-        let end = scan_reader(
-            &mut bytes.as_slice(),
-            bytes.len() as u64,
-            |start, record| {
-                assert_eq!(start, offset);
-                assert!(record.iter().all(|&b| b == 7));
-                addresses.push(record.as_ptr());
-                offset += record.len() + 4;
-                Ok(())
-            },
-        )?;
-        assert!(end == End::Clean);
+        let mut source = bytes.as_slice();
+        let length = bytes.len() as u64;
+        let result = scan_reader(&mut source, length, |start, record| {
+            assert_eq!(start, offset);
+            assert!(record.iter().all(|&b| b == 7));
+            addresses.push(record.as_ptr());
+            offset += record.len() + 4;
+            Ok(())
+        });
+        assert!(matches!(result, Ok(End::Clean)));
+        assert!(source.is_empty());
         assert_eq!(offset, bytes.len() + 4);
         assert_eq!(addresses.len(), 3);
         assert!(addresses.windows(2).all(|pair| pair[0] == pair[1]));
