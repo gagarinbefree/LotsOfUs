@@ -66,6 +66,18 @@ async function check(url) {
   const browser = await chromium.launch({channel:'chrome', headless:true});
   try {
     const context = await browser.newContext({viewport:{width:390,height:844}});
+    // Record every attempted registration, including failures hidden by the Flutter loader.
+    await context.addInitScript(() => {
+      const workers = navigator.serviceWorker;
+      const register = workers.register.bind(workers);
+      globalThis.workerAttempts = [];
+      /** Record the resolved script URL for `script` and forward `options` unchanged.
+       * Return the browser's original registration promise, including any rejection. */
+      workers.register = (script, options) => {
+        globalThis.workerAttempts.push(new URL(script, document.baseURI).href);
+        return register(script, options);
+      };
+    });
     const page = await context.newPage();
     page.on('pageerror', error => console.error('Browser error', error.name));
     page.on('response', response => {
@@ -74,6 +86,7 @@ async function check(url) {
     await page.goto(url);
     await ready(page);
     await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, {timeout:120000});
+    assert.deepEqual(await page.evaluate(() => globalThis.workerAttempts), [url + 'sw.js']);
     const info = await page.evaluate(async () => {
       const worker = await navigator.serviceWorker.ready;
       const manifest = await (await fetch(document.querySelector('link[rel=manifest]').href)).json();
@@ -90,6 +103,7 @@ async function check(url) {
     await context.setOffline(true);
     await page.reload();
     await ready(page);
+    assert.deepEqual(await page.evaluate(() => globalThis.workerAttempts), [url + 'sw.js']);
     await exchange(page);
     console.log('Flutter first frame, install assets, offline reload and two-way LOT exchange passed.');
   } finally {
