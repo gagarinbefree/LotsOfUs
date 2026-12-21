@@ -27,7 +27,9 @@ foreach ($pair in @(@('core','linux'), @('android','apk'), @('windows','desktop'
 }
 
 # A release build must refresh the platform registrant to drop test-only plugins.
-if ($workflow -match 'flutter build (apk|windows) --release[^\r\n]*--no-pub') {
+$apkBuild = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'build-apk.sh')
+Assert-Contains $workflow 'bash ../tools/ci/build-apk.sh'
+if (($workflow + $apkBuild) -match 'flutter build (apk|windows) --release[^\r\n]*--no-pub') {
     throw 'Release builds must regenerate the production plugin registrant.'
 }
 

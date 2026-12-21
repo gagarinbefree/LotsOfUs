@@ -37,6 +37,8 @@ jobs:
           echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum --check
           tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -color
+      - name: Test Android dependency retries
+        run: bash tools/ci/test-apk.sh
       - name: Test build reports and coverage thresholds
         shell: pwsh
         run: ./tools/ci/test.ps1
@@ -303,7 +305,7 @@ jobs:
           cargo install cargo-ndk --version 4.1.2 --locked
       - name: Build the universal release APK
         run: |
-          flutter build apk --release
+          bash ../tools/ci/build-apk.sh
           git diff --exit-code -- pubspec.lock
       - name: Verify APK architectures and native entry points
         shell: pwsh
