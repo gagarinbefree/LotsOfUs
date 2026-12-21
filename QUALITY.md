@@ -2,6 +2,24 @@
 
 TDD, SOLID, Material 3 and static analysis for Dart and Rust are required. These rules cover protocol 0.2, LOT v1, P2P v1 and Client API v1. The [CI workflow](.github/workflows/ci.yml) defines automated checks for implemented components. See [README](README.md) for local setup. Add separate checks as new components arrive.
 
+## GitHub Actions
+
+[Test and build LotsOfUs](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml) runs on pushes, pull requests and manual dispatch. Every pushed version retains its own run. New commits on an open pull request supersede its older PR checks. The workflow has read-only repository access. Use temporary test data and no deployment credentials.
+
+1. **Project checks** validates the workflow with actionlint, tests the reporting scripts and checks release metadata and the Messenger API boundary.
+2. **Core tests and Linux tools**, **Android tests and APK** and **Windows tests and desktop app** run in parallel. Both clients use the same [bridge and Flutter checks](.github/actions/test-client/action.yml). Windows stages the application before the integration test replaces the runner. Package uploads require successful platform checks. Public runners never build or execute the simulator.
+3. **Checks and downloads** reports the results after the platform jobs, including failures and skipped jobs. Review the component tables and download the LCOV files for details. Rust scopes overlap and are reported separately. Android and Windows each measure Flutter on their build host. The APK check inspects binaries. Run Android device tests separately.
+
+Run these commands from the repository root in PowerShell 7. The first command uses temporary fixtures. The remaining commands read the reports produced by the Rust and Flutter checks below.
+
+```powershell
+./tools/ci/test.ps1
+./tools/ci/coverage.ps1 -Suite Rust -Report target/rust.lcov -OutputFile target/ci-rust.txt
+./tools/ci/coverage.ps1 -Suite Flutter -Report client/coverage/lcov.info -OutputFile target/ci-flutter.txt
+```
+
+[Coverage limits](tools/ci/coverage.ps1) use the same [LCOV reader](tools/check-coverage.ps1) as individual checks. An absent report, missing source or result below its limit fails the job. Downloadable debug packages expire after seven days. Validate the commit and source before running a build.
+
 ## Development cycle
 
 1. Describe one observable behavior. Add a test first. Reproduce defects before fixing them.

@@ -1,4 +1,4 @@
-name: LotsOfUs CI
+name: Test and build LotsOfUs
 
 on:
   push:
@@ -8,158 +8,237 @@ on:
 permissions:
   contents: read
 
+# Keep every pushed version and manual run. Only supersede older checks of the same PR.
+concurrency:
+  group: lotsofus-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   FLUTTER_VERSION: '3.50.1'
   RUST_VERSION: '1.99.0'
 
 jobs:
-  rust:
+  project:
+    name: Project checks
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.versions.outputs.version }}
+      api: ${{ steps.versions.outputs.api }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check release documents
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lint GitHub Actions
+        shell: bash
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/actionlint.tar.gz" https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -color
+      - name: Test build reports and coverage thresholds
         shell: pwsh
-        run: ./tools/check-release.ps1
+        run: ./tools/ci/test.ps1
+      - name: Verify release documents and versions
+        id: versions
+        shell: pwsh
+        run: ./tools/check-release.ps1 -OutputFile $env:GITHUB_OUTPUT
+      - name: Select Rust for dependency checks
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          rustup override set "$RUST_VERSION"
+      - name: Verify the Messenger API boundary
+        shell: pwsh
+        run: ./tools/check-client-api.ps1
+
+  rust:
+    name: Core tests and Linux tools
+    needs: project
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    outputs:
+      coverage: ${{ steps.coverage.outputs.coverage }}
+      report: ${{ steps.report.outputs.artifact-id }}
+      package: ${{ steps.package.outputs.artifact-id }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Install Rust and coverage tools
         run: |
           rustup toolchain install "$RUST_VERSION" --profile minimal --component rustfmt,clippy,llvm-tools-preview
           rustup override set "$RUST_VERSION"
           cargo install cargo-llvm-cov --version 0.9.4 --locked
-      - name: Enforce the client API boundary
-        shell: pwsh
-        run: ./tools/check-client-api.ps1
-      - run: cargo fmt --all -- --check
-      - run: cargo clippy --workspace --exclude lotsofus-simulator --features lotsofus-api/stdio --all-targets --locked -- -D warnings
+      - name: Check Rust formatting
+        run: cargo fmt --all -- --check
+      - name: Analyze Core, API and node with Clippy
+        run: cargo clippy --workspace --exclude lotsofus-simulator --features lotsofus-api/stdio --all-targets --locked -- -D warnings
       - name: Run unit tests and local multi-process P2P scenarios
         run: cargo test --workspace --exclude lotsofus-simulator --features lotsofus-api/stdio --locked
-      - run: cargo build --workspace --exclude lotsofus-simulator --features lotsofus-api/stdio --locked
-      - run: cargo run --locked -p lotsofus-node -- --self-test
-      - run: cargo run --locked -p lotsofus-node -- --recovery-check
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - name: Build the node and process API
+        run: cargo build --workspace --exclude lotsofus-simulator --features lotsofus-api/stdio --locked
+      - name: Check archive operations
+        run: cargo run --locked -p lotsofus-node -- --self-test
+      - name: Verify account and conversation recovery
+        run: cargo run --locked -p lotsofus-node -- --recovery-check
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
-      - name: Check independent LotsOfUs client
+      - name: Test independent JavaScript interoperability
         working-directory: interop
         run: |
           npm ci --ignore-scripts
           npm test
-      - name: Exercise process clients through API v1
+      - name: Test the process API from JavaScript and Python
         run: |
           node --test interop/client-api.test.mjs
           python3 -B examples/python/check_client.py target/debug/lotsofus-api
-      - run: cargo llvm-cov --workspace --exclude lotsofus-simulator --features lotsofus-api/stdio --locked --lcov --output-path target/rust.lcov
-      - name: Check line coverage by component
+      - name: Measure Rust line coverage
+        run: cargo llvm-cov --workspace --exclude lotsofus-simulator --features lotsofus-api/stdio --locked --lcov --output-path target/rust.lcov
+      - name: Check component coverage thresholds
+        id: coverage
         shell: pwsh
-        run: |
-          ./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'api/src/v1.rs' -Minimum 95
-          ./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'api/src/v1/device.rs' -Minimum 95
-          ./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'core/src/identity/vault.rs' -Minimum 95
-          ./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'api/src/v1/messages.rs' -Minimum 95
-          ./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'api/src/v1/network.rs' -Minimum 95
-          ./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'api/src/v1/history.rs' -Minimum 95
-          ./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'core/src/identity/messages.rs' -Minimum 95
-          ./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'api/src/v1/archive.rs' -Minimum 95
-          ./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'core/src/identity/replay.rs' -Minimum 95
-          ./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'api/src/main.rs' -Minimum 85
-          ./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'core/src/lib.rs' -Minimum 95
-          ./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'core/src/identity.rs' -Minimum 95
-          ./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'core/src/wire.rs' -Minimum 100
-          ./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'core/src/envelope.rs' -Minimum 100
-          ./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'core/src/storage' -Minimum 95
-          ./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'core/src/storage/segment.rs' -Minimum 100
-          ./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'core/src/storage/disk/retention.rs' -Minimum 95
-          ./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'core/src/sync.rs' -Minimum 95
-          ./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'node/src/network.rs' -Minimum 85
-          ./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'node/src/network/profile.rs' -Minimum 85
-          ./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'node/src/network/circuit.rs' -Minimum 85
-          ./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'node/src/network/embedded.rs' -Minimum 85
-          ./tools/check-coverage.ps1 -Report target/rust.lcov -Source 'node/src/codec.rs' -Minimum 85
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        run: ./tools/ci/coverage.ps1 -Suite Rust -Report target/rust.lcov -OutputFile $env:GITHUB_OUTPUT
+      - name: Upload Rust coverage
+        id: report
         if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-coverage
           path: target/rust.lcov
           if-no-files-found: error
+      - name: Package the tested Linux executables
+        env:
+          VERSION: ${{ needs.project.outputs.version }}
+        run: tar -czf "$RUNNER_TEMP/LotsOfUs-$VERSION-linux-x64-debug.tar.gz" -C target/debug lotsofus-node lotsofus-api
+      - name: Upload Linux node and API
+        id: package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ runner.temp }}/LotsOfUs-${{ needs.project.outputs.version }}-linux-x64-debug.tar.gz
+          archive: false
+          retention-days: 7
+          if-no-files-found: error
 
-  client:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            target: apk
-          - os: windows-2022
-            target: windows
-    runs-on: ${{ matrix.os }}
+  android:
+    name: Android tests and APK
+    needs: project
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      coverage: ${{ steps.client.outputs.coverage }}
+      report: ${{ steps.client.outputs.report }}
+      package: ${{ steps.package.outputs.artifact-id }}
     defaults:
       run:
         working-directory: client
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        if: matrix.target == 'apk'
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Java 17 and Gradle cache
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '17'
-      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+          cache: gradle
+      - name: Analyze and test Flutter and the Rust bridge
+        id: client
+        uses: ./.github/actions/test-client
         with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: stable
-      - name: Install native client toolchain
-        shell: bash
-        run: |
-          rustup toolchain install "$RUST_VERSION" --profile minimal --component rustfmt,clippy
-          rustup override set "$RUST_VERSION"
-      - name: Install Android cross-compilation tools
-        if: matrix.target == 'apk'
+          target: apk
+      - name: Install the three Android Rust targets
         run: |
           rustup target add armv7-linux-androideabi aarch64-linux-android x86_64-linux-android
           cargo install cargo-ndk --version 4.1.2 --locked
-      - name: Check native bindings and build a host library for Flutter tests
-        working-directory: client/rust
-        shell: bash
-        run: |
-          cargo fmt -- --check
-          cargo clippy --locked --all-targets -- -D warnings
-          cargo test --locked
-          cargo build --locked
-      - run: flutter pub get --enforce-lockfile
-      - run: flutter gen-l10n
-      - run: dart format --output=none --set-exit-if-changed lib test integration_test test_driver
-      - run: flutter analyze --no-pub --fatal-infos --fatal-warnings
-      - run: flutter test --no-pub --coverage
-      - name: Check Flutter coverage
-        shell: pwsh
-        run: |
-          ../tools/check-coverage.ps1 -Report coverage/lcov.info -Source 'lib/' -Minimum 80
-          ../tools/check-coverage.ps1 -Report coverage/lcov.info -Source 'lib/native_core.dart' -Minimum 95
-          ../tools/check-coverage.ps1 -Report coverage/lcov.info -Source 'lib/registration.dart' -Minimum 95
-          ../tools/check-coverage.ps1 -Report coverage/lcov.info -Source 'lib/recovery.dart' -Minimum 95
-          ../tools/check-coverage.ps1 -Report coverage/lcov.info -Source 'lib/device.dart' -Minimum 95
-          ../tools/check-coverage.ps1 -Report coverage/lcov.info -Source 'lib/archive_panel.dart' -Minimum 95
-          ../tools/check-coverage.ps1 -Report coverage/lcov.info -Source 'lib/chat.dart' -Minimum 95
-          ../tools/check-coverage.ps1 -Report coverage/lcov.info -Source 'lib/network.dart' -Minimum 95
-          ../tools/check-coverage.ps1 -Report coverage/lcov.info -Source 'lib/background.dart' -Minimum 95
-          ../tools/check-coverage.ps1 -Report coverage/lcov.info -Source 'lib/retrieve.dart' -Minimum 95
-          ../tools/check-coverage.ps1 -Report coverage/lcov.info -Source 'lib/messenger.dart' -Minimum 95
-          ../tools/check-coverage.ps1 -Report coverage/lcov.info -Source 'lib/history.dart' -Minimum 95
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: flutter-coverage-${{ matrix.target }}
-          path: client/coverage/lcov.info
-          if-no-files-found: error
-      - run: flutter build ${{ matrix.target }} --debug --no-pub
-      - name: Verify the native libraries inside the APK
-        if: matrix.target == 'apk'
+      - name: Build the universal debug APK
+        run: flutter build apk --debug --no-pub
+      - name: Verify APK architectures and native entry points
         shell: pwsh
         run: ../tools/check-apk.ps1
-      - name: Exercise the DLL from the Windows distribution
-        if: matrix.target == 'windows'
+      - name: Stage the verified APK
+        env:
+          VERSION: ${{ needs.project.outputs.version }}
+        run: cp build/app/outputs/flutter-apk/app-debug.apk "$RUNNER_TEMP/LotsOfUs-$VERSION-android-debug.apk"
+      - name: Upload Android APK
+        id: package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ runner.temp }}/LotsOfUs-${{ needs.project.outputs.version }}-android-debug.apk
+          archive: false
+          retention-days: 7
+          if-no-files-found: error
+
+  windows:
+    name: Windows tests and desktop app
+    needs: project
+    runs-on: windows-2022
+    timeout-minutes: 45
+    outputs:
+      coverage: ${{ steps.client.outputs.coverage }}
+      report: ${{ steps.client.outputs.report }}
+      package: ${{ steps.package.outputs.artifact-id }}
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Analyze and test Flutter and the Rust bridge
+        id: client
+        uses: ./.github/actions/test-client
+        with:
+          target: windows
+      - name: Build Windows x64
+        run: flutter build windows --debug --no-pub
+      - name: Test the packaged DLL
         shell: pwsh
         run: |
           $env:LOTSOFUS_TEST_LIBRARY = (Resolve-Path 'build/windows/x64/runner/Debug/lotsofus_bridge.dll').Path
           flutter test --no-pub
-      - name: Run the Windows application with its own native loader
-        if: matrix.target == 'windows'
+      # The integration test rebuilds the runner with a different entry point.
+      - name: Preserve the desktop app before the integration build
+        shell: pwsh
+        run: |
+          $source = 'build/windows/x64/runner/Debug'
+          $bundle = Join-Path $env:RUNNER_TEMP 'messenger'
+          Copy-Item -LiteralPath $source -Destination $bundle -Recurse -Exclude '*.pdb'
+          foreach ($file in 'lotsofus.exe','lotsofus_bridge.dll','flutter_windows.dll','data/flutter_assets/kernel_blob.bin') {
+            if (!(Test-Path -LiteralPath (Join-Path $bundle $file) -PathType Leaf)) { throw "Missing $file" }
+          }
+      - name: Run Messenger integration tests on Windows
         run: flutter test integration_test/bridge_test.dart -d windows --no-pub
+      - name: Upload Windows app and native libraries
+        id: package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: LotsOfUs-${{ needs.project.outputs.version }}-windows-x64-debug
+          path: ${{ runner.temp }}/messenger/
+          retention-days: 7
+          if-no-files-found: error
+
+  summary:
+    name: Checks and downloads
+    needs: [project, rust, android, windows]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out reporting scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/ci
+      - name: Show build results, downloads and coverage
+        shell: pwsh
+        env:
+          JOBS_JSON: ${{ toJSON(needs) }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          ./tools/ci/summary.ps1 -JobsJson $env:JOBS_JSON -RunUrl $env:RUN_URL >> $env:GITHUB_STEP_SUMMARY

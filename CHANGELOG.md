@@ -1,5 +1,9 @@
 # LotsOfUs changelog
 
+## Unreleased
+
+- Organized GitHub Actions into project checks, parallel platform builds and a summary with coverage and seven-day debug downloads for Android, Windows and Linux.
+
 ## 0.20.0. Messenger destinations and local search
 
 - Saved devices open Chats. Use Contacts to manage verified public cards and Settings to control recovery, local history and networking. A side rail replaces bottom navigation on wide displays.

@@ -1,0 +1,106 @@
+# Verify the workflow report with synthetic job results and disposable LCOV data.
+# No arguments. Throw on a misleading status, a broken download or a weakened check.
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$workflow = Get-Content -Raw -LiteralPath (Join-Path $root '.github/workflows/ci.yml')
+if ($workflow -notmatch '(?m)^  summary:\s*$' -or $workflow -notmatch 'GITHUB_STEP_SUMMARY') {
+    throw 'The workflow must publish a build summary.'
+}
+
+# Require Text to contain the literal Expected and throw with a short public diagnostic on mismatch.
+function Assert-Contains([string]$Text, [string]$Expected) {
+    if (!$Text.Contains($Expected)) { throw "Missing report text: $Expected" }
+}
+
+# Build a synthetic job with the supplied Package and Report artifact IDs and Coverage JSON.
+# Return the same fields as a successful GitHub Actions dependency.
+function New-JobFixture([string]$Package, [string]$Report, [string]$Coverage) {
+    return @{result='success'; outputs=@{package=$Package; report=$Report; coverage=$Coverage}}
+}
+
+# Render synthetic Jobs and return a single Markdown string without touching a live run.
+function Read-Summary([hashtable]$Jobs) {
+    $json = ConvertTo-Json -InputObject $Jobs -Depth 6 -Compress
+    return (& "$PSScriptRoot/summary.ps1" -JobsJson $json -RunUrl 'https://github.com/example/project/actions/runs/42') -join "`n"
+}
+
+$fixture = '[{"Source":"lib/","Hit":8,"Found":10,"Minimum":80}]'
+$jobs = @{
+    project = @{result='success'; outputs=@{version='1.2.3'; api='1.7.0'}}
+    rust = New-JobFixture '11' '21' '[{"Source":"core/src/sync.rs","Hit":96,"Found":100,"Minimum":95}]'
+    android = New-JobFixture '12' '22' $fixture
+    windows = New-JobFixture '13' '23' $fixture
+}
+$summary = Read-Summary $jobs
+foreach ($value in 'All checks passed','LotsOfUs 1.2.3','Client API 1.7.0','80.00%','96.00%','core/src/sync.rs','Windows','Android','Linux') {
+    Assert-Contains $summary $value
+}
+foreach ($id in 11,12,13,21,22,23) {
+    Assert-Contains $summary "https://github.com/example/project/actions/runs/42/artifacts/$id)"
+}
+$jobs.windows.outputs.package = ''
+$summary = Read-Summary $jobs
+if ($summary -match 'All checks passed|/artifacts/\)') { throw 'A missing artifact was reported as ready.' }
+$jobs.windows.outputs.package = '13'
+$jobs.android.result = 'failure'
+$jobs.windows = @{result='skipped'; outputs=@{}}
+$summary = Read-Summary $jobs
+Assert-Contains $summary 'Failed'
+Assert-Contains $summary 'Skipped'
+Assert-Contains $summary '/artifacts/22)'
+if ($summary -match 'All checks passed|/artifacts/12\)|/artifacts/13\)') {
+    throw 'Failed or skipped builds must not look ready to download.'
+}
+$jobs.project = @{result='failure'; outputs=@{}}
+$jobs.rust = @{result='cancelled'; outputs=@{}}
+$jobs.android = @{result='skipped'; outputs=@{}}
+$summary = Read-Summary $jobs
+Assert-Contains $summary 'Cancelled'
+if ($summary -match 'All checks passed|/artifacts/') { throw 'Unexpected output for an incomplete run.' }
+
+$temp = [IO.Directory]::CreateTempSubdirectory('lots-ci-')
+try {
+    $report = Join-Path $temp.FullName 'sample.lcov'
+    $output = Join-Path $temp.FullName 'result.txt'
+    $coverage = Join-Path $PSScriptRoot 'coverage.ps1'
+    foreach ($suite in 'Rust','Flutter') {
+        $limits = & $coverage -Suite $suite -List
+        $expected = if ($suite -eq 'Rust') { 23 } else { 12 }
+        if ($limits.Count -lt $expected) { throw "Missing $suite thresholds" }
+        $records = foreach ($source in $limits.Keys) {
+            $name = if ($source.EndsWith('/')) { $source + 'main.dart' } else { $source }
+            "SF:$name`nLF:100`nLH:100`nend_of_record"
+        }
+        Set-Content -LiteralPath $report -Value $records
+        Set-Content -LiteralPath $output -Value ''
+        & $coverage -Suite $suite -Report $report -OutputFile $output | Out-Null
+        $data = (Get-Content -Raw -LiteralPath $output).Trim()
+        if (!$data.StartsWith('coverage=')) { throw 'Missing coverage output' }
+        $rows = $data.Substring(9) | ConvertFrom-Json
+        if ($rows.Count -ne $limits.Count) { throw 'Incomplete coverage table' }
+        foreach ($row in $rows) {
+            if ($row.Hit -ne $row.Found -or $row.Minimum -ne $limits[$row.Source]) {
+                throw 'Incorrect line counts or threshold'
+            }
+        }
+        # Empty or corrupt coverage must not be interpreted as a zero threshold.
+        Set-Content -LiteralPath $report -Value 'SF:unrelated'
+        try {
+            & $coverage -Suite $suite -Report $report -OutputFile $output | Out-Null
+            throw 'Missing coverage was accepted'
+        } catch {
+            if ($_.Exception.Message -notlike 'Missing or invalid coverage*') { throw }
+        }
+        # A low score must fail even when the report also contains successful components.
+        Set-Content -LiteralPath $report -Value ($records -replace 'LH:100','LH:1')
+        try {
+            & $coverage -Suite $suite -Report $report -OutputFile $output | Out-Null
+            throw 'Low coverage was accepted'
+        } catch {
+            if ($_.Exception.Message -notlike 'Coverage below*') { throw }
+        }
+    }
+} finally {
+    $temp.Delete($true)
+}
+Write-Output 'Workflow summary, artifact links and coverage gates passed.'

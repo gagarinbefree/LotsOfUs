@@ -1,4 +1,7 @@
 # Verify the release metadata and the audience order in the project README.
+# Append verified application and API versions to OutputFile when supplied by Actions.
+# Write the human-readable result only after every check succeeds. Throw on a mismatch.
+param([string]$OutputFile)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 # Return the UTF-8 text of repository-relative Name or throw if the file cannot be read.
@@ -52,3 +55,6 @@ foreach ($file in 'Cargo.lock','client/rust/Cargo.lock') {
     if ((Get-ProjectText $file) -notmatch $record) { throw "API version mismatch in $file" }
 }
 Write-Output "Release documents match $version and Client API $apiVersion"
+if ($OutputFile) {
+    Add-Content -LiteralPath $OutputFile -Value @("version=$version", "api=$apiVersion") -Encoding utf8
+}

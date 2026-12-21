@@ -1,5 +1,7 @@
 # LotsOfUs 0.20.0
 
+[![Test and build LotsOfUs](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml)
+
 ## Users
 
 LotsOfUs is a prototype messenger for communities that want to keep a shared encrypted history available through outages. Each participating device can retain all journals for a chosen period or keep a complete archive. No mining or transaction fees are involved.
@@ -54,6 +56,8 @@ In either list, select **Search** and type part of a public nickname or account 
 ### Create a test account
 
 Use a disposable LotsOfUs account. You can create one offline and restore it from 24 words on Windows or Android. **Saving keys is optional.** Keep a written backup before closing the app. Never enter a wallet seed or a phrase from another service.
+
+For a test build, sign in to GitHub, open [Test and build LotsOfUs](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml?query=branch%3Amain) and choose a successful run on `main`. Its summary links to the Android APK, Windows x64 ZIP and Linux x64 command-line tools. Download within seven days. These are debug builds for disposable accounts. A new Android build can have a different debug signing key. Keep your recovery backup before changing installations.
 
 On Windows, keep the full application directory together and open `lotsofus.exe`. The app needs its matching `lotsofus_bridge.dll`. On Android, install the development APK on a test device. See the [client instructions](client/README.md) to build either version.
 
@@ -364,7 +368,7 @@ cargo test --workspace --exclude lotsofus-simulator --features lotsofus-api/stdi
 cargo llvm-cov --workspace --exclude lotsofus-simulator --features lotsofus-api/stdio --locked --lcov --output-path target/rust.lcov
 ```
 
-Use cargo-llvm-cov 0.9.4 and matching LLVM tools. Run `./tools/check-release.ps1` and `./tools/check-client-api.ps1` with PowerShell 7. The [CI workflow](.github/workflows/ci.yml) and [quality guide](QUALITY.md) specify component thresholds and platform builds.
+Use cargo-llvm-cov 0.9.4 and matching LLVM tools. Run `./tools/check-release.ps1` and `./tools/check-client-api.ps1` with PowerShell 7. The [CI workflow](.github/workflows/ci.yml) checks release metadata and the client API boundary before running three jobs in parallel. Each job tests its own build. Open **Checks and downloads** in the run summary to see the results, component coverage and LCOV reports. See [CI checks](QUALITY.md#github-actions) to reproduce them.
 
 ## Contributors
 
