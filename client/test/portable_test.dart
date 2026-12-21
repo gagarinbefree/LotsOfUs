@@ -166,7 +166,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
     await _press(tester, find.text('Robin'));
-    final download = find.byTooltip('Download .lot file');
+    final download = find.text('Download .lot file');
     device.failDownload = true;
     await _press(tester, download);
     expect(find.textContaining('Could not download'), findsOneWidget);

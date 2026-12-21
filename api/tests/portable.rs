@@ -67,10 +67,16 @@ fn segment_consistency() -> Result<(), &'static str> {
     let mut fixture = PortableSession::restore("abandon ".repeat(23) + "art")?;
     let mut outsider = PortableSession::register("unrelated")?;
     outsider.confirm()?;
-    let block = include_bytes!("../../interop/sample.bin");
-    let mut file = b"LOT\x01".to_vec();
-    file.extend_from_slice(&(block.len() as u32).to_be_bytes());
-    file.extend_from_slice(block);
+    let vectors: serde_json::Value =
+        serde_json::from_str(include_str!("../../interop/vectors.json"))
+            .map_err(|_| "invalid vectors")?;
+    let encoded = vectors["lotSegmentHex"].as_str().ok_or("missing vector")?;
+    let file = (0..encoded.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&encoded[i..i + 2], 16))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| "invalid hex")?;
+    let block = &file[8..];
     assert_eq!(outsider.import(&file)?, 1);
     assert!(outsider.conversations()?.is_empty());
     let mut broken = file.clone();
