@@ -1,6 +1,6 @@
 # LotsOfUs roadmap
 
-LotsOfUs 0.32.0 uses [Client API 1.12.0](docs/API.md). Browser sessions remain temporary.
+LotsOfUs 0.33.0 uses [Client API 1.12.0](docs/API.md). Browser sessions remain temporary.
 
 ## Priorities after 0.30.0
 
@@ -12,7 +12,7 @@ The table tracks delivery against the agreed plan. Rows without an implementatio
 |---|---|---|
 | 0.31.0, implemented | Share one invitation as text. | Preview a verified contact card and optional peer addresses. Saving a contact must never start a connection or implicitly trust an endpoint. Reject malformed input without changing saved data. |
 | 0.32.0, implemented | Scan the same invitation as a QR code. | Scanning and pasting yield identical previews. Denying camera access leaves paste available. Exclude credentials and recovery words. |
-| 0.33.0 | Start a conversation on shared Wi-Fi without Internet access. | With consent on both devices, exchange messages on an isolated LAN without a public server. Explain when local discovery is unavailable and offer manual connection. |
+| 0.33.0, implemented | Start a conversation on shared Wi-Fi without Internet access. | With consent on both devices, exchange messages on an isolated LAN without a public server. Explain when local discovery is unavailable and offer manual connection. |
 | 0.34.0 | Reconnect to approved peers without retyping addresses. | Offer a reviewed startup list and a single start action. Retry unavailable peers during the session. Stop cancels retries and reopening stays offline by default. |
 | 0.35.0 | Keep chatting through a network change. | Switch between Wi-Fi, offline mode and mobile data. Preserve drafts and reading position, resume authorized connections and verify each signed record appears once. |
 | 0.36.0 | Recover when a direct route fails. | Show the active route and try approved alternatives. Test a blocked direct path, a separately authorized relay and rejection of an unexpected peer identity. |

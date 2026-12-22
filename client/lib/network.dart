@@ -98,6 +98,8 @@ class _NetworkPageState extends State<NetworkPage> {
             ? t.relayConflict
             : error is ArchiveException && error.code == 'INVALID_ADDRESS'
             ? t.badAddress
+            : error is ArchiveException && error.code == 'MULTICAST_DENIED'
+            ? t.noMulticast
             : t.netFailure;
       });
     } finally {
@@ -174,6 +176,41 @@ class _NetworkPageState extends State<NetworkPage> {
     }
   }
 
+  /// Confirm LAN exposure and start [session] without remote seeds or automatic relays.
+  /// Resolve after start or cancellation, leaving manual dialing available.
+  Future<void> _nearby(BootstrapSession session) async {
+    final t = Strings.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        scrollable: true,
+        title: Text(t.nearby),
+        content: Text(t.nearbyConsent),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(t.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(t.nearbyStart),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await _run(
+      action: () async {
+        await session.bootstrap(
+          listen: '/ip4/0.0.0.0/tcp/0',
+          discover: true,
+          peers: const [],
+        );
+      },
+      notice: t.nearbyHint,
+    );
+  }
+
   /// Request one listener using the current switches. Complete after the
   /// session accepts the request, or propagate its fixed error to the page.
   Future<void> _start() async {
@@ -228,6 +265,7 @@ class _NetworkPageState extends State<NetworkPage> {
                 ),
               if (widget.session case final NetworkMonitor monitor)
                 NetworkActivityPanel(monitor: monitor),
+              if (_notice == t.nearbyHint) Text(t.nearbyHint),
               Text(t.networkHint),
               for (final address in state.addresses)
                 Padding(
@@ -271,6 +309,12 @@ class _NetworkPageState extends State<NetworkPage> {
                 child: Text(t.stopNetwork),
               ),
             ] else if (state != null) ...[
+              if (widget.session case final BootstrapSession session)
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : () => _nearby(session),
+                  icon: const Icon(Icons.wifi),
+                  label: Text(t.nearby),
+                ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(t.allowLan),
@@ -347,7 +391,7 @@ class _NetworkPageState extends State<NetworkPage> {
                 child: Text(t.startNetwork),
               ),
             ],
-            if (_notice case final String notice)
+            if (_notice case final String notice when notice != t.nearbyHint)
               Semantics(liveRegion: true, child: Text(notice)),
             if (_busy) const LinearProgressIndicator(),
             TextButton.icon(

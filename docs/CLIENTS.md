@@ -172,4 +172,4 @@ The card signature covers the device binding only. The optional peer addresses a
 
 For the reference vector in [vectors.json](../interop/vectors.json), concatenate `lots:1:` and `bobCardHex` literally. The result is 329 ASCII bytes. Expect `bobId`, the unchanged card and an empty array of peers. Appending a trailing pipe must fail. The [independent process tests](../interop/client-api.test.mjs) also cover a fresh journal and one ephemeral pinned endpoint.
 
-Version incompatible changes under [ADR 0003](adr/0003-independent-clients.md). Application 0.32.0, Client API 1.12.0, block 0x02, binding 0x01 and segment 0x01 evolve separately. Use test data only. Possession of the phrase gives access to available history.
+Version incompatible changes under [ADR 0003](adr/0003-independent-clients.md). Application 0.33.0, Client API 1.12.0, block 0x02, binding 0x01 and segment 0x01 evolve separately. Use test data only. Possession of the phrase gives access to available history.

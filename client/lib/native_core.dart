@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -5,6 +6,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show ExternalLibrary;
 
 import 'client_api.dart';
+import 'discovery.dart';
 import 'src/rust/api.dart' as api;
 import 'src/rust/frb_generated.dart';
 
@@ -99,7 +101,10 @@ final class _NativeSession
         TrustedPeerSession,
         RelaySession {
   /// Take ownership of the native [_session] until this route is disposed.
-  const _NativeSession(this._session);
+  _NativeSession(this._session);
+
+  /// OS multicast capability tied to the lifetime of this native listener.
+  final _discovery = Platform.isAndroid ? DiscoveryLease.android() : null;
 
   /// Sole owner of the opaque device handle.
   final api.Enrollment _session;
@@ -190,7 +195,10 @@ final class _NativeSession
 
   /// Finish after releasing the native archive lock or report an already closed archive.
   @override
-  Future<void> closeArchive() => _archive(_session.closeArchive());
+  Future<void> closeArchive() async {
+    await _archive(_session.closeArchive());
+    await _discovery?.release();
+  }
 
   /// Return the local choice without changing the saved preference.
   @override
@@ -226,11 +234,16 @@ final class _NativeSession
     required String? listen,
     required bool discover,
     required List<String> peers,
-  }) async => _network(
-    await _archive(
-      _session.bootstrap(listen: listen, discover: discover, peers: peers),
-    ),
-  );
+  }) async {
+    /// Return the listener state after the public network operation completes.
+    Future<NetworkSnapshot> bind() async => _network(
+      await _archive(
+        _session.bootstrap(listen: listen, discover: discover, peers: peers),
+      ),
+    );
+    final lease = _discovery;
+    return discover && lease != null ? lease.start(bind) : bind();
+  }
 
   /// Bind [listen] and request a reservation at [address]. Complete with
   /// local endpoints or propagate a public network error.
@@ -290,7 +303,10 @@ final class _NativeSession
 
   /// Wait for shutdown before the user can start a different listener.
   @override
-  Future<void> stopNetwork() => _archive(_session.stopNetwork());
+  Future<void> stopNetwork() async {
+    await _archive(_session.stopNetwork());
+    await _discovery?.release();
+  }
 
   /// Convert [row] into a public record without exposing generated types.
   ChatMessage _chat(api.ChatItem row) => (
@@ -379,5 +395,8 @@ final class _NativeSession
 
   /// Release the native device and any unconfirmed backup.
   @override
-  void dispose() => _session.dispose();
+  void dispose() {
+    unawaited(_discovery?.release());
+    _session.dispose();
+  }
 }

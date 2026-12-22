@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lotsofus/discovery.dart';
 import 'package:lotsofus/client_api.dart';
 import 'package:lotsofus/l10n/generated/strings.dart';
 import 'package:lotsofus/network.dart';
@@ -127,6 +128,58 @@ Future<void> _press(WidgetTester tester, String label) async {
 
 /// Register listener consent, error handling and lifecycle checks.
 void main() {
+  // A fast LAN start has a separate consent boundary and ignores remote startup preferences.
+  testWidgets(
+    'Nearby discovery requires permission and gives a manual fallback',
+    (tester) async {
+      final session = _Session();
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: const [Strings.delegate],
+          home: NetworkPage(session: session),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _press(tester, 'Use nearby Wi-Fi');
+      await _press(tester, 'Cancel');
+      expect(session.running, isFalse);
+      await _press(tester, 'Use nearby Wi-Fi');
+      await _press(tester, 'Start discovery');
+      expect(session.advertised, isTrue);
+      expect(session.seeds, isEmpty);
+      expect(session.binding, '/ip4/0.0.0.0/tcp/0');
+      expect(find.textContaining('isolated'), findsOneWidget);
+      await _press(tester, 'Stop network');
+      expect(session.running, isFalse);
+      expect(find.textContaining('isolated'), findsNothing);
+    },
+  );
+  // A multicast exception or a denied lock must not start a listener.
+  test(
+    'Discovery releases the Android multicast lock on failure and stop',
+    () async {
+      final actions = <bool>[];
+      var allow = false;
+      final lease = DiscoveryLease((value) async {
+        actions.add(value);
+        return allow;
+      });
+      await expectLater(
+        lease.start(() async => 1),
+        throwsA(isA<ArchiveException>()),
+      );
+      allow = true;
+      await expectLater(
+        lease.start<int>(() async => throw StateError('failed')),
+        throwsStateError,
+      );
+      expect(actions, [true, true, false]);
+      expect(await lease.start(() async => 7), 7);
+      await lease.release();
+      await lease.release();
+      expect(actions, [true, true, false, true, false]);
+    },
+  );
   // Exercise explicit network consent and dial outcomes without revealing diagnostics.
   testWidgets('Only a deliberate action binds beyond this device', (
     tester,

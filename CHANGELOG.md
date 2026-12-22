@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.33.0. Nearby discovery over Wi-Fi
+
+- **Nearby Wi-Fi.** On each device choose Peer network, Use nearby Wi-Fi and Start discovery. This announces your presence and listens on all IPv4 interfaces. Use a trusted network. No Internet connection or saved peer is required. If the access point isolates clients, try a verified address on a reachable network. Stop network ends discovery.
+- The nearby action calls `network.bootstrap` with discovery enabled and an empty peer list. Android requests multicast reception only for the active discovery session. Manual addressing stays available.
+
 ## 0.32.0. QR invitations
 
 - **Share by QR.** On Android or Windows, open My card, Create invitation and Show QR code. On Android choose Add contact and Scan QR code. If the camera is unavailable, choose Paste instead. Always compare the account ID before saving.

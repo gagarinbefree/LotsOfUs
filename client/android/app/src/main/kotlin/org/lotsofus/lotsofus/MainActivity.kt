@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -14,6 +15,28 @@ import io.flutter.plugin.common.MethodChannel
 
 /** Protect account setup and expose only local service controls to Flutter. */
 class MainActivity : FlutterActivity() {
+    /** Activity-local multicast reception for an active discovery listener. */
+    private var multicast: WifiManager.MulticastLock? = null
+
+    /** Acquire or release reception according to [enabled]. Return false if Wi-Fi controls are unavailable. */
+    private fun multicastEnabled(enabled: Boolean): Boolean {
+        return try {
+            if (enabled && multicast == null) {
+                val wifi = applicationContext.getSystemService(WifiManager::class.java) ?: return false
+                val lock = wifi.createMulticastLock("LotsOfUs.discovery")
+                lock.setReferenceCounted(false)
+                lock.acquire()
+                multicast = lock
+            } else if (!enabled) {
+                multicast?.release()
+                multicast = null
+            }
+            true
+        } catch (_: RuntimeException) {
+            false
+        }
+    }
+
     private var waiting: MethodChannel.Result? = null
 
     /** Restrict capture before Flutter draws, then initialize with [savedInstanceState]. */
@@ -29,6 +52,8 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "org.lotsofus/sync")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "multicast" -> result.success(multicastEnabled(call.arguments == true))
+
                     "start" -> requestStart(result)
                     "active" -> result.success(SyncService.current != null &&
                         getSystemService(NotificationManager::class.java).areNotificationsEnabled())
@@ -89,6 +114,7 @@ class MainActivity : FlutterActivity() {
     /** Stop the service when the Flutter activity and its account session go away. */
     override fun onDestroy() {
         stopSync()
+        multicastEnabled(false)
         super.onDestroy()
     }
 }

@@ -167,6 +167,8 @@ Run `cargo test --locked --workspace --exclude lotsofus-simulator --test sync --
 - Cover full and partial page cursors, substituted replies, time boundaries, unknown operations, oversized packets and independent [vectors](interop/vectors.json).
 - `npm --prefix interop test` runs [JavaScript and Rust exchange](interop/network.test.mjs) over TCP with Noise and Yamux. Check requests and publications in both directions. Measure sync and adapter coverage separately.
 
+For nearby discovery run `./tools/simulator.ps1 -Login LOGIN -CheckNode` over SSH on the dedicated Linux Docker host. The private network must show a successful comparison at both nodes. Check the Android multicast lease on startup failure, stop and archive closure. Keep real LAN and physical-device results separate.
+
 ## Integrated load tests
 
 Build the process API from the project root and run the same loopback workload as Core tests.
