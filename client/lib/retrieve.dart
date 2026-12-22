@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'chat.dart';
 import 'client_api.dart';
+import 'foreground_timer.dart';
 import 'network_activity.dart';
 import 'history.dart';
 import 'l10n/generated/strings.dart';
@@ -40,7 +41,7 @@ class RetrievePage extends StatefulWidget {
 /// Show observed progress without claiming that the network has no more records.
 class _RetrieveState extends State<RetrievePage> {
   final _endpoint = TextEditingController();
-  late final Timer _timer;
+  late final ForegroundTimer _timer;
   String? _count;
   String? _days;
   int _readable = 0;
@@ -55,7 +56,7 @@ class _RetrieveState extends State<RetrievePage> {
   void initState() {
     super.initState();
     unawaited(_read());
-    _timer = Timer.periodic(const Duration(seconds: 2), (_) {
+    _timer = ForegroundTimer(const Duration(seconds: 2), (_) {
       if (ModalRoute.of(context)?.isCurrent == true &&
           WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
         unawaited(_read());

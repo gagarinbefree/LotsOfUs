@@ -150,6 +150,8 @@ To compare versions, build the node with identical profiles on one machine. Use 
 
 Test idle comparisons with `cargo test --locked -p lotsofus-node --lib bounded_idle_comparisons`. Check first-page changes, later arrivals below the first cursor and reset on history changes. Measure both directions with the same inventory and interval.
 
+In [lifecycle tests](client/test/foreground_timer_test.dart), verify that paused timers do not fire, resume creates a single schedule and disposal prevents restart. Count service checks over two idle minutes and verify prompt polling after a change. Do not infer power consumption from timer counts.
+
 Verify [trusted addresses](api/tests/trusted.rs) with two accounts, duplicate IDs, invalid replacement, oversized files and a stopped listener after reopening. Test confirmation and cancellation in Flutter.
 
 Verify [activity reporting](docs/adr/0027-observability.md) against the stalled transfer, disconnected startup and stop. Check that offline sends do not count as remote imports. Compare public diagnostics with an independent JSON-RPC caller.

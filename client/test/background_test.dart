@@ -66,6 +66,46 @@ final class _Inbox extends Fake
 
 /// Exercise permission changes, cancellation and synthetic application lifecycle.
 void main() {
+  // Advance the clock with tester and count idle polls, activity and cancellation.
+  testWidgets(
+    'Idle background checks back off and activity restores fast polling',
+    (tester) async {
+      const channel = MethodChannel('org.lotsofus/sync');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final calls = <String>[];
+      messenger.setMockMethodCallHandler(channel, (request) async {
+        calls.add(request.method);
+        return true;
+      });
+      final inbox = _Inbox();
+      final sync = BackgroundSync(inbox, inbox, inbox);
+      addTearDown(() {
+        sync.dispose();
+        messenger.setMockMethodCallHandler(channel, null);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+      });
+      expect(await sync.start(), isTrue);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      const tick = Duration(seconds: 5);
+      for (var i = 0; i < 24; i++) {
+        await tester.pump(tick);
+      }
+      expect(calls.where((m) => m == 'active').length, 6);
+      inbox.number++;
+      await tester.pump(const Duration(seconds: 10));
+      expect(calls.where((m) => m == 'alert').length, 1);
+      await tester.pump(tick);
+      expect(calls.where((m) => m == 'active').length, 8);
+      await sync.stop();
+      final stopped = calls.length;
+      await tester.pump(const Duration(minutes: 1));
+      expect(calls.length, stopped);
+    },
+  );
+
   // Drive the service clock with tester and check that all platform calls are payload-free.
   testWidgets(
     'Only incoming activity while minimized triggers one private notification',

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'client_api.dart';
+import 'foreground_timer.dart';
 
 /// Show an observable network state without inferring global completion.
 class NetworkActivityPanel extends StatefulWidget {
@@ -33,14 +34,14 @@ class _PanelState extends State<NetworkActivityPanel> {
   bool _reading = false;
 
   /// Foreground refresh clock.
-  late final Timer _timer;
+  late final ForegroundTimer _timer;
 
   /// Sample immediately and then while visible.
   @override
   void initState() {
     super.initState();
     unawaited(_read());
-    _timer = Timer.periodic(const Duration(seconds: 3), (_) {
+    _timer = ForegroundTimer(const Duration(seconds: 3), (_) {
       if (ModalRoute.of(context)?.isCurrent == true &&
           WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
         unawaited(_read());

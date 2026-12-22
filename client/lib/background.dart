@@ -7,7 +7,7 @@ import 'client_api.dart';
 
 /// Own a single, opt-in Android service for the lifetime of an attached archive.
 /// Keep the Rust network worker in the same process. Send no data to Android.
-final class BackgroundSync extends ChangeNotifier {
+final class BackgroundSync extends ChangeNotifier with WidgetsBindingObserver {
   /// Observe [archive] and [messages] while [network] runs. Start disabled.
   BackgroundSync(this.archive, this.messages, this.network);
 
@@ -21,7 +21,9 @@ final class BackgroundSync extends ChangeNotifier {
   final NetworkSession network;
   static const _platform = MethodChannel('org.lotsofus/sync');
   Timer? _timer;
-  bool _polling = false;
+
+  /// Consecutive paused polls with unchanged inventory, capped at four.
+  int _quiet = 0;
   int _epoch = 0;
   String? _count;
   Map<String, String> _tips = {};
@@ -73,10 +75,8 @@ final class BackgroundSync extends ChangeNotifier {
       if (epoch != _epoch || !await _request('start') || epoch != _epoch) {
         return false;
       }
-      _timer = Timer.periodic(
-        const Duration(seconds: 5),
-        (_) => unawaited(_poll(epoch)),
-      );
+      WidgetsBinding.instance.addObserver(this);
+      _schedule(epoch);
       notifyListeners();
       return true;
     } on Object {
@@ -84,31 +84,51 @@ final class BackgroundSync extends ChangeNotifier {
     }
   }
 
+  /// Schedule the next poll for [epoch] only after the previous read completed.
+  void _schedule(int epoch) {
+    _timer?.cancel();
+    final seconds = const [5, 5, 10, 20, 30][_quiet];
+    _timer = Timer(Duration(seconds: seconds), () => unawaited(_poll(epoch)));
+  }
+
+  /// Reset the delay when [state] returns to the foreground.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    _quiet = 0;
+    if (_timer?.isActive ?? false) _schedule(_epoch);
+  }
+
   /// Poll once for [epoch]. Complete after one generic notification at most.
   /// A stopped listener, OS timeout or failed read ends the service.
   Future<void> _poll(int epoch) async {
-    if (_polling) return;
-    _polling = true;
+    final previous = _count;
     try {
       if (!await _request('active') ||
           !(await network.networkStatus()).running) {
         if (epoch == _epoch) await stop();
         return;
       }
-      if (await _changed(epoch) &&
-          epoch == _epoch &&
-          WidgetsBinding.instance.lifecycleState == AppLifecycleState.paused) {
+      if (epoch != _epoch) return;
+      final inbound = await _changed(epoch);
+      if (epoch != _epoch) return;
+      final paused =
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.paused;
+      _quiet = paused && previous == _count ? (_quiet + 1).clamp(0, 4) : 0;
+      if (inbound && paused) {
         if (!await _request('alert') && epoch == _epoch) await stop();
       }
     } on Object {
       if (epoch == _epoch) await stop();
     } finally {
-      _polling = false;
+      if (epoch == _epoch && enabled) _schedule(epoch);
     }
   }
 
   /// Cancel polling and forget all local references for the last snapshot.
   void _cancel() {
+    WidgetsBinding.instance.removeObserver(this);
+    _quiet = 0;
     _epoch++;
     _timer?.cancel();
     _timer = null;

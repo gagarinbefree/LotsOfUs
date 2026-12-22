@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'client_api.dart';
+import 'foreground_timer.dart';
 import 'l10n/generated/strings.dart';
 
 /// Return a short visual reference to [id]. Verification always uses the complete account ID.
@@ -20,7 +21,7 @@ String _when(BuildContext context, int seconds) {
 /// Observe archive counters only on the visible route while the app is in use.
 mixin _LiveArchive<T extends StatefulWidget> on State<T> {
   /// Cadence for lightweight snapshot reads. No plaintext is cached here.
-  Timer? _timer;
+  ForegroundTimer? _timer;
 
   /// Return whether the route can still consume an asynchronous response.
   bool get _visible =>
@@ -35,7 +36,7 @@ mixin _LiveArchive<T extends StatefulWidget> on State<T> {
     final archive = session as ArchiveSession;
     String? seen;
     var reading = false;
-    _timer = Timer.periodic(const Duration(seconds: 2), (_) async {
+    _timer = ForegroundTimer(const Duration(seconds: 2), (_) async {
       if (reading || !_visible) return;
       reading = true;
       try {

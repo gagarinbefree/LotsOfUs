@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.28.0. Reduce idle Android polling
+
+- Cancel conversation, recovery and statistics timers while the app is not resumed.
+- Space Android background notification checks up to 30 seconds apart during idle periods. Resume five-second checks on activity or foreground return. Core sync and archive formats are unchanged.
+
 ## 0.27.0. Bound repeated inventory traffic
 
 - Continue probing the newest page every ten seconds. Defer at most five unchanged tails before a full comparison.
