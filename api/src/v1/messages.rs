@@ -318,6 +318,11 @@ impl Session {
 
 /// Read verified records independently of the archive adapter.
 pub(super) trait Source {
+    /// Return whether `row` belongs to a separately rendered group. Portable clients
+    /// display the full text until they support the group profile.
+    fn grouped(&self, _row: &Message) -> bool {
+        false
+    }
     /// Return verified public cards or an archive error, without changing the address book.
     fn cards(&self) -> Result<BTreeMap<String, String>, MessageError>;
     /// Return candidate positions in descending timestamp, sequence and journal order.
@@ -328,6 +333,11 @@ pub(super) trait Source {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl Source for Session {
+    /// Return whether both endpoints of `row` are members of its validated group.
+    fn grouped(&self, row: &Message) -> bool {
+        row.text.starts_with("lots:g1:")
+            && super::Group::parse(row, &hex(self.account_id())).is_some()
+    }
     /// Read and reverify the explicitly saved public cards. Reject malformed local data.
     fn cards(&self) -> Result<BTreeMap<String, String>, MessageError> {
         let path = &self.attached()?.contacts;
@@ -399,6 +409,7 @@ pub(super) fn page(
         }
         if let Some(message) = source.message(key.2, key.1)?
             && message.account_id == id
+            && !source.grouped(&message)
             && query.is_none_or(|needle| message.text.to_lowercase().contains(needle))
         {
             result.push(message);
@@ -431,7 +442,9 @@ pub(super) fn threads(
         );
     }
     for (time, n, journal) in source.keys()? {
-        if let Some(m) = source.message(journal, n)? {
+        if let Some(m) = source.message(journal, n)?
+            && !source.grouped(&m)
+        {
             let row = rows
                 .entry(m.account_id.clone())
                 .or_insert_with(|| Conversation {

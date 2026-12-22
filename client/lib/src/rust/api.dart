@@ -106,6 +106,20 @@ abstract class Enrollment implements RustOpaqueInterface {
   /// Expose public identifiers and restrict backup access to the review step.
   Future<bool> forgetDevice({required String slot});
 
+  /// Return up to `limit` readable bodies before `before` for `name` and complete
+  /// `members`. Forward the API's fixed error for invalid identities and archives.
+  /// Expose participant operations on the same opaque client session.
+  Future<List<ChatItem>> groupMessages({
+    required String name,
+    required List<String> members,
+    String? before,
+    required int limit,
+  });
+
+  /// Return distinct group identities from readable records or a stable archive error.
+  /// Expose participant operations on the same opaque client session.
+  Future<List<GroupView>> groups();
+
   /// Return the current history choice or a fixed failure without pruning.
   /// Retention belongs to the archive and never changes remote preferences.
   Future<String> historyDays();
@@ -198,6 +212,16 @@ abstract class Enrollment implements RustOpaqueInterface {
     required String query,
     String? before,
     required int limit,
+  });
+
+  /// Send `text` with optional `nickname` to `name` and the complete roster
+  /// `members`. Return committed copy count or propagate the stable failure.
+  /// Expose participant operations on the same opaque client session.
+  Future<int> sendGroup({
+    required String name,
+    required List<String> members,
+    required String text,
+    String? nickname,
   });
 
   /// Commit `text` addressed to `card` with optional `nickname`. Return the local record
@@ -504,6 +528,28 @@ class ChatPeer {
           nickname == other.nickname &&
           timestamp == other.timestamp &&
           unread == other.unread;
+}
+
+/// Public projection of an immutable group identity.
+class GroupView {
+  /// Exact user-supplied group name.
+  final String name;
+
+  /// Sorted account identifiers including the caller.
+  final List<String> members;
+
+  const GroupView({required this.name, required this.members});
+
+  @override
+  int get hashCode => name.hashCode ^ members.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is GroupView &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          members == other.members;
 }
 
 /// Canonical policy and whole-file cleanup counts for Dart.

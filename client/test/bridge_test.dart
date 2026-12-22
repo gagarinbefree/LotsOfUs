@@ -34,7 +34,31 @@ void main() {
     final loaded = await openNativeCore(libraryPath: path);
     if (loaded == null) throw StateError('Cannot load the public API');
     core = loaded;
-    expect(core.version, '1.17.0');
+    expect(core.version, '1.18.0');
+  });
+
+  // Bind group APIs on a real library and keep all messages inside a temporary archive.
+  test('Typed group operations round trip', () async {
+    final dir = await Directory.systemTemp.createTemp('lots-group-');
+    addTearDown(() => dir.delete(recursive: true));
+    final owner = (await core.register('A'))!;
+    addTearDown(owner.dispose);
+    owner.confirm();
+    await (owner as ArchiveSession).openArchive(dir.path);
+    final chat = owner as GroupSession;
+    final members = [chat.accountId];
+    for (final name in ['B', 'C']) {
+      final contact = (await core.register(name))!;
+      addTearDown(contact.dispose);
+      final card = await (contact as MessagingSession).contactCard();
+      members.add(await chat.verifyCard(card, save: true));
+    }
+    members.sort();
+    final group = (name: 'Private', members: members);
+    expect(await chat.sendGroup(group, 'sample'), 2);
+    final row = (await chat.groups()).single;
+    expect(row.members, members);
+    expect((await chat.groupMessages(row)).single.text, 'sample');
   });
 
   // Exercise all chat calls on a real library using a disposable signed conversation.

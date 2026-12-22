@@ -220,7 +220,7 @@ test('Client API v1 rejects malformed input and authenticates a published record
   assert.equal((await raw('{')).error.code, -32700);
   assert.equal((await raw('x'.repeat(140000))).error.code, -32600);
   assert.equal((await raw('{"jsonrpc":"1.0","id":0,"method":"account.logout"}')).error.code, -32600);
-  assert.equal((await call('core.getVersion')).apiVersion, '1.17.0');
+  assert.equal((await call('core.getVersion')).apiVersion, '1.18.0');
   assert.ok((await call('core.getCapabilities')).methods.includes('account.restore'));
   assert.equal(await call('invalid.method'), 'METHOD_NOT_FOUND');
   assert.equal(await call('account.register', { name: 'wrong field' }), 'INVALID_PARAMS');
@@ -328,6 +328,64 @@ test('Two clients exchange a verified LOT record through their sessions', { time
   await second.call('account.logout');
   assert.equal((await first.call('archive.open', { root })).indexed, '1');
   await first.call('archive.close');
+});
+
+/** Exercise independent group encoding, recipient isolation and recovery from replicated blocks. */
+test('Groups bind the signed sender and the complete roster', {timeout: 90000}, async t => {
+  const root = await mkdtemp(join(tmpdir(), 'lots-groups-'));
+  t.after(() => rm(root, {recursive:true,force:true}));
+  const vector=JSON.parse(await readFile(new URL('./groups-v1.json',import.meta.url),'utf8'));
+  /** Encode ordered ids, a single-line name and a nonempty body into G1 text. */
+  const encode=(ids,name,body)=>'lots:g1:'+ids.join(',')+'\n'+name+'\n'+body;
+  assert.equal(encode(vector.members,vector.name,vector.body),vector.expected);
+  const users = [];
+  for (const nickname of ['Ann','李','Clara','Guest']) {
+    const client = await connect(t);
+    const {accountId,journalId} = await client.call('account.register',{nickname});
+    await client.call('account.confirmRecoveryPhrase');
+    const {card} = await client.call('account.getContactCard');
+    await client.call('archive.open',{root:join(root,String(users.length))});
+    users.push({client,accountId,journalId,card});
+  }
+  const [a,b,c,guest] = users;
+  const members = users.slice(0,3).map(u=>u.accountId).sort();
+  const group = {name:'旅',members};
+  const send = {...group,text:'sample'};
+  assert.equal(await a.client.call('groups.send',send),'INVALID_CARD');
+  for(const user of [b,c]) await a.client.call('contacts.verifyCard',{card:user.card,save:'true'});
+  assert.equal(await a.client.call('groups.send',{...send,members:[a.accountId,b.accountId,b.accountId]}),'INVALID_PARAMS');
+  assert.equal((await a.client.call('archive.status')).indexed,'0');
+  assert.equal(await a.client.call('groups.send',send),2);
+  assert.equal((await a.client.call('groups.messages',group)).length,1);
+  assert.equal((await a.client.call('messages.list',{accountId:b.accountId})).length,0);
+  const header = encode(members,group.name,'');
+  for(const number of ['1','2']){
+    const address = {journalId:a.journalId,number};
+    const plain = await a.client.call('messages.read',address);
+    assert.equal(plain.text===header+send.text,true);
+    const {block} = await a.client.call('archive.readBlock',address);
+    for(const user of [b,c,guest]){
+      assert.equal(await user.client.call('archive.importBlock',{block}),'stored');
+    }
+  }
+  assert.deepEqual(await guest.client.call('groups.list'),[]);
+  for(const user of [b,c]){
+    const rows = await user.client.call('groups.messages',group);
+    assert.equal(rows.length,1);
+    assert.equal(rows[0].accountId,a.accountId);
+    assert.equal(rows[0].text===send.text,true);
+    assert.deepEqual(await user.client.call('groups.messages',{...group,before:rows[0].cursor}),[]);
+    assert.deepEqual((await user.client.call('groups.list'))[0].members,members);
+  }
+  for(const user of [guest,b]){
+    const sent = await user.client.call('messages.send',{card:a.card,text:header+'response'});
+    const {block}=await user.client.call('archive.readBlock',{journalId:user.journalId,number:sent.number});
+    await a.client.call('archive.importBlock',{block});
+  }
+  const rows=await a.client.call('groups.messages',group);
+  assert.equal(rows.length,2);
+  assert.equal(rows.some(m=>m.text==='response' && m.accountId===b.accountId),true);
+  assert.equal((await a.client.call('messages.list',{accountId:guest.accountId})).length,1);
 });
 
 /** Exchange signed bytes between isolated clients and recover history without exposing words. */

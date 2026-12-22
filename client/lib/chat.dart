@@ -9,6 +9,7 @@ import 'composer.dart';
 import 'message_search.dart';
 import 'foreground_timer.dart';
 import 'invitation.dart';
+import 'groups.dart';
 import 'network_activity.dart';
 import 'peer_exchange.dart';
 import 'l10n/generated/strings.dart';
@@ -320,6 +321,17 @@ class _ConversationsState extends State<ConversationsPage>
               icon: Icon(searching ? Icons.close : Icons.search),
             ),
           if (!searching) ...[
+            if (chats && widget.session is GroupSession)
+              IconButton(
+                tooltip: 'Groups',
+                icon: const Icon(Icons.groups_outlined),
+                onPressed: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        GroupsPage(session: widget.session as GroupSession),
+                  ),
+                ),
+              ),
             if (widget.session case final PortableSession session)
               IconButton(
                 tooltip: t.importLot,

@@ -25,7 +25,7 @@ fn process_contract() -> Result<(), Box<dyn std::error::Error>> {
     };
     assert_eq!(
         call("core.getVersion", json!({}))?["result"]["apiVersion"],
-        "1.17.0"
+        "1.18.0"
     );
     assert!(call("core.getCapabilities", json!({}))?["result"]["methods"].is_array());
     assert_eq!(call("invalid", json!({}))?["error"]["code"], -32601);
@@ -223,6 +223,39 @@ fn process_contract() -> Result<(), Box<dyn std::error::Error>> {
     let id =
         call("contacts.verifyCard", json!({"card":card,"save":"true"}))?["result"]["accountId"]
             .clone();
+    assert_eq!(call("groups.list", json!({}))?["result"], json!([]));
+    let mut members = vec![
+        id.as_str().ok_or("profile")?.to_owned(),
+        "aa".repeat(32),
+        "bb".repeat(32),
+    ];
+    members.sort();
+    assert_eq!(
+        call(
+            "groups.send",
+            json!({"members":members,"name":"abc","text":"test"})
+        )?["error"]["code"],
+        -32018
+    );
+    assert_eq!(
+        call("groups.messages", json!({"name":"abc","members":members}))?["result"],
+        json!([])
+    );
+    assert_eq!(
+        call(
+            "groups.messages",
+            json!({"name":"abc","members":members,"limit":"01"})
+        )?["error"]["code"],
+        -32602
+    );
+    assert_eq!(
+        call(
+            "groups.send",
+            json!({"members":members,"name":"abc","text":"test","extra":false})
+        )?["error"]["code"],
+        -32602
+    );
+
     assert_eq!(id, profile["result"]["accountId"]);
     assert_eq!(
         call("contacts.verifyCard", json!({"card":"00"}))?["error"]["code"],

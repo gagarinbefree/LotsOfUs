@@ -389,6 +389,50 @@ impl Enrollment {
             .map_err(chat_error)
     }
 
+    /// Return distinct group identities from readable records or a stable archive error.
+    pub fn groups(&self) -> Result<Vec<GroupView>, String> {
+        self.session
+            .groups()
+            .map(|rows| {
+                rows.into_iter()
+                    .map(|g| GroupView {
+                        name: g.name,
+                        members: g.members,
+                    })
+                    .collect()
+            })
+            .map_err(chat_error)
+    }
+
+    /// Return up to `limit` readable bodies before `before` for `name` and complete
+    /// `members`. Forward the API's fixed error for invalid identities and archives.
+    pub fn group_messages(
+        &self,
+        name: String,
+        members: Vec<String>,
+        before: Option<String>,
+        limit: u32,
+    ) -> Result<Vec<ChatItem>, String> {
+        self.session
+            .group_messages(&v1::Group { name, members }, before.as_deref(), limit)
+            .map(|items| items.into_iter().map(chat_item).collect())
+            .map_err(chat_error)
+    }
+
+    /// Send `text` with optional `nickname` to `name` and the complete roster
+    /// `members`. Return committed copy count or propagate the stable failure.
+    pub fn send_group(
+        &mut self,
+        name: String,
+        members: Vec<String>,
+        text: String,
+        nickname: Option<String>,
+    ) -> Result<u32, String> {
+        self.session
+            .send_group(&v1::Group { name, members }, &text, nickname.as_deref())
+            .map_err(chat_error)
+    }
+
     /// Return local contacts and conversations or a fixed archive error.
     pub fn conversations(&self) -> Result<Vec<ChatPeer>, String> {
         self.session
@@ -406,6 +450,14 @@ impl Enrollment {
             })
             .map_err(chat_error)
     }
+}
+
+/// Public projection of an immutable group identity.
+pub struct GroupView {
+    /// Exact user-supplied group name.
+    pub name: String,
+    /// Sorted account identifiers including the caller.
+    pub members: Vec<String>,
 }
 
 /// Transport identity without addresses or message credentials.

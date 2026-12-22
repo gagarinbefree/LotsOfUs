@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.47.0. Encrypted group conversations
+
+- **Encrypted groups on Android and Windows.** Open Groups from Chats, choose two to seven saved contacts and review every member ID. Confirm recipients before sending. Use Refresh for new messages. Each recipient gets a separate encrypted block. Recipients can see the roster. A name alone cannot identify a group.
+- Client API 1.18 adds groups.list, groups.messages and groups.send. Older clients and the browser display ordinary text envelopes. See [G1](docs/CLIENTS.md#group-text-profile-g1) for the exact format. A partial write can leave some copies committed. Check history before retrying.
+
 ## 0.46.0. Replies and copying
 
 - **Replying in a direct chat.** Tap or hold a message and choose Reply. Edit the quote above your draft and press Send. Copy text puts only the selected message on the system clipboard, where other apps may read it.

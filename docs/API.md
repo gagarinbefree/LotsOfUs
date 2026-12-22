@@ -1,6 +1,6 @@
-# LotsOfUs Client API 1.17.0
+# LotsOfUs Client API 1.18.0
 
-LotsOfUs 0.46.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
+LotsOfUs 0.47.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
 
 ## Choose an adapter
 
@@ -208,6 +208,20 @@ Native API 1.15 adds `messages.markRead` (Dart `ReadingSession`). Its only input
 
 The additive `unread` field of `conversations.list` is the number of unacknowledged, retained, readable incoming records, capped at 4294967295. Older servers may omit it. A null value means progress is unavailable, including in browser sessions. Listing, searching and importing alone never acknowledge anything. Counts are private to the local device and archive.
 
+## Native group conversations
+
+API 1.18 adds a group projection for a confirmed or restored session with an open archive. Check the three capabilities before use. Rust callers pass a `v1::Group` with the exact `name` and a sorted `members` array of 3 to 8 distinct lowercase account IDs, including the caller. Follow [G1](CLIENTS.md#group-text-profile-g1). Mobile and desktop clients use `GroupSession`. The browser retains the original direct-text fallback.
+
+| Method | Parameters | Result | Rust |
+|---|---|---|---|
+| `groups.list` | None | Distinct objects with `name` and `members`, newest visible activity first | `groups` |
+| `groups.messages` | `name`, `members`, optional `limit` and `before` as for direct pages | Newest-first message array with only the body in `text` | `group_messages` |
+| `groups.send` | `name`, `members`, `text`, optional `nickname` | Integer count of locally committed recipient copies | `send_group` |
+
+Incoming `accountId` identifies the authenticated author. Outgoing history uses the first other account in roster order as its representative recipient. The full copy is available from `messages.read`. Recognized copies are excluded from native direct lists, search, unread counts and summaries. No group metadata survives beyond readable history.
+
+An invalid roster or name returns `INVALID_PARAMS`. Missing saved cards return `INVALID_CARD` before any append. The message and full G1 text must fit 1024 UTF-8 bytes or the call returns `INVALID_TEXT`. Other failures follow local messaging. After a clock, journal or storage error some copies may already exist. Reopen, inspect individual records and never retry the batch automatically. No operation implies delivery or changes contact consent.
+
 ## Local messaging
 
 Client API 1.3.0 adds six operations. Discover support for each method before use. Rust callers use `Session` and `v1::verify_card`. Dart callers use `MessagingSession` on the same account handle. All other clients can use the process. The signed record, binding, LOT and P2P formats are unchanged.
@@ -314,7 +328,7 @@ Native API 1.14 adds `network.connectRoutes` (Dart `RouteSession`). Pass only `p
 
 Each `network.peers` item now also includes `routes`, the distinct active transport labels in lexical order. The labels are `quic`, `relay` and `tcp`. A disconnected peer has an empty list. A direct upgrade may briefly show both paths. A direct connection to a relay service is distinct from a circuit to the final peer. Clients should tolerate missing or unfamiliar labels.
 
-Application 0.46.0 also searches approved alternatives promptly after the last active connection closes or a handshake returns the wrong identity. The same retry counter includes these bounded attempts. No new user permission is implied.
+Application 0.47.0 also searches approved alternatives promptly after the last active connection closes or a handshake returns the wrong identity. The same retry counter includes these bounded attempts. No new user permission is implied.
 
 For a two-route test, use one live transport ID P in `/ip4/127.0.0.1/tcp/4101/p2p/P` and `/ip4/127.0.0.1/tcp/4102/p2p/P`. Expect one peer in `network.peers`. Alternate path availability and expect both to carry verified history. An unrelated node on either address must receive no history. The [independent process tests](../interop/client-api.test.mjs) allocate temporary ports.
 

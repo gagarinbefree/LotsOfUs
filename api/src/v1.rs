@@ -18,6 +18,12 @@ mod preferences;
 #[cfg(not(target_arch = "wasm32"))]
 mod reading;
 
+/// Encrypted copies for small fixed membership groups on native archives.
+#[cfg(not(target_arch = "wasm32"))]
+mod groups;
+#[cfg(not(target_arch = "wasm32"))]
+pub use groups::Group;
+
 /// Signed contacts, local sends and participant history.
 mod messages;
 /// Temporary messaging with explicitly imported and exported LOT files.

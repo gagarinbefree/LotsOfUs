@@ -1,4 +1,4 @@
-# LotsOfUs 0.46.0
+# LotsOfUs 0.47.0
 
 [![Test and build LotsOfUs](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml)
 
@@ -20,7 +20,7 @@ Use a disposable test account. Open the link online, wait for the first download
 
 ### Native Messenger
 
-Messenger 0.46.0 opens saved accounts in **Chats**. Use **Contacts** for public cards and **Settings** for network and archive controls. **Launch is offline by default. History recovery requires a separate action.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
+Messenger 0.47.0 opens saved accounts in **Chats**. Use **Contacts** for public cards and **Settings** for network and archive controls. **Launch is offline by default. History recovery requires a separate action.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
 
 **Network statistics.** Open Peer network after starting a listener, or use the recovery screen. Choose Network statistics to inspect waiting peers, retries, traffic and the last completed comparison. Counters reset on stop. One successful comparison cannot establish global completeness or delivery.
 
@@ -66,9 +66,11 @@ Messenger 0.46.0 opens saved accounts in **Chats**. Use **Contacts** for public 
 
 **Replying in a direct chat.** Tap or hold a message and choose Reply. Edit the quote above your draft and press Send. Copy text puts only the selected message on the system clipboard, where other apps may read it.
 
+**Encrypted groups on Android and Windows.** Open Groups from Chats, choose two to seven saved contacts and review every member ID. Confirm recipients before sending. Use Refresh for new messages. Each recipient gets a separate encrypted block. Recipients can see the roster. A name alone cannot identify a group.
+
 **Large archives.** On Android and Windows, opening a local archive checks one record at a time. This reduces temporary memory use, especially with large files from older versions. The first scan still verifies every signature. Larger histories take more time and memory to index. Your history setting stays the same.
 
-**Upgrading.** You can reopen saved devices from 0.9.0 through 0.45.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
+**Upgrading.** You can reopen saved devices from 0.9.0 through 0.46.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
 
 ### When a connection stalls
 
@@ -163,7 +165,7 @@ Open **Settings** and find **Local archive** under **Saved device**. Messenger u
 
 ### After a crash or a full disk
 
-Messenger 0.46.0 prepares each native archive update in a temporary file before replacing the active part. A failure during preparation leaves the previous part available. A successful write means the message was saved locally. Delivery still requires a network path.
+Messenger 0.47.0 prepares each native archive update in a temporary file before replacing the active part. A failure during preparation leaves the previous part available. A successful write means the message was saved locally. Delivery still requires a network path.
 
 1. Free space outside the archive. Keep the saved device, encrypted files and recovery backup. Avoid reinstalling or choosing **Forget this device** while a send is pending.
 2. Restart Messenger or reopen the archive. A saved device can replay the exact encrypted message it reserved before the interruption. Check the conversation before sending again.
@@ -244,7 +246,9 @@ git clone https://github.com/gagarinbefree/LotsOfUs.git
 cd LotsOfUs
 ```
 
-### Client API 1.17.0
+### Client API 1.18.0
+
+Client API 1.18 adds groups.list, groups.messages and groups.send. Older clients and the browser display ordinary text envelopes. See [G1](docs/CLIENTS.md#group-text-profile-g1) for the exact format. A partial write can leave some copies committed. Check history before retrying.
 
 A reply is editable UTF-8 text with a single-line excerpt of up to 160 graphemes. Existing draft and message operations preserve it without a wire change. A quote is not proof of authorship.
 
@@ -334,6 +338,9 @@ Each process owns at most one live session. Calls use a request-only JSON-RPC 2.
 | `messages.send` | `card`, `text`, optional `nickname` | Committed local message. No delivery receipt |
 | `messages.read` | `journalId`, `number` | Participant message or `null` |
 | `messages.list` | `accountId`, optional `before` and `limit` | Array of messages, newest first |
+| `groups.list` | None | Native group names and complete rosters, newest first |
+| `groups.messages` | `name`, `members`, optional `before` and `limit` | Group messages with the envelope removed |
+| `groups.send` | `name`, `members`, `text`, optional `nickname` | Number of locally committed recipient copies |
 | `conversations.list` | None | Local contacts and readable threads in activity order |
 | `contacts.createInvitation` | `peers` | Native invitation text |
 | `contacts.previewInvitation` | `text` | Verified card and untrusted routes |

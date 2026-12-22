@@ -1,4 +1,4 @@
-# LotsOfUs client 0.46.0
+# LotsOfUs client 0.47.0
 
 ## Large archives
 
@@ -12,7 +12,7 @@ If a write is uncertain, make space outside the archive and reopen the saved dev
 
 Native conversations show local persistence on outgoing bubbles and sample listener activity separately while visible. A comparison can involve any peer. It never proves recipient delivery.
 
-This Flutter app is the reference client of [LotsOfUs Client API 1.17.0](../README.md#client-api-1170). The engine, API and app share one repository. The native bridge depends only on the public API crate and flutter_rust_bridge. The optional JSON process is for other clients and is never needed by Flutter.
+This Flutter app is the reference client of [LotsOfUs Client API 1.18.0](../README.md#client-api-1180). The engine, API and app share one repository. The native bridge depends only on the public API crate and flutter_rust_bridge. The optional JSON process is for other clients and is never needed by Flutter.
 
 ```text
 Widgets -> AccountCore / ClientApi -> native_core.dart -> client/rust -> lotsofus-api -> lotsofus-core
@@ -37,6 +37,8 @@ Compare the displayed public account ID with the original. Every restoration get
 ## Local messaging
 
 Choose **Contacts** or **New chat** after saving a device. Use **My card** to copy only the public binding. Use **Add contact**, **Verify**, compare the full account ID, then select **Save contact**. A confirmed public card is stored separately from LOT. Select a contact and send a local message. After reopening, select the same conversation in **Chats** and use **Load older** for earlier messages. Restored accounts choose a public nickname on first send. Warnings can block writes while readable messages stay available.
+
+In the native Chats view open **Groups**. Review the roster and independently compare every account ID before sending. Save all cards in Contacts to reply. Use Refresh to load new arrivals. Group drafts are temporary and group activity has no notification or read marker yet. See [the group contract](../docs/API.md#native-group-conversations).
 
 The [chat screens](lib/chat.dart) use `MessagingSession` for every operation. They have no direct archive or credential access. Tap or hold a bubble to copy its text or insert a reply. Reply requires a saved card and a writable composer. The app preserves any current draft and rejects quotes that would exceed 1024 UTF-8 bytes. API pages contain up to 20 items by default, newest first. The view reverses their visual order. A successful send confirms local storage only. A failed write keeps the draft on screen and an uncertain result requires a history check. See [the public API](../docs/API.md#local-messaging).
 
@@ -72,7 +74,7 @@ npm --prefix interop ci --ignore-scripts
 (cd client && flutter pub get --enforce-lockfile && flutter gen-l10n)
 node --test interop/web-assets.test.mjs
 (cd client && flutter test --platform chrome test/portable_test.dart)
-bash tools/web/build.sh 0.46.0 1.17.0
+bash tools/web/build.sh 0.47.0 1.18.0
 ```
 
 The [build script](../tools/web/build.sh) runs `flutter build web --release` for `/LotsOfUs/` with local web resources, adds the public WebAssembly bindings and checks the output in Chrome. Use a fresh build directory for each release. Serve `client/build/pages` at that path on HTTPS or localhost. See [ADR 0023](../docs/adr/0023-browser.md). Android release builds remain unsigned until the isolated signing job runs.

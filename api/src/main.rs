@@ -63,6 +63,9 @@ const METHODS: &[&str] = &[
     "messages.read",
     "messages.list",
     "conversations.list",
+    "groups.list",
+    "groups.messages",
+    "groups.send",
 ];
 
 /// A protocol error number and a constant public classification.
@@ -199,6 +202,21 @@ fn optional(params: &mut Value, key: &str) -> Result<Option<String>, Failure> {
     }
 }
 
+/// Take the complete sorted roster and name from `params` and return a typed
+/// identity or a public argument error. Session methods validate the roster.
+fn group_identity(params: &mut Value) -> Result<v1::Group, Failure> {
+    let name = optional(params, "name")?.ok_or(PARAMS)?;
+    let members = serde_json::from_value(
+        params
+            .as_object_mut()
+            .ok_or(PARAMS)?
+            .remove("members")
+            .ok_or(PARAMS)?,
+    )
+    .map_err(|_| PARAMS)?;
+    Ok(v1::Group { name, members })
+}
+
 /// Validate named `params` for messaging `method` before mutating `session`.
 /// Return the requested result or a fixed failure without logging plaintext.
 fn messaging(
@@ -246,6 +264,30 @@ fn messaging(
                 .map_err(message_failure)
         }
 
+        "groups.send" => {
+            let group = group_identity(&mut params)?;
+            let nickname = optional(&mut params, "nickname")?;
+            let text = Zeroizing::new(argument(params, "text")?);
+            Ok(json!(
+                device
+                    .send_group(&group, &text, nickname.as_deref())
+                    .map_err(message_failure)?
+            ))
+        }
+        "groups.messages" => {
+            let group = group_identity(&mut params)?;
+            let before = optional(&mut params, "before")?;
+            let size = optional(&mut params, "limit")?.unwrap_or_else(|| "20".into());
+            let limit = size.parse::<u32>().map_err(|_| PARAMS)?;
+            if limit.to_string() != size || !params.as_object().is_some_and(|p| p.is_empty()) {
+                return Err(PARAMS);
+            }
+            let rows = device
+                .group_messages(&group, before.as_deref(), limit)
+                .map_err(message_failure)?;
+            Ok(Value::Array(rows.into_iter().map(message).collect()))
+        }
+
         "messages.send" => {
             let nickname = optional(&mut params, "nickname")?;
             let text = Zeroizing::new(optional(&mut params, "text")?.ok_or(PARAMS)?);
@@ -286,6 +328,15 @@ fn messaging(
             Ok(Value::Array(rows.into_iter().map(message).collect()))
         }
         _ if !params.as_object().is_some_and(|p| p.is_empty()) => Err(PARAMS),
+        "groups.list" => Ok(Value::Array(
+            device
+                .groups()
+                .map_err(message_failure)?
+                .into_iter()
+                .map(|g| json!({"name":g.name,"members":g.members}))
+                .collect(),
+        )),
+
         "account.getContactCard" => Ok(json!({"card":device.contact_card()})),
         _ => Ok(Value::Array(
             device
@@ -314,6 +365,9 @@ fn dispatch(session: &mut Option<Session>, method: &str, params: Value) -> Resul
         | "drafts.set"
         | "messages.read"
         | "messages.list"
+        | "groups.list"
+        | "groups.messages"
+        | "groups.send"
         | "conversations.list" => messaging(session, method, params),
         "account.previewNickname" => {
             let draft = v1::preview(&argument(params, "nickname")?);

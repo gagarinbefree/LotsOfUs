@@ -1,6 +1,6 @@
 # LotsOfUs protocol 0.2
 
-In 0.46.0 the engine and console node support offline accounts, device bindings, signed blocks, [LOT v1 segments](docs/LOT.md) and [P2P v1](docs/P2P.md). The [independent client profile](docs/CLIENTS.md) specifies normative offsets, cryptographic labels and compatibility rules. See the [vectors](interop/vectors.json). Retention is configurable in Messenger and the console. Session retries and view updates are local controls. Flutter uses [Client API v1](docs/API.md) for local nickname checks, registration, recovery, optional device persistence, local archive verification and [local text messaging](docs/API.md#local-messaging). Reopening local keys preserves the original journal. Restoring from the phrase creates a new one. Local credentials and [device checkpoints](docs/adr/0014-archive-session.md) never enter LOT or P2P. A text body uses UTF-8 with the unchanged 0.2 encryption and framing. The client send limit is 1024 bytes. The [session transport](docs/API.md#peer-network) uses the same P2P v1 profile over direct connections. There has been no independent security audit.
+In 0.47.0 the engine and console node support offline accounts, device bindings, signed blocks, [LOT v1 segments](docs/LOT.md) and [P2P v1](docs/P2P.md). The [independent client profile](docs/CLIENTS.md) specifies normative offsets, cryptographic labels and compatibility rules. See the [vectors](interop/vectors.json). Retention is configurable in Messenger and the console. Session retries and view updates are local controls. Flutter uses [Client API v1](docs/API.md) for local nickname checks, registration, recovery, optional device persistence, local archive verification and [local text messaging](docs/API.md#local-messaging). Reopening local keys preserves the original journal. Restoring from the phrase creates a new one. Local credentials and [device checkpoints](docs/adr/0014-archive-session.md) never enter LOT or P2P. A text body uses UTF-8 with the unchanged 0.2 encryption and framing. The client send limit is 1024 bytes. The [session transport](docs/API.md#peer-network) uses the same P2P v1 profile over direct connections. There has been no independent security audit.
 
 ## Goals and scope
 
@@ -50,6 +50,8 @@ Write fields in table order. Unsigned integers are big-endian. The signature cov
 Total size is `176 + N + M` bytes. The private message profile includes the device binding and encrypted data in M, at least 317 bytes. An eight-byte nickname and 100 plaintext bytes yield a 601-byte block and a 605-byte segment entry. The file adds a single four-byte header. The 284-byte `opaqueBlockHex` fixture tests only outer framing and signing. It is unsuitable for a message archive.
 
 Check size bounds before allocation. Verify key authorization, signature, sequence and hash links to available neighbors. Report different signed records at the same device sequence as a conflict. Preserve the first record. Never silently choose the longest fork. Conflict proofs and UI warnings are planned. Deduplicate by hash.
+
+Native clients can carry [G1 group text](docs/CLIENTS.md#group-text-profile-g1) inside the same encrypted payload. A group send creates a separate signed record per recipient. All block, retention, LOT and replication rules remain unchanged.
 
 ## Newest-first synchronization
 

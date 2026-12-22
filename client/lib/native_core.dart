@@ -94,7 +94,7 @@ final class _NativeSession
         Registration,
         DeviceSession,
         ArchiveSession,
-        MessagingSession,
+        GroupSession,
         InvitationSession,
         HistorySession,
         NetworkMonitor,
@@ -434,6 +434,40 @@ final class _NativeSession
   }) async => (await _archive(
     _session.listMessages(account: account, before: before, limit: limit),
   )).map(_chat).toList();
+
+  /// Return authenticated group identities or a fixed archive failure.
+  @override
+  Future<List<ChatGroup>> groups() async => [
+    for (final row in await _archive(_session.groups()))
+      (name: row.name, members: row.members),
+  ];
+
+  /// Return up to [limit] bodies from [group] before [before] using the public API.
+  @override
+  Future<List<ChatMessage>> groupMessages(
+    ChatGroup group, {
+    String? before,
+    int limit = 20,
+  }) async => (await _archive(
+    _session.groupMessages(
+      name: group.name,
+      members: group.members,
+      before: before,
+      limit: limit,
+    ),
+  )).map(_chat).toList();
+
+  /// Commit [text] in [group] using optional [nickname] and return the copy count.
+  @override
+  Future<int> sendGroup(ChatGroup group, String text, {String? nickname}) =>
+      _archive(
+        _session.sendGroup(
+          name: group.name,
+          members: group.members,
+          text: text,
+          nickname: nickname,
+        ),
+      );
 
   /// Return peer summaries mapped to the Dart client interface.
   @override

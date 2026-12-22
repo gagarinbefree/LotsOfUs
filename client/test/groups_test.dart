@@ -1,0 +1,121 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lotsofus/client_api.dart';
+import 'package:lotsofus/groups.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Emulate a saved account with two verified contacts and no external side effects.
+final class _Session extends Fake implements GroupSession {
+  /// Return the current member's synthetic ID.
+  @override
+  String get accountId => 'c' * 64;
+
+  /// Groups appear in history only after committing at least one message.
+  final saved = <ChatGroup>[];
+  int sends = 0;
+  bool uncertain = false;
+
+  /// Return the local roster list.
+  @override
+  Future<List<ChatGroup>> groups() async => saved;
+
+  /// Return two contacts and a stranger without a card.
+  @override
+  Future<List<ChatPeer>> conversations() async => [
+    for (final n in ['a', 'b', 'd'])
+      (
+        accountId: n * 64,
+        nickname: n,
+        card: n == 'd' ? null : 'card',
+        timestamp: null,
+        unread: 0,
+      ),
+  ];
+
+  /// Return the latest example for [group] only after a write and enforce [before] and [limit].
+  @override
+  Future<List<ChatMessage>> groupMessages(
+    ChatGroup group, {
+    String? before,
+    int limit = 20,
+  }) async => [
+    if (before == null && limit > 0 && saved.contains(group))
+      (
+        accountId: 'a' * 64,
+        journalId: '0' * 64,
+        nickname: 'Alice',
+        text: 'demo',
+        number: '1',
+        cursor: 'x',
+        timestamp: 0,
+        outgoing: false,
+      ),
+  ];
+
+  /// Check [text], save [group] with optional [nickname] or simulate uncertain storage.
+  /// Return the number of copies written.
+  @override
+  Future<int> sendGroup(
+    ChatGroup group,
+    String text, {
+    String? nickname,
+  }) async {
+    sends++;
+    if (uncertain) throw const ArchiveException('ARCHIVE_UNAVAILABLE');
+    if (text.isEmpty) throw const ArchiveException('INVALID_TEXT');
+    saved.add(group);
+    return 2;
+  }
+}
+
+/// Tap the exact [label] using [tester] and await the resulting transition.
+Future<void> _tap(WidgetTester tester, String label) async {
+  await tester.tap(find.text(label));
+  await tester.pumpAndSettle();
+}
+
+/// Exercise explicit membership, separate sending and failure handling.
+void main() {
+  // Use tester to create a named group and verify the full sorted roster before sending.
+  testWidgets('Only saved contacts may enter a group', (tester) async {
+    final session = _Session();
+    await tester.pumpWidget(MaterialApp(home: GroupsPage(session: session)));
+    await tester.pumpAndSettle();
+    await _tap(tester, 'New group');
+    expect(find.text('d'), findsNothing);
+    await tester.enterText(find.byType(TextField), '旅');
+    await _tap(tester, 'a');
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+    await _tap(tester, 'b');
+    await _tap(tester, 'Review group');
+    expect(session.sends, 0);
+    await _tap(tester, 'Members (3)');
+    expect(find.text('b' * 64), findsOneWidget);
+    await _tap(tester, 'Confirm recipients');
+    await tester.enterText(find.byType(TextField), 'demo');
+    await _tap(tester, 'Send');
+    expect(session.saved.single.members, ['a' * 64, 'b' * 64, 'c' * 64]);
+    expect(find.text('demo'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await _tap(tester, '旅');
+    expect(find.text('demo'), findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+    await _tap(tester, 'Members (3)');
+    await _tap(tester, 'Confirm recipients');
+    session.uncertain = true;
+    await tester.enterText(find.byType(TextField), 'pending');
+    await _tap(tester, 'Send');
+    expect(find.text('pending'), findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+    expect(session.sends, 2);
+  });
+}

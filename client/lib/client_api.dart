@@ -134,6 +134,27 @@ abstract interface class InvitationSession {
   Future<Invitation> previewInvitation(String text);
 }
 
+/// Full group identity, including this device's account in the canonical roster.
+typedef ChatGroup = ({String name, List<String> members});
+
+/// Native group operations. A failed send may already have written some copies.
+abstract interface class GroupSession
+    implements MessagingSession, AccountSession {
+  /// Return distinct group identities in latest activity order or throw an archive error.
+  Future<List<ChatGroup>> groups();
+
+  /// Return up to [limit] messages for [group] before [before], newest first.
+  Future<List<ChatMessage>> groupMessages(
+    ChatGroup group, {
+    String? before,
+    int limit = 20,
+  });
+
+  /// Commit [text] to [group] with optional [nickname] and return the copy count.
+  /// Never retry an uncertain archive failure without reviewing local history.
+  Future<int> sendGroup(ChatGroup group, String text, {String? nickname});
+}
+
 /// Local participant operations through Client API 1.3. All failures are [ArchiveException].
 abstract interface class MessagingSession {
   /// Return this device's public contact card for intentional sharing.
