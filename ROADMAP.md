@@ -2,6 +2,29 @@
 
 LotsOfUs 0.30.0 adds repeatable integration and load checks. The temporary Flutter Web client continues to use [Client API 1.11.0](docs/API.md#browser-sessions).
 
+## Priorities after 0.30.0
+
+Network autonomy and everyday Messenger usability are the priorities. Work on both in the same releases. The first goal is for two people to exchange messages without typing network addresses, keep writing offline and catch up when an approved route becomes available. No central account server, mandatory bootstrap service or always-online participant is required. A first connection still needs a reachable peer or a shared local network.
+
+The sequence below is proposed. These features are not part of 0.30.0.
+
+| Proposed version | User outcome | Acceptance check |
+|---|---|---|
+| 0.31.0 | Share one invitation as text. | Preview a verified contact card and optional peer addresses. Saving a contact must never start a connection or implicitly trust an endpoint. Reject malformed input without changing saved data. |
+| 0.32.0 | Scan the same invitation as a QR code. | Scanning and pasting yield identical previews. Denying camera access leaves paste available. Exclude credentials and recovery words. |
+| 0.33.0 | Start a conversation on shared Wi-Fi without Internet access. | With consent on both devices, exchange messages on an isolated LAN without a public server. Explain when local discovery is unavailable and offer manual connection. |
+| 0.34.0 | Reconnect to approved peers without retyping addresses. | Offer a reviewed startup list and a single start action. Retry unavailable peers during the session. Stop cancels retries and reopening stays offline by default. |
+| 0.35.0 | Keep chatting through a network change. | Switch between Wi-Fi, offline mode and mobile data. Preserve drafts and reading position, resume authorized connections and verify each signed record appears once. |
+| 0.36.0 | Recover when a direct route fails. | Show the active route and try approved alternatives. Test a blocked direct path, a separately authorized relay and rejection of an unexpected peer identity. |
+| 0.37.0 | Know what happened to an offline message. | Distinguish local saving, waiting for a peer and synchronization activity. Never infer recipient delivery from a connection or a comparison. |
+| 0.38.0 | Find unread conversations after reconnecting. | Count newly readable incoming messages once. Preserve local reading progress across restart and duplicate imports. |
+| 0.39.0 | Resume a conversation after an interruption. | Restore drafts safely after a restart and find earlier messages within retained history. Keep private state local and avoid a disk index. |
+| 0.40.0 | Validate the full journey on real devices. | Test two phones and a separate archive with staggered availability. Record reconnection time, duplicates, traffic and battery use. Report emulator and physical results separately. |
+
+Keep contact verification, transport identity and [discovery consent](docs/adr/0019-discovery.md) separate. Explain address exposure before sharing routes. A contact alone must work for offline composition. Preserve [local peer preferences](docs/adr/0028-trusted-peers.md) and [alternate route rules](docs/adr/0031-routes.md).
+
+Expose new operations through the [public API](docs/API.md) first. Specify the invitation format for [independent clients](docs/CLIENTS.md) and verify bidirectional exchange in a second language. Continue the [quality checks](QUALITY.md) and platform builds for each release.
+
 ## First checkpoint
 
 Synthetic tests cover registration, identity recovery and reading recent incoming and outgoing records on a clean instance. The archive stores bytes without participant private keys. Checks cover independent devices, a different phrase, modified signed fields, two-way exchange and an [independent implementation](docs/CLIENTS.md). Physical device trials, field tests on filtered networks and long-duration battery testing remain open.
