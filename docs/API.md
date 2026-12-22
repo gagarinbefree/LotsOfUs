@@ -1,6 +1,6 @@
-# LotsOfUs Client API 1.9.0
+# LotsOfUs Client API 1.10.0
 
-LotsOfUs 0.25.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
+LotsOfUs 0.26.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
 
 ## Choose an adapter
 
@@ -83,6 +83,8 @@ Both public identifiers encode 32 bytes as 64 lowercase hexadecimal characters. 
 | `network.start` | Optional `listen` | Listener snapshot after binding | `start_network` |
 | `network.relay` | Pinned TCP relay `address`, optional `listen` | Local listener snapshot | `relay` |
 | `network.bootstrap` | Optional `listen`, required `discover` and `peers` | Listener snapshot | `bootstrap` |
+| `network.savedPeers` | None | Validated local addresses | `saved_peers` |
+| `network.setSavedPeers` | Array of strings `peers` | Entire saved list | `set_saved_peers` |
 | `network.statistics` | None | Counters for this listener | `network_statistics` |
 | `network.peers` | None | Array of transport identities and flags | `network_peers` |
 | `sync.status` | None | Current comparison progress | `sync_status` |
@@ -234,6 +236,16 @@ with TemporaryDirectory() as root, Client(Path("target/debug/lotsofus-api")) as 
 ```
 
 For manual exchange between two archives transfer only the signed bytes from `archive.readBlock` into `archive.importBlock`. The [Node.js tests](../interop/client-api.test.mjs) cover both directions with another codec. [ADR 0015](adr/0015-local-messaging.md) describes the recovery boundary, public address book and private credential upgrade.
+
+## Trusted peer preferences
+
+Native API 1.10 adds a local list. Check capabilities before use. An attached archive is required. The account ID and archive directory isolate each list. No list is replicated, restored from words or included in browser data.
+
+- Call `network.savedPeers` with `{}`. A missing list returns `[]`. Loading does not dial.
+- With the listener stopped, call `network.setSavedPeers` with `{"peers":[]}` to clear or supply up to 32 canonical direct TCP or QUIC endpoints in the same format as `network.bootstrap`. Include a distinct pinned identity on every line. The result is the saved array in input order. Confirm replacement with the user. An active listener returns NETWORK_RUNNING.
+- Malformed parameters return INVALID_PARAMS. Invalid, duplicate or excessive entries return INVALID_ADDRESS before replacement. Unreadable or invalid local data returns NETWORK_UNAVAILABLE. A closed archive returns ARCHIVE_CLOSED. Starting a network never reads this list implicitly.
+
+For a round-trip vector use the valid bootstrap endpoint below as the only array item, then close and reopen the same archive with the same account. The result must equal the supplied array. See the [JavaScript contract test](../interop/client-api.test.mjs) and [storage decision](adr/0028-trusted-peers.md).
 
 ## Listener statistics
 

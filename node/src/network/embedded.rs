@@ -137,6 +137,25 @@ impl Network {
         Self::launch(replica, listen, discover, peers, None)
     }
 
+    /// Validate up to 32 direct canonical `peers` with distinct transport IDs.
+    /// Return success without dialing or a fixed address error.
+    pub fn validate_peers(peers: &[String]) -> Result<(), NetworkError> {
+        if peers.len() > 32 {
+            return Err(NetworkError::Address);
+        }
+        let mut ids = std::collections::BTreeSet::new();
+        for input in peers {
+            let addr = address(input, true)?;
+            let Some(Protocol::P2p(id)) = addr.iter().last() else {
+                return Err(NetworkError::Address);
+            };
+            if addr.to_string() != *input || !ids.insert(id) {
+                return Err(NetworkError::Address);
+            }
+        }
+        Ok(())
+    }
+
     /// Reserve a circuit at pinned `endpoint` for the shared `replica` on
     /// optional `listen`. Return a worker handle or a startup failure.
     pub fn relay(

@@ -83,6 +83,8 @@ pub enum ImportResult {
 
 /// Private state kept alive exactly as long as a session owns the directory lock.
 pub(super) struct Attachment {
+    /// Local trusted addresses for this account.
+    pub(super) trusted: std::path::PathBuf,
     pub(super) contacts: std::path::PathBuf,
     pub(super) network: Option<Network>,
     pub(super) replica: Arc<Mutex<Replica>>,
@@ -126,6 +128,7 @@ impl Session {
         let state = self.device.recover_append(&mut disk)?;
         let replica = Replica::attach(disk, now())?;
         self.archive = Some(Attachment {
+            trusted: root.join(format!("trusted-{}.peers", super::hex(self.account_id()))),
             contacts: root.join(format!("contacts-{}.cards", super::hex(self.account_id()))),
             policy: replica.history(),
             cleaned: 0,

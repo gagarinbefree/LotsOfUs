@@ -169,6 +169,15 @@ typedef NetworkActivity = ({
   List<PeerState> peers,
 });
 
+/// Optional Client API 1.10 offline address book for a single account and archive.
+abstract interface class TrustedPeerSession {
+  /// Return saved direct endpoints without starting a connection.
+  Future<List<String>> savedPeers();
+
+  /// Replace all trusted [peers] while stopped. Return the list or throw [ArchiveException].
+  Future<List<String>> setSavedPeers(List<String> peers);
+}
+
 /// Optional Client API 1.9 diagnostics.
 abstract interface class NetworkMonitor {
   /// Return listener activity or throw an archive or worker error.

@@ -451,6 +451,16 @@ impl Enrollment {
             .map_err(network_error)
     }
 
+    /// Return trusted endpoints without dialing, or a fixed archive error.
+    pub fn saved_peers(&self) -> Result<Vec<String>, String> {
+        self.session.saved_peers().map_err(network_error)
+    }
+
+    /// Replace local `peers` while stopped. Return accepted endpoints or a fixed error.
+    pub fn set_saved_peers(&mut self, peers: Vec<String>) -> Result<Vec<String>, String> {
+        self.session.set_saved_peers(&peers).map_err(network_error)
+    }
+
     /// Return a consistent diagnostic sample or a fixed archive or worker error.
     pub fn network_activity(&self) -> Result<ActivityView, String> {
         let data = self.session.network_activity().map_err(network_error)?;

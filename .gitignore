@@ -5,6 +5,7 @@
 *.profraw
 *.profdata
 *.lot
+*.peers
 .lot-stage-*
 .lot-archive.lock
 history-days

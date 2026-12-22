@@ -127,16 +127,59 @@ class _NetworkPageState extends State<NetworkPage> {
     await widget.session.stopNetwork();
   }
 
+  /// Return the nonblank lines of the current form in the user's order.
+  List<String> _entries() => _seeds.text
+      .split('\n')
+      .map((line) => line.trim())
+      .where((line) => line.isNotEmpty)
+      .toList();
+
+  /// Read [book] into the draft without dialing. Complete after the field updates.
+  Future<void> _load(TrustedPeerSession book) async {
+    final peers = await book.savedPeers();
+    if (mounted) _seeds.text = peers.join('\n');
+  }
+
+  /// Ask before replacing [book]. Complete after cancellation or reporting the write.
+  Future<void> _save(TrustedPeerSession book) async {
+    final peers = _entries();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          peers.isEmpty ? 'Clear saved peers?' : 'Replace saved peers?',
+        ),
+        content: const Text(
+          'Only save addresses you have verified. This replaces the local list for this account. Addresses are stored in plain text and never shared by sync. No connection will start.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(peers.isEmpty ? 'Clear' : 'Save'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      await _run(
+        action: () async {
+          await book.setSavedPeers(peers);
+        },
+        notice: peers.isEmpty ? 'Saved peers cleared.' : 'Peers saved.',
+      );
+    }
+  }
+
   /// Request one listener using the current switches. Complete after the
   /// session accepts the request, or propagate its fixed error to the page.
   Future<void> _start() async {
     final session = widget.session;
     final listen = _external ? '/ip4/0.0.0.0/tcp/0' : null;
-    final peers = _seeds.text
-        .split('\n')
-        .map((line) => line.trim())
-        .where((line) => line.isNotEmpty)
-        .toList();
+    final peers = _entries();
     if (session is RelaySession && _relay.text.trim().isNotEmpty) {
       if (_discover || peers.isNotEmpty) {
         throw const ArchiveException('RELAY_CONFLICT');
@@ -266,6 +309,21 @@ class _NetworkPageState extends State<NetworkPage> {
                     border: const OutlineInputBorder(),
                   ),
                 ),
+                if (widget.session case final TrustedPeerSession book)
+                  Wrap(
+                    children: [
+                      TextButton(
+                        onPressed: _busy
+                            ? null
+                            : () => _run(action: () => _load(book)),
+                        child: const Text('Load saved peers'),
+                      ),
+                      TextButton(
+                        onPressed: _busy ? null : () => _save(book),
+                        child: const Text('Save startup list'),
+                      ),
+                    ],
+                  ),
                 const SizedBox(height: 12),
               ],
               if (widget.session is RelaySession) ...[

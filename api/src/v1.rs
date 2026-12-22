@@ -15,6 +15,9 @@ pub use portable::PortableSession;
 /// Opt-in networking over the attached session archive.
 #[cfg(not(target_arch = "wasm32"))]
 mod network;
+/// Local transport preferences with explicit startup consent.
+#[cfg(not(target_arch = "wasm32"))]
+mod trusted;
 #[cfg(not(target_arch = "wasm32"))]
 pub use archive::{ArchiveFailure, ArchiveStatus, Checkpoint, ImportResult};
 pub use messages::{Conversation, Message, MessageError, hex, verify_card};

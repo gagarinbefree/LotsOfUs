@@ -32,6 +32,8 @@ const METHODS: &[&str] = &[
     "network.dial",
     "network.connect",
     "network.status",
+    "network.savedPeers",
+    "network.setSavedPeers",
     "network.statistics",
     "network.peers",
     "sync.status",
@@ -268,11 +270,18 @@ fn dispatch(session: &mut Option<Session>, method: &str, params: Value) -> Resul
             Ok(json!({"name":draft.name,"tooLong":draft.too_long}))
         }
         "messages.verifiedNickname" => inspect(&argument(params, "block")?),
-        "network.relay" | "network.bootstrap" | "network.start" | "network.connect"
-        | "network.dial" | "network.status" | "network.stop" | "network.statistics"
-        | "network.peers" | "sync.status" => {
-            networking(session.as_mut().ok_or(EMPTY)?, method, params)
-        }
+        "network.relay"
+        | "network.bootstrap"
+        | "network.start"
+        | "network.connect"
+        | "network.dial"
+        | "network.status"
+        | "network.stop"
+        | "network.statistics"
+        | "network.peers"
+        | "sync.status"
+        | "network.savedPeers"
+        | "network.setSavedPeers" => networking(session.as_mut().ok_or(EMPTY)?, method, params),
         "history.get" | "history.set" | "history.maintain" => {
             history(session.as_mut().ok_or(EMPTY)?, method, params)
         }
@@ -439,6 +448,13 @@ fn main() -> std::process::ExitCode {
 /// acknowledgement or fixed error without transport diagnostics.
 fn networking(session: &mut Session, method: &str, mut params: Value) -> Result<Value, Failure> {
     let outcome = match method {
+        "network.savedPeers" if params==json!({}) => session.saved_peers().map(|list|json!(list)),
+        "network.setSavedPeers" => {
+            let fields=params.as_object_mut().ok_or(PARAMS)?;
+            let peers:Vec<String>=serde_json::from_value(fields.remove("peers").ok_or(PARAMS)?).map_err(|_|PARAMS)?;
+            if !fields.is_empty(){return Err(PARAMS);}
+            session.set_saved_peers(&peers).map(|list|json!(list))
+        }
         "network.statistics" if params == json!({}) => session.network_statistics().map(|s| json!({
             "connected":s.connected, "waiting":s.waiting, "sentBytes":s.sent_bytes.to_string(),
             "receivedBytes":s.received_bytes.to_string(), "sentBlocks":s.sent_blocks.to_string(),

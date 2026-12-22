@@ -95,6 +95,7 @@ final class _NativeSession
         MessagingSession,
         HistorySession,
         NetworkMonitor,
+        TrustedPeerSession,
         RelaySession {
   /// Take ownership of the native [_session] until this route is disposed.
   const _NativeSession(this._session);
@@ -239,6 +240,15 @@ final class _NativeSession
   }) async => _network(
     await _archive(_session.relay(listen: listen, address: address)),
   );
+
+  /// Return the account's verified address list without enabling the network.
+  @override
+  Future<List<String>> savedPeers() => _archive(_session.savedPeers());
+
+  /// Persist confirmed [peers] and return the validated list or a fixed failure.
+  @override
+  Future<List<String>> setSavedPeers(List<String> peers) =>
+      _archive(_session.setSavedPeers(peers: peers));
 
   /// Return public listener counters and transport flags or propagate an archive error.
   @override

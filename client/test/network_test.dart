@@ -5,7 +5,19 @@ import 'package:lotsofus/network.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Simulate a listener without real network access.
-final class _Session implements RelaySession, NetworkMonitor {
+final class _Session
+    implements RelaySession, NetworkMonitor, TrustedPeerSession {
+  /// Current in-memory test preference.
+  List<String> saved = ['node'];
+
+  /// Return the test list without dialing.
+  @override
+  Future<List<String>> savedPeers() async => saved;
+
+  /// Save [peers] for later and return the validated addresses.
+  @override
+  Future<List<String>> setSavedPeers(List<String> peers) async => saved = peers;
+
   /// Return public test statistics for a connected peer or a waiting target.
   @override
   Future<NetworkActivity> networkActivity() async => (
@@ -128,6 +140,21 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(session.running, isFalse);
+    await _press(tester, 'Load saved peers');
+    expect(find.text('node'), findsOneWidget);
+    final field = find.byKey(const ValueKey('bootstrap'));
+    await tester.enterText(field, 'replacement');
+    await _press(tester, 'Save startup list');
+    await _press(tester, 'Cancel');
+    expect(session.saved, ['node']);
+    await _press(tester, 'Save startup list');
+    await _press(tester, 'Save');
+    expect(session.saved, ['replacement']);
+    expect(session.running, isFalse);
+    await tester.enterText(field, '');
+    await _press(tester, 'Save startup list');
+    await _press(tester, 'Clear');
+    expect(session.saved, isEmpty);
     await _press(tester, 'Start network');
     expect(session.binding, isNull);
     expect(find.text('endpoint'), findsOneWidget);

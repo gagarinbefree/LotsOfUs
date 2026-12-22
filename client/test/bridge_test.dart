@@ -34,7 +34,7 @@ void main() {
     final loaded = await openNativeCore(libraryPath: path);
     if (loaded == null) throw StateError('Cannot load the public API');
     core = loaded;
-    expect(core.version, '1.9.0');
+    expect(core.version, '1.10.0');
   });
 
   // Exercise all chat calls on a real library using a disposable signed conversation.
@@ -61,6 +61,9 @@ void main() {
     await history.setHistory('all');
     final network = a as NetworkSession;
     expect((await network.networkStatus()).running, isFalse);
+    final book = a as TrustedPeerSession;
+    expect(await book.savedPeers(), isEmpty);
+    expect(await book.setSavedPeers([]), isEmpty);
     expect((await network.startNetwork()).addresses, isNotEmpty);
     final monitor = a as NetworkMonitor;
     final activity = await monitor.networkActivity();

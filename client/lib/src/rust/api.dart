@@ -159,6 +159,10 @@ abstract class Enrollment implements RustOpaqueInterface {
   /// Expose public identifiers and restrict backup access to the review step.
   String? reveal();
 
+  /// Return trusted endpoints without dialing, or a fixed archive error.
+  /// Network operations use only the public session API.
+  Future<List<String>> savedPeers();
+
   /// Commit `text` addressed to `card` with optional `nickname`. Return the local record
   /// after durable storage or a stable failure without any plaintext.
   /// Expose participant operations on the same opaque client session.
@@ -171,6 +175,10 @@ abstract class Enrollment implements RustOpaqueInterface {
   /// Apply confirmed `days` locally. Return cleanup counts or a fixed validation or storage error.
   /// Retention belongs to the archive and never changes remote preferences.
   Future<HistoryView> setHistory({required String days});
+
+  /// Replace local `peers` while stopped. Return accepted endpoints or a fixed error.
+  /// Network operations use only the public session API.
+  Future<List<String>> setSavedPeers({required List<String> peers});
 
   /// Start listening on optional `listen`. Return bound endpoints or a fixed failure.
   /// Network operations use only the public session API.

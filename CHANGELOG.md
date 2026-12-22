@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.26.0. Local trusted peer lists
+
+- Save up to 32 direct endpoints per account and archive after confirmation. Loading the list fills the startup form without starting the listener.
+- Add native Client API 1.10.0 methods for reading and replacing the list. No migration or wire changes.
+
 ## 0.25.0. Listener statistics and sync progress
 
 - Inspect active comparisons, disconnected targets, retries, payload counters and the latest failure in Messenger.
