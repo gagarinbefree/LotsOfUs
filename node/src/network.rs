@@ -91,13 +91,15 @@ fn options(args: &[OsString]) -> Result<Options, Failure> {
 /// Combine bounded request-response, live announcements and optional multicast discovery.
 #[derive(NetworkBehaviour)]
 struct Behaviour {
+    // Derive calls handlers in field order. Reject excess connections before the
+    // request-response handler remembers a path that will never receive a close event.
+    limits: connection_limits::Behaviour,
     routes: libp2p::relay::client::Behaviour,
     identify: Toggle<libp2p::identify::Behaviour>,
     upgrade: Toggle<libp2p::dcutr::Behaviour>,
     sync: rr::Behaviour<Codec>,
     live: gossip::Behaviour,
     discovery: Toggle<mdns::tokio::Behaviour>,
-    limits: connection_limits::Behaviour,
 }
 
 /// Generate a new transport identity per start, independent of message signing keys.
@@ -156,6 +158,7 @@ fn build_with(
                     .with_max_established_per_peer(Some(if traversal { 2 } else { 1 })),
             );
             Ok(Behaviour {
+                limits,
                 routes,
                 identify: traversal.then(|| circuit::identification(key)).into(),
                 upgrade: traversal
@@ -164,7 +167,6 @@ fn build_with(
                 sync,
                 live,
                 discovery,
-                limits,
             })
         })?
         .with_swarm_config(|cfg| cfg.with_idle_connection_timeout(Duration::from_secs(60)))
@@ -752,6 +754,31 @@ mod tests {
         assert_eq!(compare(&mut server, peer, &source, &mut local)?, 1);
         server.history_changed(Cleanup::default(), &local);
         assert_eq!(compare(&mut server, peer, &source, &mut local)?, 2);
+        Ok(())
+    }
+
+    /// A rejected connection must never reserve a sync handler. Return setup errors
+    /// or success after verifying that the peer has no usable request channel.
+    #[tokio::test]
+    async fn refused_connection_leaves_no_sync_handler() -> Result<(), Failure> {
+        let mut swarm = build(false)?;
+        let behaviour = swarm.behaviour_mut();
+        behaviour.limits = connection_limits::Behaviour::new(
+            connection_limits::ConnectionLimits::default().with_max_established_per_peer(Some(0)),
+        );
+        let peer = PeerId::random();
+        let address: Multiaddr = "/ip4/127.0.0.1/tcp/4100".parse()?;
+        assert!(
+            behaviour
+                .handle_established_inbound_connection(
+                    libp2p::swarm::ConnectionId::new_unchecked(1),
+                    peer,
+                    &address,
+                    &address,
+                )
+                .is_err()
+        );
+        assert!(!behaviour.sync.is_connected(&peer));
         Ok(())
     }
 

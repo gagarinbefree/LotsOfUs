@@ -98,6 +98,7 @@ jobs:
         run: |
           node --test interop/client-api.test.mjs
           python3 -B examples/python/check_client.py target/debug/lotsofus-api
+          python3 -B examples/python/test_android_journey.py
       - name: Measure Rust line coverage
         run: cargo llvm-cov --workspace --exclude lotsofus-simulator --features lotsofus-api/stdio,lotsofus-api/browser --locked --lcov --output-path target/rust.lcov
       - name: Check component coverage thresholds

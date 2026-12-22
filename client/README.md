@@ -1,4 +1,4 @@
-# LotsOfUs client 0.39.0
+# LotsOfUs client 0.40.0
 
 ## Large archives
 
@@ -68,7 +68,7 @@ npm --prefix interop ci --ignore-scripts
 (cd client && flutter pub get --enforce-lockfile && flutter gen-l10n)
 node --test interop/web-assets.test.mjs
 (cd client && flutter test --platform chrome test/portable_test.dart)
-bash tools/web/build.sh 0.39.0 1.16.0
+bash tools/web/build.sh 0.40.0 1.16.0
 ```
 
 The [build script](../tools/web/build.sh) runs `flutter build web --release` for `/LotsOfUs/` with local web resources, adds the public WebAssembly bindings and checks the output in Chrome. Use a fresh build directory for each release. Serve `client/build/pages` at that path on HTTPS or localhost. See [ADR 0023](../docs/adr/0023-browser.md). Android release builds remain unsigned until the isolated signing job runs.
@@ -166,6 +166,10 @@ flutter drive --no-pub -d windows --driver=test_driver/integration_test.dart --t
 ```
 
 This test uses the application's own library loader. It rejects a long draft, registers a multilingual name, exercises inactive and resumed states, acknowledges the backup, remembers the test device in an isolated slot, connects to a second synthetic session using a separate archive, adds the recipient, sends through the UI, checks decrypted reception, an automatic reply display, draft preservation and the local window, recreates the application widget, checks the checkpoint and message in the reopened archive, compares both IDs and forgets the device. It then rejects an invalid checksum, restores the temporary account and compares both public IDs. Use a private test display. Do not record the screen or dump the widget tree. An APK inspection alone cannot establish that the Android runtime loaded the library.
+
+### Two-device exchange
+
+Run the [two Android emulator exercise](../docs/ANDROID-JOURNEY.md) with fresh profiles, the signed APK and a separate local API process. It covers an interruption during a session and a reply while the sender is offline. Both emulators can run in turn on a memory-constrained host.
 
 ### Android to host round trip
 

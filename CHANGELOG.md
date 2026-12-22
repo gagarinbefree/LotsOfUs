@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.40.0. Reliable reconnects and staggered Android exchange
+
+- **Reconnecting after an outage.** Keep Messenger open while an approved route comes back. An archive can reject a second connection while an earlier one is closing. This release fixes a case where that rejection blocked synchronization. There is no need to send the same message again.
+- The native node checks connection limits before registering synchronization handlers. The [two-emulator test](docs/ANDROID-JOURNEY.md) measures offline catch-up and checks the independent archive after reopening it. Client API 1.16.0 and the wire formats are unchanged.
+
 ## 0.39.0. Encrypted drafts and local message search
 
 - **Drafts and search.** Native Messenger saves drafts of up to 1,024 UTF-8 bytes separately for each contact. Reopen the same saved device and archive to continue. Drafts never travel with messages. Use **Search messages** inside a conversation to find older retained messages. Restoring from the phrase starts without drafts.
