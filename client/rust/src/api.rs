@@ -381,6 +381,8 @@ pub struct PeerView {
     pub connected: bool,
     /// Caller requested reconnection.
     pub pinned: bool,
+    /// Live transport labels without addresses.
+    pub routes: Vec<String>,
 }
 
 /// A single worker sample with decimal counters for portable clients.
@@ -513,6 +515,7 @@ impl Enrollment {
                     id: p.id,
                     connected: p.connected,
                     pinned: p.pinned,
+                    routes: p.routes.into_iter().map(str::to_owned).collect(),
                 })
                 .collect(),
         })
@@ -539,6 +542,11 @@ impl Enrollment {
     /// Retry the pinned `address` until shutdown. Return success after scheduling.
     pub fn connect(&self, address: String) -> Result<(), String> {
         self.session.connect(&address).map_err(network_error)
+    }
+
+    /// Replace approved routes for a single peer with `peers`. Return acceptance or a fixed error.
+    pub fn connect_routes(&self, peers: Vec<String>) -> Result<(), String> {
+        self.session.connect_routes(&peers).map_err(network_error)
     }
 
     /// Join the active listener and return success or a closed archive error.

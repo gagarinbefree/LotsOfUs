@@ -220,7 +220,7 @@ test('Client API v1 rejects malformed input and authenticates a published record
   assert.equal((await raw('{')).error.code, -32700);
   assert.equal((await raw('x'.repeat(140000))).error.code, -32600);
   assert.equal((await raw('{"jsonrpc":"1.0","id":0,"method":"account.logout"}')).error.code, -32600);
-  assert.equal((await call('core.getVersion')).apiVersion, '1.13.0');
+  assert.equal((await call('core.getVersion')).apiVersion, '1.14.0');
   assert.ok((await call('core.getCapabilities')).methods.includes('account.restore'));
   assert.equal(await call('invalid.method'), 'METHOD_NOT_FOUND');
   assert.equal(await call('account.register', { name: 'wrong field' }), 'INVALID_PARAMS');
@@ -460,7 +460,11 @@ test('Relay transports authenticated messages and upgrades the path', {timeout: 
     assert.ok(route.startsWith(address + '/p2p-circuit/p2p/'));
     assert.equal(await b.call('network.connect',{address:route+'/p2p-circuit'}),'INVALID_ADDRESS');
     await a.call('messages.send',{card:cards[1],text:'circuit'});
-    assert.equal(await b.call('network.connect',{address:route}),true);
+    const id = route.split('/').at(-1);
+    const blocked = '/ip4/127.0.0.1/tcp/1/p2p/' + id;
+    assert.equal(await b.call('network.connectRoutes',{peers:[address, route]}),'INVALID_ADDRESS');
+    assert.equal(await b.call('network.connectRoutes',{peers:[blocked, route, route]}),'INVALID_ADDRESS');
+    assert.equal(await b.call('network.connectRoutes',{peers:[blocked, route]}),true);
     await eventually(async () => (await b.call('archive.status')).indexed==='1');
     await b.call('messages.send',{card:cards[0],text:'return'});
     await eventually(async () => (await a.call('archive.status')).indexed==='2');
@@ -472,6 +476,7 @@ test('Relay transports authenticated messages and upgrades the path', {timeout: 
     await exit;
     await a.call('messages.send',{card:cards[1],text:'direct'});
     await eventually(async () => (await b.call('archive.status')).indexed==='3');
+    await eventually(async () => (await b.call('network.peers')).some(p => p.id === id && p.pinned && p.routes.includes('tcp')));
   } finally {
     await a.call('account.logout');
     await b.call('account.logout');

@@ -98,6 +98,7 @@ final class _NativeSession
         InvitationSession,
         HistorySession,
         NetworkMonitor,
+        RouteSession,
         NetworkRefresh,
         TrustedPeerSession,
         RelaySession {
@@ -282,10 +283,22 @@ final class _NativeSession
       sentBytes: v.sentBytes,
       retries: v.retries,
       peers: v.peers
-          .map((p) => (id: p.id, connected: p.connected, pinned: p.pinned))
+          .map(
+            (p) => (
+              id: p.id,
+              connected: p.connected,
+              pinned: p.pinned,
+              routes: p.routes,
+            ),
+          )
           .toList(),
     );
   }
+
+  /// Complete when [peers] are pinned together or throw a fixed network error.
+  @override
+  Future<void> connectRoutes(List<String> peers) =>
+      _archive(_session.connectRoutes(peers: peers));
 
   /// Complete after queuing a connectivity hint or throw a fixed network error.
   @override

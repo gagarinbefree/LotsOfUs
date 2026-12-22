@@ -78,6 +78,10 @@ abstract class Enrollment implements RustOpaqueInterface {
   /// Network operations use only the public session API.
   Future<void> connect({required String address});
 
+  /// Replace approved routes for a single peer with `peers`. Return acceptance or a fixed error.
+  /// Network operations use only the public session API.
+  Future<void> connectRoutes({required List<String> peers});
+
   /// Return the public contact card for deliberate sharing.
   /// Expose participant operations on the same opaque client session.
   Future<String> contactCard();
@@ -586,14 +590,19 @@ class PeerView {
   /// Caller requested reconnection.
   final bool pinned;
 
+  /// Live transport labels without addresses.
+  final List<String> routes;
+
   const PeerView({
     required this.id,
     required this.connected,
     required this.pinned,
+    required this.routes,
   });
 
   @override
-  int get hashCode => id.hashCode ^ connected.hashCode ^ pinned.hashCode;
+  int get hashCode =>
+      id.hashCode ^ connected.hashCode ^ pinned.hashCode ^ routes.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -602,5 +611,6 @@ class PeerView {
           runtimeType == other.runtimeType &&
           id == other.id &&
           connected == other.connected &&
-          pinned == other.pinned;
+          pinned == other.pinned &&
+          routes == other.routes;
 }

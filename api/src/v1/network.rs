@@ -107,6 +107,18 @@ impl Session {
         self.schedule(address, true)
     }
 
+    /// Replace retry routes for a single transport identity with explicit `peers`.
+    /// Return acceptance or a fixed validation, archive or worker error.
+    pub fn connect_routes(&self, peers: &[String]) -> Result<(), NetworkError> {
+        self.archive
+            .as_ref()
+            .ok_or(NetworkError::Closed)?
+            .network
+            .as_ref()
+            .ok_or(NetworkError::Stopped)?
+            .connect_routes(peers)
+    }
+
     /// Schedule `address` with optional `retry` and return the worker acknowledgement.
     fn schedule(&self, address: &str, retry: bool) -> Result<(), NetworkError> {
         self.archive

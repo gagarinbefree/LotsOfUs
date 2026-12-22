@@ -44,6 +44,17 @@ fn two_peers() -> Result<(), E> {
     b.bootstrap(None, false, std::slice::from_ref(addr))?;
     assert_eq!(b.dial("/ip4/127.0.0.1/tcp/1"), Err(E::Address));
     assert_eq!(a.connect(addr), Err(E::Unavailable));
+    assert_eq!(b.connect_routes(&[]), Err(E::Address));
+    assert_eq!(
+        b.connect_routes(&[addr.clone(), addr.clone()]),
+        Err(E::Address)
+    );
+    let tcp = format!(
+        "/ip4/127.0.0.1/tcp/1/p2p/{}",
+        addr.rsplit('/').next().ok_or(E::Address)?
+    );
+    b.connect_routes(&[tcp, addr.clone()])?;
+
     b.connect(addr)?;
     b.connect(addr)?;
     for expected in [1, 2] {
@@ -75,6 +86,7 @@ fn two_peers() -> Result<(), E> {
     let peers = b.network_peers()?;
     assert_eq!(peers.len(), 1);
     assert!(peers[0].connected && peers[0].pinned);
+    assert_eq!(peers[0].routes, ["quic"]);
     assert!(addr.ends_with(&peers[0].id));
     a.stop_network()?;
     a.stop_network()?;

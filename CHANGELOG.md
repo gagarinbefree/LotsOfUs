@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.36.0. Approved fallback routes and active transports
+
+- **Alternative routes.** On a running network select **Reconnect until stopped** and enter up to three addresses for the same peer, one per line. Put the preferred route first. A circuit works only through the relay you selected at startup. Open **Network statistics** to see TCP, QUIC or Relay for each connection.
+- Use `network.connectRoutes` to replace one retry group during a session. `network.peers` reports active transports, including overlapping paths during a direct upgrade. The wire format stays unchanged.
+
 ## 0.35.0. Retry on network changes
 
 - **Changing networks on Android.** When a default network becomes available or Messenger returns to the foreground, an active listener checks its existing routes again. Keep typing or reading while offline. A stopped listener stays stopped. Reconnection depends on a reachable peer with the same transport identity.

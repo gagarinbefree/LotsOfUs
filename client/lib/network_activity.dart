@@ -149,7 +149,17 @@ class _PanelState extends State<NetworkActivityPanel> {
           ),
           for (final peer in v.peers)
             _counter(
-              '${peer.connected ? "Connected" : "Waiting"}${peer.pinned ? " (retry enabled)" : ""}',
+              [
+                peer.connected ? 'Connected' : 'Waiting',
+                if (peer.pinned) '(retry enabled)',
+                if (peer.routes.isNotEmpty)
+                  peer.routes
+                      .map(
+                        (route) =>
+                            route == 'relay' ? 'Relay' : route.toUpperCase(),
+                      )
+                      .join(', '),
+              ].join(' '),
               peer.id,
             ),
         ],

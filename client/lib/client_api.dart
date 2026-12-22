@@ -163,7 +163,12 @@ abstract interface class NetworkSession {
 }
 
 /// Public transport identity and session flags without remote addresses.
-typedef PeerState = ({String id, bool connected, bool pinned});
+typedef PeerState = ({
+  String id,
+  bool connected,
+  bool pinned,
+  List<String> routes,
+});
 
 /// Session counters as decimal strings and live counts as integers.
 typedef NetworkActivity = ({
@@ -194,6 +199,12 @@ abstract interface class TrustedPeerSession {
 abstract interface class NetworkMonitor {
   /// Return listener activity or throw an archive or worker error.
   Future<NetworkActivity> networkActivity();
+}
+
+/// Optional native support for multiple pinned routes to one destination.
+abstract interface class RouteSession {
+  /// Replace one destination's routes with [peers] and complete on acceptance.
+  Future<void> connectRoutes(List<String> peers);
 }
 
 /// Optional early retry for an existing network session.

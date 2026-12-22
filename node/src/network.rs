@@ -190,6 +190,9 @@ struct Server {
     /// Live mDNS candidates owned only by the elected dialer.
     nearby: HashMap<PeerId, Multiaddr>,
     swarm: Swarm<Behaviour>,
+    /// Transport labels for live connections only. Keep both paths during an upgrade.
+    paths: HashMap<libp2p::swarm::ConnectionId, (PeerId, &'static str)>,
+
     /// Lifetime counters without archived identities or addresses.
     metrics: activity::Activity,
     /// First-page digest and consecutive skipped tails per live peer.
@@ -422,7 +425,24 @@ impl Server {
                 println!("listening {address}/p2p/{}", self.swarm.local_peer_id())
             }
             SwarmEvent::ListenerClosed { .. } => return Err("listener closed".into()),
-            SwarmEvent::ConnectionEstablished { peer_id, .. } => {
+            SwarmEvent::ConnectionEstablished {
+                peer_id,
+                connection_id,
+                endpoint,
+                ..
+            } => {
+                let route = if endpoint.is_relayed() {
+                    "relay"
+                } else if endpoint
+                    .get_remote_address()
+                    .iter()
+                    .any(|p| p == Protocol::QuicV1)
+                {
+                    "quic"
+                } else {
+                    "tcp"
+                };
+                self.paths.insert(connection_id, (peer_id, route));
                 if self.console {
                     println!("connected");
                 }
@@ -430,11 +450,15 @@ impl Server {
             }
             SwarmEvent::ConnectionClosed {
                 peer_id,
-                num_established: 0,
+                num_established,
+                connection_id,
                 ..
             } => {
-                self.active.remove(&peer_id);
-                self.heads.remove(&peer_id);
+                self.paths.remove(&connection_id);
+                if num_established == 0 {
+                    self.active.remove(&peer_id);
+                    self.heads.remove(&peer_id);
+                }
             }
             SwarmEvent::Behaviour(BehaviourEvent::Identify(event)) => drop(event),
             SwarmEvent::Behaviour(BehaviourEvent::Routes(event)) => {
@@ -614,6 +638,7 @@ pub async fn serve(root: &Path, args: &[OsString]) -> Result<(), Failure> {
         rotation: HashMap::new(),
         heads: HashMap::new(),
         active: HashMap::new(),
+        paths: HashMap::new(),
         metrics: activity::Activity::default(),
     };
     let mut input = commands();
@@ -710,6 +735,7 @@ mod tests {
             rotation: HashMap::new(),
             heads: HashMap::new(),
             active: HashMap::new(),
+            paths: HashMap::new(),
             metrics: activity::Activity::default(),
         };
         assert_eq!(compare(&mut server, peer, &source, &mut local)?, 19);
@@ -740,6 +766,7 @@ mod tests {
             rotation: HashMap::new(),
             heads: HashMap::new(),
             active: HashMap::new(),
+            paths: HashMap::new(),
             metrics: activity::Activity::default(),
         };
         let peer = PeerId::random();
@@ -780,6 +807,7 @@ mod tests {
             rotation: HashMap::new(),
             heads: HashMap::new(),
             active: HashMap::new(),
+            paths: HashMap::new(),
             metrics: activity::Activity::default(),
         };
         let remote = PeerId::random();

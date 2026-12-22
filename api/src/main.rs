@@ -31,6 +31,7 @@ const METHODS: &[&str] = &[
     "network.relay",
     "network.dial",
     "network.connect",
+    "network.connectRoutes",
     "network.status",
     "network.refresh",
     "contacts.createInvitation",
@@ -277,6 +278,7 @@ fn dispatch(session: &mut Option<Session>, method: &str, params: Value) -> Resul
         | "network.bootstrap"
         | "network.start"
         | "network.connect"
+        | "network.connectRoutes"
         | "network.dial"
         | "network.status"
         | "network.refresh"
@@ -458,11 +460,13 @@ fn networking(session: &mut Session, method: &str, mut params: Value) -> Result<
         "contacts.previewInvitation" => session.preview_invitation(&argument(params,"text")?).map(|view|json!({
             "accountId":view.account_id,"card":view.card,"peers":view.peers
         })),
-        "contacts.createInvitation" | "network.setSavedPeers" => {
+        "network.connectRoutes" | "contacts.createInvitation" | "network.setSavedPeers" => {
             let fields=params.as_object_mut().ok_or(PARAMS)?;
             let peers:Vec<String>=serde_json::from_value(fields.remove("peers").ok_or(PARAMS)?).map_err(|_|PARAMS)?;
             if !fields.is_empty(){return Err(PARAMS);}
-            if method == "contacts.createInvitation" {
+            if method == "network.connectRoutes" {
+                session.connect_routes(&peers).map(|()| Value::Bool(true))
+            } else if method == "contacts.createInvitation" {
                 session.create_invitation(&peers).map(|text|json!({"text":text}))
             } else {
                 session.set_saved_peers(&peers).map(|list|json!(list))
@@ -474,7 +478,7 @@ fn networking(session: &mut Session, method: &str, mut params: Value) -> Result<
             "receivedBlocks":s.received_blocks.to_string(), "retries":s.retries.to_string(), "lastError":s.last_error
         })),
         "network.peers" if params == json!({}) => session.network_peers().map(|rows|
-            Value::Array(rows.into_iter().map(|p|json!({"id":p.id,"connected":p.connected,"pinned":p.pinned})).collect())),
+            Value::Array(rows.into_iter().map(|p|json!({"id":p.id,"connected":p.connected,"pinned":p.pinned,"routes":p.routes})).collect())),
         "sync.status" if params == json!({}) => session.sync_status().map(|s| json!({
             "running":s.running,"active":s.active,"lastSuccess":s.last_success.map(|v|v.to_string())
         })),

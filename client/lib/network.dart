@@ -310,6 +310,18 @@ class _NetworkPageState extends State<NetworkPage> {
     }
   }
 
+  /// Submit only the current field and retry choice. Complete after validation and scheduling.
+  Future<void> _connect() {
+    final session = widget.session;
+    final address = _address.text.trim();
+    if (!_retry) return session.dial(address);
+    final peers = address.split('\n').map((line) => line.trim()).toList();
+    if (peers.length > 1 && session is RouteSession) {
+      return (session as RouteSession).connectRoutes(peers);
+    }
+    return (session as ReconnectSession).connect(address);
+  }
+
   /// Render explicit connection controls and selectable endpoints in [context].
   @override
   Widget build(BuildContext context) {
@@ -351,11 +363,16 @@ class _NetworkPageState extends State<NetworkPage> {
                 ),
               TextField(
                 controller: _address,
+                maxLines: _retry && widget.session is RouteSession ? 3 : 1,
                 enabled: !_busy,
                 autocorrect: false,
                 enableSuggestions: false,
                 decoration: InputDecoration(
                   labelText: t.peerAddress,
+                  helperMaxLines: 3,
+                  helperText: _retry && widget.session is RouteSession
+                      ? t.retryRoutes
+                      : null,
                   border: const OutlineInputBorder(),
                 ),
               ),
@@ -372,11 +389,7 @@ class _NetworkPageState extends State<NetworkPage> {
                 onPressed: _busy
                     ? null
                     : () => _run(
-                        action: () => _retry
-                            ? (widget.session as ReconnectSession).connect(
-                                _address.text.trim(),
-                              )
-                            : widget.session.dial(_address.text.trim()),
+                        action: _connect,
                         notice: _retry ? t.retryQueued : t.dialQueued,
                       ),
                 child: Text(t.connectPeer),

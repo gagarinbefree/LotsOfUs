@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// Simulate a listener without real network access.
 final class _Session
-    implements RelaySession, NetworkMonitor, TrustedPeerSession {
+    implements RelaySession, NetworkMonitor, TrustedPeerSession, RouteSession {
   /// Current in-memory test preference.
   List<String> saved = ['node'];
 
@@ -33,8 +33,24 @@ final class _Session
     receivedBytes: '7000',
     sentBytes: '1090',
     retries: '1',
-    peers: [(id: 'example', connected: connected, pinned: true)],
+    peers: [
+      (
+        id: 'example',
+        connected: connected,
+        pinned: true,
+        routes: connected ? ['tcp', 'relay'] : <String>[],
+      ),
+    ],
   );
+
+  /// Latest explicitly approved alternatives.
+  List<String> alternatives = [];
+
+  /// Capture [peers] for this test and complete without real dials.
+  @override
+  Future<void> connectRoutes(List<String> peers) async {
+    alternatives = peers;
+  }
 
   /// Last explicit reservation target.
   String? via;
@@ -259,11 +275,16 @@ void main() {
     await _press(tester, 'Network statistics');
     expect(find.text('Blocks received'), findsOneWidget);
     expect(find.text('example'), findsOneWidget);
+    expect(find.textContaining('TCP, Relay'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
     await _press(tester, 'Reconnect until stopped');
     await _press(tester, 'Connect');
     expect(session.retry, isTrue);
+    await _press(tester, 'Reconnect until stopped');
+    await tester.enterText(find.byType(TextField), 'primary\nbackup');
+    await _press(tester, 'Connect');
+    expect(session.alternatives, ['primary', 'backup']);
     await _press(tester, 'Refresh');
     await _press(tester, 'Stop network');
     expect(find.text('Discover nearby peers'), findsNothing);

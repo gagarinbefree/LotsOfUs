@@ -10,6 +10,8 @@ pub struct PeerState {
     pub connected: bool,
     /// The caller explicitly requested retries.
     pub pinned: bool,
+    /// Distinct authenticated transports in lexical order. Empty while disconnected.
+    pub routes: Vec<&'static str>,
 }
 
 /// Traffic counted once per application payload submitted or received.
@@ -82,6 +84,13 @@ impl Server {
                 id: id.to_string(),
                 connected,
                 pinned: pinned.contains(&id),
+                routes: self
+                    .paths
+                    .values()
+                    .filter_map(|(peer, route)| (*peer == id).then_some(*route))
+                    .collect::<std::collections::BTreeSet<_>>()
+                    .into_iter()
+                    .collect(),
             });
         }
         result

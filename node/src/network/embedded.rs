@@ -37,7 +37,8 @@ enum Command {
     Refresh,
     Status(reply::Sender<NetworkStatus>),
     Activity(reply::Sender<super::activity::Activity>),
-    Dial(Multiaddr, bool, reply::Sender<bool>),
+    Dial(Multiaddr, reply::Sender<bool>),
+    Routes(Vec<Multiaddr>, reply::Sender<bool>),
     Publish(Vec<u8>),
 }
 
@@ -244,11 +245,39 @@ impl Network {
     /// Return scheduling success or a fixed address or worker error.
     pub fn dial(&self, endpoint: &str, retry: bool) -> Result<(), NetworkError> {
         let (tx, rx) = reply::channel();
-        self.send(Command::Dial(
-            target(endpoint, self.relay.as_ref())?,
-            retry,
-            tx,
-        ))?;
+        let addr = target(endpoint, self.relay.as_ref())?;
+        self.send(if retry {
+            Command::Routes(vec![addr], tx)
+        } else {
+            Command::Dial(addr, tx)
+        })?;
+        match rx.recv_timeout(Duration::from_secs(5)) {
+            Ok(true) => Ok(()),
+            _ => Err(NetworkError::Unavailable),
+        }
+    }
+
+    /// Validate one to three distinct canonical `peers` for one destination.
+    /// Return acceptance or reject the entire list before replacing any retry target.
+    pub fn connect_routes(&self, peers: &[String]) -> Result<(), NetworkError> {
+        if !(1..=3).contains(&peers.len()) {
+            return Err(NetworkError::Address);
+        }
+        let mut routes: Vec<Multiaddr> = Vec::new();
+        for input in peers {
+            let addr = target(input, self.relay.as_ref())?;
+            if addr.to_string() != *input
+                || routes.contains(&addr)
+                || routes
+                    .first()
+                    .is_some_and(|first| first.iter().last() != addr.iter().last())
+            {
+                return Err(NetworkError::Address);
+            }
+            routes.push(addr);
+        }
+        let (tx, rx) = reply::channel();
+        self.send(Command::Routes(routes, tx))?;
         match rx.recv_timeout(Duration::from_secs(5)) {
             Ok(true) => Ok(()),
             _ => Err(NetworkError::Unavailable),
@@ -261,22 +290,23 @@ impl Network {
     }
 }
 
-/// Remember one validated `addr` per transport ID in `pins` for this `server`.
+/// Remember validated `routes` for one transport ID in `pins` for this `server`.
 /// Return false for self or a full list. A failed initial dial remains retryable.
-fn pin(server: &mut Server, pins: &mut Vec<Multiaddr>, addr: Multiaddr) -> bool {
-    let Some(Protocol::P2p(id)) = addr.iter().last() else {
+fn pin(server: &mut Server, pins: &mut Vec<Multiaddr>, routes: Vec<Multiaddr>) -> bool {
+    let Some(Protocol::P2p(id)) = routes.first().and_then(|a| a.iter().last()) else {
         return false;
     };
     if &id == server.swarm.local_peer_id() {
         return false;
     }
-    pins.retain(|p| p.iter().last() != Some(Protocol::P2p(id)));
-    if pins.len() >= 32 {
+    let other = |p: &Multiaddr| p.iter().last() != Some(Protocol::P2p(id));
+    if pins.iter().filter(|p| other(p)).count() + routes.len() > 32 {
         return false;
     }
-    pins.push(addr.clone());
+    pins.retain(other);
+    pins.extend_from_slice(&routes);
     server.rotation.remove(&id);
-    server.dial_pinned(id, vec![addr]);
+    server.dial_routes(&routes, false);
     true
 }
 
@@ -303,6 +333,7 @@ async fn run(
         rotation: HashMap::new(),
         heads: HashMap::new(),
         active: HashMap::new(),
+        paths: HashMap::new(),
         metrics: super::activity::Activity::default(),
     };
     let local = server.swarm.listen_on(addr)?;
@@ -344,13 +375,11 @@ async fn run(
                     }).collect();
                     let _=tx.send(NetworkStatus{running:true,addresses,peers:swarm.connected_peers().count() as u32});
                 }
-                Some(Command::Dial(addr, retry, tx)) => {
-                    let scheduled = if retry {
-                        pin(&mut server, &mut pins, addr)
-                    } else {
-                        server.swarm.dial(addr).is_ok()
-                    };
-                    let _ = tx.send(scheduled);
+                Some(Command::Dial(addr, tx)) => {
+                    let _ = tx.send(server.swarm.dial(addr).is_ok());
+                }
+                Some(Command::Routes(routes, tx)) => {
+                    let _ = tx.send(pin(&mut server, &mut pins, routes));
                 }
                 Some(Command::Publish(block))=>{
                     let bytes=block.len() as u64;
@@ -399,13 +428,14 @@ async fn concurrent_pins() -> Result<(), Failure> {
         rotation: HashMap::new(),
         heads: HashMap::new(),
         active: HashMap::new(),
+        paths: HashMap::new(),
         metrics: super::activity::Activity::default(),
     };
     let mut pins = Vec::new();
     let addr: Multiaddr = "/ip4/127.0.0.1/udp/12345/quic-v1".parse()?;
     let peer = addr.with(Protocol::P2p(libp2p::PeerId::random()));
-    assert!(pin(&mut server, &mut pins, peer.clone()));
-    assert!(pin(&mut server, &mut pins, peer));
+    assert!(pin(&mut server, &mut pins, vec![peer.clone()]));
+    assert!(pin(&mut server, &mut pins, vec![peer]));
     server.tick(&pins);
     assert_eq!(pins.len(), 1);
     let info = server.swarm.network_info();
