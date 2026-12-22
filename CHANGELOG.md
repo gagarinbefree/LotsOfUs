@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.43.0. Faster selection of approved alternate routes
+
+- **Automatic route search.** Approve multiple routes for the same peer. When the last connection closes or a different identity answers, the node tries another approved route promptly. If all paths fail, periodic retries continue until you stop the listener.
+- The [route policy](docs/adr/0031-routes.md) limits immediate retries to one for two routes and two for larger groups per ten seconds. Discovery and one-shot connections do not expand the approved set.
+
 ## 0.42.0. Peer address exchange in encrypted conversations
 
 - **Share peer addresses.** In a native chat, start with an empty draft. Choose up to three saved addresses and tap Insert invitation. Check the draft before sending. The recipient can select Review addresses and save verified suggestions while offline. Saving resets automatic startup. An address can reveal a private network location.

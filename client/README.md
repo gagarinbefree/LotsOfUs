@@ -1,4 +1,4 @@
-# LotsOfUs client 0.42.0
+# LotsOfUs client 0.43.0
 
 ## Large archives
 
@@ -46,6 +46,8 @@ Open **Peer network** after saving a device. Leave **Allow connections on all in
 
 Enter full addresses in **Startup peers** before starting to retry them until stop. On trusted networks **Discover nearby peers** is available only after allowing all interfaces. Enabling mDNS makes your presence visible. Stop and start again to change these settings. The optional API interface is `BootstrapSession`.
 
+Approve several direct addresses for one identity to enable automatic search among those endpoints on disconnect. An address inside a conversation is never eligible until explicitly approved.
+
 For a relayed session enter the same pinned TCP **Relay address** on both devices instead of discovery or startup peers. After starting, refresh and share the complete circuit address. Review [the privacy implications](../SECURITY.md) first.
 
 Inside a saved conversation, select Share peer addresses to prepare an encrypted invitation. Leave the composer empty before inserting it. Review addresses on the receiving side checks the sender and offers individual pins. Stop the network before saving.
@@ -70,7 +72,7 @@ npm --prefix interop ci --ignore-scripts
 (cd client && flutter pub get --enforce-lockfile && flutter gen-l10n)
 node --test interop/web-assets.test.mjs
 (cd client && flutter test --platform chrome test/portable_test.dart)
-bash tools/web/build.sh 0.42.0 1.17.0
+bash tools/web/build.sh 0.43.0 1.17.0
 ```
 
 The [build script](../tools/web/build.sh) runs `flutter build web --release` for `/LotsOfUs/` with local web resources, adds the public WebAssembly bindings and checks the output in Chrome. Use a fresh build directory for each release. Serve `client/build/pages` at that path on HTTPS or localhost. See [ADR 0023](../docs/adr/0023-browser.md). Android release builds remain unsigned until the isolated signing job runs.

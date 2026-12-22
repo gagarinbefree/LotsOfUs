@@ -1,6 +1,6 @@
 # LotsOfUs Client API 1.17.0
 
-LotsOfUs 0.42.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
+LotsOfUs 0.43.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
 
 ## Choose an adapter
 
@@ -313,6 +313,8 @@ Starting with native Client API 1.11, group distinct direct addresses for the sa
 Native API 1.14 adds `network.connectRoutes` (Dart `RouteSession`). Pass only `peers`, an ordered array of one to three distinct canonical direct or circuit addresses for the same final peer. Each circuit must use the relay explicitly selected at startup. A successful call returns `true` and replaces that identity's in-memory retry group until stop. Existing connections may remain open. Invalid addresses or mixed IDs return `INVALID_ADDRESS` before changing the group. A self target or more than 32 total pinned addresses returns `NETWORK_UNAVAILABLE`. Other errors match `network.connect`. Older callers may keep using a single address.
 
 Each `network.peers` item now also includes `routes`, the distinct active transport labels in lexical order. The labels are `quic`, `relay` and `tcp`. A disconnected peer has an empty list. A direct upgrade may briefly show both paths. A direct connection to a relay service is distinct from a circuit to the final peer. Clients should tolerate missing or unfamiliar labels.
+
+Application 0.43.0 also searches approved alternatives promptly after the last active connection closes or a handshake returns the wrong identity. The same retry counter includes these bounded attempts. No new user permission is implied.
 
 For a two-route test, use one live transport ID P in `/ip4/127.0.0.1/tcp/4101/p2p/P` and `/ip4/127.0.0.1/tcp/4102/p2p/P`. Expect one peer in `network.peers`. Alternate path availability and expect both to carry verified history. An unrelated node on either address must receive no history. The [independent process tests](../interop/client-api.test.mjs) allocate temporary ports.
 

@@ -748,8 +748,11 @@ test('An alternate cannot change the pinned identity', {timeout: 55000}, async t
     const {addresses:[unrelated]}=await other.call('network.start');
     const wrong=unrelated.split('/p2p/')[0]+'/p2p/'+real.split('/p2p/')[1];
     await b.call('messages.send',{...await a.call('account.getContactCard'),text:'test'});
+    const began=performance.now();
     await b.call('network.bootstrap',{discover:false,peers:[wrong,real]});
     await eventually(async()=> (await a.call('archive.status')).indexed==='1');
+    // A verified alternate must win before the next ten-second maintenance tick.
+    assert.ok(performance.now()-began<9000,'Route search waited for periodic maintenance');
     assert.equal((await other.call('archive.status')).indexed,'0');
     assert.equal((await other.call('network.status')).peers,0);
     const pins=await b.call('network.peers');

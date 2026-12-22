@@ -187,6 +187,35 @@ pub fn now() -> u64 {
         .as_secs()
 }
 
+/// Persistent rotation and a small burst budget for one explicitly approved identity.
+#[derive(Default)]
+struct RouteOrder {
+    /// Offset to use for the next ordered dial.
+    next: usize,
+    /// First expedited attempt in this ten-second window and attempts already used.
+    window: Option<(std::time::Instant, usize)>,
+}
+
+impl RouteOrder {
+    /// Spend one extra dial for `count` candidate routes at `now`. Return false
+    /// for single paths and after at most two quick retries in ten seconds.
+    fn allow_search(&mut self, count: usize, now: std::time::Instant) -> bool {
+        if count < 2 {
+            return false;
+        }
+        let (start, used) = self.window.get_or_insert((now, 0));
+        if now.duration_since(*start) >= Duration::from_secs(10) {
+            *start = now;
+            *used = 0;
+        }
+        if *used >= (count - 1).min(2) {
+            return false;
+        }
+        *used += 1;
+        true
+    }
+}
+
 /// Maintain one bounded pull cursor per connected peer.
 struct Server {
     /// Live mDNS candidates owned only by the elected dialer.
@@ -200,7 +229,7 @@ struct Server {
     /// First-page digest and consecutive skipped tails per live peer.
     heads: HashMap<PeerId, (blake3::Hash, u8)>,
     /// Next preferred route for each explicitly configured multi-route identity.
-    rotation: HashMap<PeerId, usize>,
+    rotation: HashMap<PeerId, RouteOrder>,
     active: HashMap<PeerId, (rr::OutboundRequestId, Pull)>,
     console: bool,
 }
@@ -460,6 +489,7 @@ impl Server {
                 if num_established == 0 {
                     self.active.remove(&peer_id);
                     self.heads.remove(&peer_id);
+                    self.search_routes(peer_id, pins);
                 }
             }
             SwarmEvent::Behaviour(BehaviourEvent::Identify(event)) => drop(event),
@@ -495,7 +525,12 @@ impl Server {
                     }
                 }
             }
-            SwarmEvent::OutgoingConnectionError { .. } => {
+            SwarmEvent::OutgoingConnectionError { peer_id, error, .. } => {
+                if let Some(peer) = peer_id
+                    && matches!(error, libp2p::swarm::DialError::WrongPeerId { .. })
+                {
+                    self.search_routes(peer, pins);
+                }
                 self.metrics.statistics.last_error = Some("dial");
                 if self.console {
                     eprintln!("connection failed");
@@ -542,6 +577,22 @@ impl Server {
         Ok(())
     }
 
+    /// Try the next approved path to `peer` after a lost connection or identity
+    /// mismatch. Only current `pins` qualify. The ordinary timer remains the fallback.
+    fn search_routes(&mut self, peer: PeerId, pins: &[Multiaddr]) {
+        let Some(order) = self.rotation.get_mut(&peer) else {
+            return;
+        };
+        let routes: Vec<_> = pins
+            .iter()
+            .filter(|address| address.iter().last() == Some(Protocol::P2p(peer)))
+            .cloned()
+            .collect();
+        if order.allow_search(routes.len(), std::time::Instant::now()) {
+            self.dial_routes(&routes, true);
+        }
+    }
+
     /// Dial only the supplied `routes` for `peer` when disconnected and idle.
     /// Return true when a new attempt was scheduled.
     fn dial_pinned(&mut self, peer: PeerId, routes: Vec<Multiaddr>) -> bool {
@@ -570,12 +621,12 @@ impl Server {
         }
         for (peer, mut routes) in groups {
             let count = routes.len();
-            let start = self.rotation.get(&peer).copied().unwrap_or_default() % count;
+            let start = self.rotation.get(&peer).map_or(0, |order| order.next) % count;
             routes.rotate_left(start);
             if self.dial_pinned(peer, routes) {
                 self.metrics.statistics.retries += u64::from(retry);
                 if count > 1 {
-                    self.rotation.insert(peer, (start + 1) % count);
+                    self.rotation.entry(peer).or_default().next = (start + 1) % count;
                 }
             }
         }
@@ -780,6 +831,22 @@ mod tests {
         );
         assert!(!behaviour.sync.is_connected(&peer));
         Ok(())
+    }
+
+    /// Verify that a candidate search has a bounded budget even with immediate failures.
+    /// Rapid failures must not keep the worker busy or affect another identity.
+    #[test]
+    fn bounded_route_search() {
+        let start = std::time::Instant::now();
+        let mut order = RouteOrder::default();
+        assert!(!order.allow_search(1, start));
+        assert!(order.allow_search(2, start));
+        assert!(!order.allow_search(2, start + Duration::from_secs(9)));
+        assert!(order.allow_search(2, start + Duration::from_secs(10)));
+        let mut other = RouteOrder::default();
+        assert!(other.allow_search(32, start));
+        assert!(other.allow_search(32, start));
+        assert!(!other.allow_search(32, start));
     }
 
     /// Check that only a current timeout for a pinned peer can retire its path.
