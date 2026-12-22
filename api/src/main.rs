@@ -36,6 +36,8 @@ const METHODS: &[&str] = &[
     "network.refresh",
     "contacts.createInvitation",
     "contacts.previewInvitation",
+    "network.startupPeers",
+    "network.setStartupPeers",
     "network.savedPeers",
     "network.setSavedPeers",
     "network.statistics",
@@ -332,6 +334,8 @@ fn dispatch(session: &mut Option<Session>, method: &str, params: Value) -> Resul
         | "sync.status"
         | "contacts.createInvitation"
         | "contacts.previewInvitation"
+        | "network.startupPeers"
+        | "network.setStartupPeers"
         | "network.savedPeers"
         | "network.setSavedPeers" => networking(session.as_mut().ok_or(EMPTY)?, method, params),
         "history.get" | "history.set" | "history.maintain" => {
@@ -500,11 +504,12 @@ fn main() -> std::process::ExitCode {
 /// acknowledgement or fixed error without transport diagnostics.
 fn networking(session: &mut Session, method: &str, mut params: Value) -> Result<Value, Failure> {
     let outcome = match method {
+        "network.startupPeers" if params==json!({}) => session.startup_peers().map(|list|json!(list)),
         "network.savedPeers" if params==json!({}) => session.saved_peers().map(|list|json!(list)),
         "contacts.previewInvitation" => session.preview_invitation(&argument(params,"text")?).map(|view|json!({
             "accountId":view.account_id,"card":view.card,"peers":view.peers
         })),
-        "network.connectRoutes" | "contacts.createInvitation" | "network.setSavedPeers" => {
+        "network.connectRoutes" | "contacts.createInvitation" | "network.setStartupPeers" | "network.setSavedPeers" => {
             let fields=params.as_object_mut().ok_or(PARAMS)?;
             let peers:Vec<String>=serde_json::from_value(fields.remove("peers").ok_or(PARAMS)?).map_err(|_|PARAMS)?;
             if !fields.is_empty(){return Err(PARAMS);}
@@ -512,6 +517,8 @@ fn networking(session: &mut Session, method: &str, mut params: Value) -> Result<
                 session.connect_routes(&peers).map(|()| Value::Bool(true))
             } else if method == "contacts.createInvitation" {
                 session.create_invitation(&peers).map(|text|json!({"text":text}))
+            } else if method == "network.setStartupPeers" {
+                session.set_startup_peers(&peers).map(|list|json!(list))
             } else {
                 session.set_saved_peers(&peers).map(|list|json!(list))
             }

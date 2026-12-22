@@ -72,7 +72,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 1835850583;
+  int get rustContentHash => 762825609;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -241,9 +241,18 @@ abstract class RustLibApi extends BaseApi {
     required List<String> peers,
   });
 
+  Future<List<String>> crateApiEnrollmentSetStartupPeers({
+    required Enrollment that,
+    required List<String> peers,
+  });
+
   Future<NetworkView> crateApiEnrollmentStartNetwork({
     required Enrollment that,
     String? listen,
+  });
+
+  Future<List<String>> crateApiEnrollmentStartupPeers({
+    required Enrollment that,
   });
 
   Future<void> crateApiEnrollmentStopNetwork({required Enrollment that});
@@ -1566,6 +1575,44 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<List<String>> crateApiEnrollmentSetStartupPeers({
+    required Enrollment that,
+    required List<String> peers,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEnrollment(
+            that,
+            serializer,
+          );
+          sse_encode_list_String(peers, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 36,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_String,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiEnrollmentSetStartupPeersConstMeta,
+        argValues: [that, peers],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiEnrollmentSetStartupPeersConstMeta =>
+      const TaskConstMeta(
+        debugName: "Enrollment_set_startup_peers",
+        argNames: ["that", "peers"],
+      );
+
+  @override
   Future<NetworkView> crateApiEnrollmentStartNetwork({
     required Enrollment that,
     String? listen,
@@ -1582,7 +1629,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 36,
+            funcId: 37,
             port: port_,
           );
         },
@@ -1604,6 +1651,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<List<String>> crateApiEnrollmentStartupPeers({
+    required Enrollment that,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEnrollment(
+            that,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 38,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_String,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiEnrollmentStartupPeersConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiEnrollmentStartupPeersConstMeta =>
+      const TaskConstMeta(
+        debugName: "Enrollment_startup_peers",
+        argNames: ["that"],
+      );
+
+  @override
   Future<void> crateApiEnrollmentStopNetwork({required Enrollment that}) {
     return handler.executeNormal(
       NormalTask(
@@ -1616,7 +1699,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 37,
+            funcId: 39,
             port: port_,
           );
         },
@@ -1656,7 +1739,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 38,
+            funcId: 40,
             port: port_,
           );
         },
@@ -1683,7 +1766,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 39)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 41)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -1709,7 +1792,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 40,
+            funcId: 42,
             port: port_,
           );
         },
@@ -1735,7 +1818,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(input, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 41)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 43)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_nickname_preview,
@@ -1761,7 +1844,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 42,
+            funcId: 44,
             port: port_,
           );
         },
@@ -1790,7 +1873,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 43,
+            funcId: 45,
             port: port_,
           );
         },
@@ -1822,7 +1905,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 44,
+              funcId: 46,
               port: port_,
             );
           },
@@ -3259,10 +3342,22 @@ class EnrollmentImpl extends RustOpaque implements Enrollment {
       .api
       .crateApiEnrollmentSetSavedPeers(that: this, peers: peers);
 
+  /// Record launch consent for `peers` and return the validated list or a fixed failure.
+  /// Network operations use only the public session API.
+  Future<List<String>> setStartupPeers({required List<String> peers}) => RustLib
+      .instance
+      .api
+      .crateApiEnrollmentSetStartupPeers(that: this, peers: peers);
+
   /// Start listening on optional `listen`. Return bound endpoints or a fixed failure.
   /// Network operations use only the public session API.
   Future<NetworkView> startNetwork({String? listen}) => RustLib.instance.api
       .crateApiEnrollmentStartNetwork(that: this, listen: listen);
+
+  /// Return exactly the authorized launch endpoints or a fixed archive error.
+  /// Network operations use only the public session API.
+  Future<List<String>> startupPeers() =>
+      RustLib.instance.api.crateApiEnrollmentStartupPeers(that: this);
 
   /// Join the active listener and return success or a closed archive error.
   /// Network operations use only the public session API.

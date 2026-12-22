@@ -103,7 +103,7 @@ final class _NativeSession
         ReadingSession,
         RouteSession,
         NetworkRefresh,
-        TrustedPeerSession,
+        StartupSession,
         RelaySession {
   /// Take ownership of the native [_session] until this route is disposed.
   _NativeSession(this._session);
@@ -259,6 +259,15 @@ final class _NativeSession
   }) async => _network(
     await _archive(_session.relay(listen: listen, address: address)),
   );
+
+  /// Return the approved launch addresses without dialing.
+  @override
+  Future<List<String>> startupPeers() => _archive(_session.startupPeers());
+
+  /// Persist consent to [peers] and return the validated grant or a fixed failure.
+  @override
+  Future<List<String>> setStartupPeers(List<String> peers) =>
+      _archive(_session.setStartupPeers(peers: peers));
 
   /// Return the account's verified address list without enabling the network.
   @override

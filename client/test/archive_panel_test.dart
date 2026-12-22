@@ -11,8 +11,16 @@ final class _Session extends Fake
         ArchiveSession,
         MessagingSession,
         BootstrapSession,
+        StartupSession,
         NetworkMonitor,
         HistorySession {
+  /// Permission returned by the test device.
+  List<String> approved = [];
+
+  /// Return exactly the addresses approved for this device.
+  @override
+  Future<List<String>> startupPeers() async => approved;
+
   bool online = true;
   int attempt = 0;
 
@@ -141,6 +149,32 @@ final class _Session extends Fake
 
 /// Confirm the status panel explains incomplete history and allows deliberate rescans.
 void main() {
+  // Simulate each archive state with tester and verify opt-in only on healthy startup.
+  testWidgets('Only a healthy new attachment can start approved peers', (
+    tester,
+  ) async {
+    for (final state in ['gap', 'empty', 'verified', 'active']) {
+      final session = _Session()
+        ..online = false
+        ..state = state
+        ..approved = ['source'];
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: const [Strings.delegate],
+          home: Scaffold(
+            body: ArchivePanel(
+              key: UniqueKey(),
+              session: session,
+              root: 'test-root',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(session.online, state == 'empty' || state == 'verified');
+    }
+  });
+
   // Use tester to retry a busy archive and exercise the distinct warning states.
   testWidgets('Retry and recheck never expose private paths', (tester) async {
     final session = _Session();
@@ -158,6 +192,7 @@ void main() {
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
     expect(find.textContaining('sensitive'), findsNothing);
+    session.online = false;
     session.state = 'active';
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();

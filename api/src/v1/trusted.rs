@@ -57,6 +57,11 @@ impl Session {
     }
 }
 
+/// Separate startup consent is authenticated with this journal's local key.
+const STARTUP: &str = "startup-v1";
+/// Maximum length of a newline-delimited book of 32 pinned endpoints.
+const BOOK_LIMIT: usize = 32 * 257;
+
 /// Keep addresses local to the account and independent of contacts and journals.
 impl Session {
     /// Return validated direct endpoints without starting a listener.
@@ -81,6 +86,38 @@ impl Session {
         Ok(peers)
     }
 
+    /// Return the approved book only while every saved address still matches.
+    /// Missing consent is empty. Fail closed on archive or authentication errors.
+    pub fn startup_peers(&self) -> Result<Vec<String>, E> {
+        self.archive.as_ref().ok_or(E::Closed)?;
+        let grant = self
+            .load_local(STARTUP, BOOK_LIMIT)
+            .map_err(|_| E::Unavailable)?;
+        if grant.is_empty() {
+            return Ok(Vec::new());
+        }
+        let saved = self.saved_peers()?;
+        if saved.join("\n").as_bytes() == grant.as_slice() {
+            Ok(saved)
+        } else {
+            Ok(Vec::new())
+        }
+    }
+
+    /// Approve exactly the reviewed saved `peers` or revoke with an empty list.
+    /// Return the grant after persistence or a fixed archive, network or address error.
+    pub fn set_startup_peers(&mut self, peers: &[String]) -> Result<Vec<String>, E> {
+        if self.archive.as_ref().ok_or(E::Closed)?.network.is_some() {
+            return Err(E::Running);
+        }
+        if !peers.is_empty() && peers != self.saved_peers()? {
+            return Err(E::Address);
+        }
+        self.save_local(STARTUP, peers.join("\n").as_bytes(), BOOK_LIMIT)
+            .map_err(|_| E::Unavailable)?;
+        Ok(peers.to_vec())
+    }
+
     /// Atomically replace saved `peers` after explicit consent, returning the accepted list.
     /// Require a stopped network. Reject invalid or duplicate pins before changing the file.
     pub fn set_saved_peers(&mut self, peers: &[String]) -> Result<Vec<String>, E> {
@@ -89,7 +126,9 @@ impl Session {
             return Err(E::Running);
         }
         Network::validate_peers(peers)?;
-        let path = &archive.trusted;
+        let path = archive.trusted.clone();
+        // Revoke first so a crash cannot authorize a replacement list.
+        self.set_startup_peers(&[])?;
         let mut temp = tempfile::NamedTempFile::new_in(path.parent().ok_or(E::Unavailable)?)
             .map_err(|_| E::Unavailable)?;
         for peer in peers {

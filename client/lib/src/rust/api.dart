@@ -221,9 +221,17 @@ abstract class Enrollment implements RustOpaqueInterface {
   /// Network operations use only the public session API.
   Future<List<String>> setSavedPeers({required List<String> peers});
 
+  /// Record launch consent for `peers` and return the validated list or a fixed failure.
+  /// Network operations use only the public session API.
+  Future<List<String>> setStartupPeers({required List<String> peers});
+
   /// Start listening on optional `listen`. Return bound endpoints or a fixed failure.
   /// Network operations use only the public session API.
   Future<NetworkView> startNetwork({String? listen});
+
+  /// Return exactly the authorized launch endpoints or a fixed archive error.
+  /// Network operations use only the public session API.
+  Future<List<String>> startupPeers();
 
   /// Join the active listener and return success or a closed archive error.
   /// Network operations use only the public session API.

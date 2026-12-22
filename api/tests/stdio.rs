@@ -25,7 +25,7 @@ fn process_contract() -> Result<(), Box<dyn std::error::Error>> {
     };
     assert_eq!(
         call("core.getVersion", json!({}))?["result"]["apiVersion"],
-        "1.16.0"
+        "1.17.0"
     );
     assert!(call("core.getCapabilities", json!({}))?["result"]["methods"].is_array());
     assert_eq!(call("invalid", json!({}))?["error"]["code"], -32601);
@@ -212,6 +212,14 @@ fn process_contract() -> Result<(), Box<dyn std::error::Error>> {
         json!([])
     );
 
+    assert_eq!(
+        call("network.startupPeers", json!({}))?["result"],
+        json!([])
+    );
+    assert_eq!(
+        call("network.setStartupPeers", json!({"peers":[]}))?["result"],
+        json!([])
+    );
     let id =
         call("contacts.verifyCard", json!({"card":card,"save":"true"}))?["result"]["accountId"]
             .clone();

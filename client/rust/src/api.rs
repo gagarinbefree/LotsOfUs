@@ -517,6 +517,18 @@ impl Enrollment {
             .map_err(network_error)
     }
 
+    /// Return exactly the authorized launch endpoints or a fixed archive error.
+    pub fn startup_peers(&self) -> Result<Vec<String>, String> {
+        self.session.startup_peers().map_err(network_error)
+    }
+
+    /// Record launch consent for `peers` and return the validated list or a fixed failure.
+    pub fn set_startup_peers(&mut self, peers: Vec<String>) -> Result<Vec<String>, String> {
+        self.session
+            .set_startup_peers(&peers)
+            .map_err(network_error)
+    }
+
     /// Return trusted endpoints without dialing, or a fixed archive error.
     pub fn saved_peers(&self) -> Result<Vec<String>, String> {
         self.session.saved_peers().map_err(network_error)

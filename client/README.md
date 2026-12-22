@@ -1,4 +1,4 @@
-# LotsOfUs client 0.40.0
+# LotsOfUs client 0.41.0
 
 ## Large archives
 
@@ -12,7 +12,7 @@ If a write is uncertain, make space outside the archive and reopen the saved dev
 
 Native conversations show local persistence on outgoing bubbles and sample listener activity separately while visible. A comparison can involve any peer. It never proves recipient delivery.
 
-This Flutter app is the reference client of [LotsOfUs Client API 1.16.0](../README.md#client-api-1160). The engine, API and app share one repository. The native bridge depends only on the public API crate and flutter_rust_bridge. The optional JSON process is for other clients and is never needed by Flutter.
+This Flutter app is the reference client of [LotsOfUs Client API 1.17.0](../README.md#client-api-1170). The engine, API and app share one repository. The native bridge depends only on the public API crate and flutter_rust_bridge. The optional JSON process is for other clients and is never needed by Flutter.
 
 ```text
 Widgets -> AccountCore / ClientApi -> native_core.dart -> client/rust -> lotsofus-api -> lotsofus-core
@@ -48,7 +48,7 @@ Enter full addresses in **Startup peers** before starting to retry them until st
 
 For a relayed session enter the same pinned TCP **Relay address** on both devices instead of discovery or startup peers. After starting, refresh and share the complete circuit address. Review [the privacy implications](../SECURITY.md) first.
 
-Open Peer network while stopped to edit Startup peers. Choose Save startup list to replace the saved addresses after confirmation. Use Load saved peers before a later start. The optional `TrustedPeerSession` never starts a listener.
+Open Peer network while stopped to edit Startup peers. Choose Save startup list to replace the saved addresses after confirmation. Use Load saved peers before a later start. The optional `TrustedPeerSession` never starts a listener. Connect on launch asks for a separate device-local approval. Stop the network to change it.
 
 Before selecting **Connect**, check **Reconnect until stopped** to keep trying that address when disconnected. Each retry still requires the original peer ID. If an active history request to a retry target times out, the worker closes the affected connection and checks for missing records after reconnecting. The archive stays available during the interruption. The visible conversation list and thread check every two seconds. Reading older messages defers updates until you return to the bottom. **Refresh** remains available. Open **Network active** and select **Stop network** to disconnect. Restarting requires fresh addresses and consent. The [network screen](lib/network.dart) uses `NetworkSession` with optional `ReconnectSession` support. See [the contract](../docs/API.md#peer-network) for QUIC support and limitations.
 
@@ -68,7 +68,7 @@ npm --prefix interop ci --ignore-scripts
 (cd client && flutter pub get --enforce-lockfile && flutter gen-l10n)
 node --test interop/web-assets.test.mjs
 (cd client && flutter test --platform chrome test/portable_test.dart)
-bash tools/web/build.sh 0.40.0 1.16.0
+bash tools/web/build.sh 0.41.0 1.17.0
 ```
 
 The [build script](../tools/web/build.sh) runs `flutter build web --release` for `/LotsOfUs/` with local web resources, adds the public WebAssembly bindings and checks the output in Chrome. Use a fresh build directory for each release. Serve `client/build/pages` at that path on HTTPS or localhost. See [ADR 0023](../docs/adr/0023-browser.md). Android release builds remain unsigned until the isolated signing job runs.

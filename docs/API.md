@@ -1,6 +1,6 @@
-# LotsOfUs Client API 1.16.0
+# LotsOfUs Client API 1.17.0
 
-LotsOfUs 0.40.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
+LotsOfUs 0.41.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
 
 ## Choose an adapter
 
@@ -88,6 +88,8 @@ Both public identifiers encode 32 bytes as 64 lowercase hexadecimal characters. 
 | `network.relay` | Pinned TCP relay `address`, optional `listen` | Local listener snapshot | `relay` |
 | `network.bootstrap` | Optional `listen`, required `discover` and `peers` | Listener snapshot | `bootstrap` |
 | `network.savedPeers` | None | Validated local addresses | `saved_peers` |
+| `network.startupPeers` | None | Previously approved launch list or empty | `startup_peers` |
+| `network.setStartupPeers` | Array of strings `peers` | Approved list or empty on revocation | `set_startup_peers` |
 | `network.setSavedPeers` | Array of strings `peers` | Entire saved list | `set_saved_peers` |
 | `network.statistics` | None | Counters for this listener | `network_statistics` |
 | `network.connectRoutes` | `peers` array | `true` when the retry group is accepted | `connect_routes` |
@@ -297,6 +299,12 @@ The following stopped-state vectors are exact JSON results. Stop, close or logou
 - `sync.status` reports a boolean listener flag, the number of peers with outstanding pulls and nullable decimal Unix seconds in UTC for the last completed peer inventory. A zero active count does not guarantee current history. Since application 0.27.0 a [short probe](adr/0029-inventory.md) does not update lastSuccess.
 
 Separate calls may observe different instants. Rust and the typed Messenger bridge can read all three at once with `network_activity`. See the [independent process checks](../interop/client-api.test.mjs).
+
+## Launch consent
+
+Native API 1.17 adds a device-local launch grant. Read `network.savedPeers`, display the exact list, explain that peers can observe launches and call `network.setStartupPeers` only after approval. An empty array revokes the grant. Example request body `{"peers":[]}` returns `[]`. Require a stopped network for writes. Any other nonempty list must match the saved endpoints in order or the call returns INVALID_ADDRESS. Replacing the saved list revokes the grant first, even if the subsequent write fails.
+
+Read `network.startupPeers` with `{}` after a fresh healthy archive open. Missing or mismatched approval yields `[]`. If nonempty, use the result as `peers` in `network.bootstrap` with `discover` false and no explicit listen address. Never enable discovery, relay or background service from this grant. Stop applies to this session. Revoke separately. These calls use the saved peer errors including ARCHIVE_CLOSED, NETWORK_RUNNING on writes and NETWORK_UNAVAILABLE on damaged preferences. Treat missing methods or failures as offline. See [ADR 0033](adr/0033-startup.md).
 
 ## Alternate routes
 

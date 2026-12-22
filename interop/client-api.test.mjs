@@ -220,7 +220,7 @@ test('Client API v1 rejects malformed input and authenticates a published record
   assert.equal((await raw('{')).error.code, -32700);
   assert.equal((await raw('x'.repeat(140000))).error.code, -32600);
   assert.equal((await raw('{"jsonrpc":"1.0","id":0,"method":"account.logout"}')).error.code, -32600);
-  assert.equal((await call('core.getVersion')).apiVersion, '1.16.0');
+  assert.equal((await call('core.getVersion')).apiVersion, '1.17.0');
   assert.ok((await call('core.getCapabilities')).methods.includes('account.restore'));
   assert.equal(await call('invalid.method'), 'METHOD_NOT_FOUND');
   assert.equal(await call('account.register', { name: 'wrong field' }), 'INVALID_PARAMS');
@@ -579,11 +579,15 @@ test('Network exchanges offline and live records between API processes', {timeou
     assert.equal(await b.call('network.dial', {address}), 'NETWORK_STOPPED');
     assert.deepEqual(await b.call('network.savedPeers'), []);
     assert.deepEqual(await b.call('network.setSavedPeers', {peers:[address]}), [address]);
+    assert.deepEqual(await b.call('network.startupPeers'), []);
+    assert.deepEqual(await b.call('network.setStartupPeers', {peers:[address]}), [address]);
     assert.equal(await b.call('network.setSavedPeers', {peers:['bad']}), 'INVALID_ADDRESS');
     assert.equal(await b.call('network.setSavedPeers', {peers:[],extra:1}), 'INVALID_PARAMS');
     await b.call('archive.close');
     await b.call('archive.open', {root:join(root, 'b')});
     assert.deepEqual(await b.call('network.savedPeers'), [address]);
+    assert.deepEqual(await b.call('network.startupPeers'), [address]);
+    assert.deepEqual(await b.call('network.setStartupPeers', {peers:[]}), []);
     assert.equal((await b.call('network.status')).running, false);
     await b.call('network.start');
     assert.equal(await b.call('network.dial', {address:'invalid'}), 'INVALID_ADDRESS');

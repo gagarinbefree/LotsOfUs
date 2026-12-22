@@ -49,6 +49,9 @@ class _NetworkPageState extends State<NetworkPage> {
   /// Avoid overlapping lifecycle requests.
   bool _busy = false;
 
+  /// Indicate current launch consent to allow revocation after stopping.
+  bool _automatic = false;
+
   /// Public acknowledgement or failure.
   String? _notice;
 
@@ -78,6 +81,16 @@ class _NetworkPageState extends State<NetworkPage> {
     try {
       await action?.call();
       final state = await widget.session.networkStatus();
+      final session = widget.session;
+      if (!state.running && session is StartupSession) {
+        try {
+          _automatic =
+              (await (session as StartupSession).startupPeers()).isNotEmpty;
+        } on Object {
+          // A damaged grant can still be explicitly revoked.
+          _automatic = true;
+        }
+      }
       if (!mounted) return;
       setState(() {
         _state = state;
@@ -142,6 +155,53 @@ class _NetworkPageState extends State<NetworkPage> {
     if (mounted) _seeds.text = peers.join('\n');
   }
 
+  /// Ask for permission for exactly the saved routes in [book] or revoke immediately.
+  /// Complete after updating the preference without starting a listener.
+  Future<void> _startup(StartupSession book) async {
+    try {
+      if (_automatic) {
+        await book.setStartupPeers([]);
+        if (mounted) await _run();
+        return;
+      }
+      final peers = await book.savedPeers();
+      if (!mounted) return;
+      if (peers.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(Strings.of(context).noSavedPeers)),
+        );
+        return;
+      }
+      final allow = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Connect on every launch?'),
+          content: SingleChildScrollView(
+            child: Text(
+              'These peers can see when you open this device. Stop ends the current session. Replacing the list disables automatic startup.\n\n${peers.join('\n\n')}',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Allow'),
+            ),
+          ],
+        ),
+      );
+      if (mounted && allow == true) {
+        await book.setStartupPeers(peers);
+        if (mounted) await _run();
+      }
+    } on Object {
+      if (mounted) setState(() => _notice = Strings.of(context).netFailure);
+    }
+  }
+
   /// Ask before replacing [book]. Complete after cancellation or reporting the write.
   Future<void> _save(TrustedPeerSession book) async {
     final peers = _entries();
@@ -152,7 +212,7 @@ class _NetworkPageState extends State<NetworkPage> {
           peers.isEmpty ? 'Clear saved peers?' : 'Replace saved peers?',
         ),
         content: const Text(
-          'Only save addresses you have verified. This replaces the local list for this account. Addresses are stored in plain text and never shared by sync. No connection will start.',
+          'Only save addresses you have verified. This replaces the local list for this account. Addresses are stored in plain text and never shared by sync. Saving disables automatic startup. No connection will start.',
         ),
         actions: [
           TextButton(
@@ -475,6 +535,20 @@ class _NetworkPageState extends State<NetworkPage> {
                         onPressed: _busy ? null : () => _save(book),
                         child: const Text('Save startup list'),
                       ),
+                      if (widget.session case final StartupSession book)
+                        TextButton.icon(
+                          onPressed: _busy ? null : () => _startup(book),
+                          icon: Icon(
+                            _automatic
+                                ? Icons.toggle_on
+                                : Icons.toggle_off_outlined,
+                          ),
+                          label: Text(
+                            _automatic
+                                ? 'Disable automatic startup'
+                                : 'Connect on launch',
+                          ),
+                        ),
                     ],
                   ),
                 const SizedBox(height: 12),

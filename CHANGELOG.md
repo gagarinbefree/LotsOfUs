@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.41.0. Optional connection on launch
+
+- **Connect on launch.** In Peer network, stop the listener, save verified addresses and select Connect on launch. Review the list and choose Allow. Peers can observe subsequent launches. Stop ends the current session. Choose Disable automatic startup while stopped to revoke permission. Saving a new list also disables it.
+- Native clients can use `network.startupPeers` and `network.setStartupPeers` to manage [launch consent](docs/API.md#launch-consent) independently from storage and manual startup.
+
 ## 0.40.0. Reliable reconnects and staggered Android exchange
 
 - **Reconnecting after an outage.** Keep Messenger open while an approved route comes back. An archive can reject a second connection while an earlier one is closing. This release fixes a case where that rejection blocked synchronization. There is no need to send the same message again.

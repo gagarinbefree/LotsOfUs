@@ -55,6 +55,9 @@ fn explicit_peer_book() -> Result<(), E> {
     let alternate = format!("/ip4/127.0.0.1/udp/43210/quic-v1/p2p/{id}");
     let list = vec![addr.clone(), alternate];
     assert_eq!(a.set_saved_peers(&list)?, list);
+    assert!(a.startup_peers()?.is_empty());
+    assert_eq!(a.set_startup_peers(&list[1..]), Err(E::Address));
+    assert_eq!(a.set_startup_peers(&list)?, list);
     assert_eq!(
         a.set_saved_peers(&[addr.clone(), "bad".into()]),
         Err(E::Address)
@@ -67,12 +70,16 @@ fn explicit_peer_book() -> Result<(), E> {
     b.close_archive().map_err(|_| E::Unavailable)?;
     a.open_archive(dir.path()).map_err(|_| E::Unavailable)?;
     assert_eq!(a.saved_peers()?, list);
+    assert_eq!(a.startup_peers()?, list);
     assert!(!a.network_status()?.running);
     a.start_network(None)?;
     assert!(a.network_peers()?.is_empty());
     assert_eq!(a.set_saved_peers(&[]), Err(E::Running));
     a.stop_network()?;
     assert!(a.set_saved_peers(&[])?.is_empty());
+    a.set_saved_peers(&list)?;
+    assert!(a.startup_peers()?.is_empty());
+    a.set_saved_peers(&[])?;
     assert!(a.saved_peers()?.is_empty());
     let path = dir.path().join(format!(
         "trusted-{}.peers",

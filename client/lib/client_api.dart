@@ -222,6 +222,15 @@ abstract interface class TrustedPeerSession {
   Future<List<String>> setSavedPeers(List<String> peers);
 }
 
+/// Device-local launch consent, independent of saving the address book.
+abstract interface class StartupSession implements TrustedPeerSession {
+  /// Return the exact approved list, empty if disabled, or throw an archive error.
+  Future<List<String>> startupPeers();
+
+  /// Approve the reviewed [peers] or revoke with an empty list. Return the grant.
+  Future<List<String>> setStartupPeers(List<String> peers);
+}
+
 /// Optional Client API 1.9 diagnostics.
 abstract interface class NetworkMonitor {
   /// Return listener activity or throw an archive or worker error.

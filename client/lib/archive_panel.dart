@@ -84,21 +84,12 @@ class _ArchivePanelState extends State<ArchivePanel> {
         session as NetworkSession,
       );
     }
-    unawaited(_scan());
-  }
-
-  /// Return a fresh snapshot after opening [root] or reuse an already attached session.
-  Future<ArchiveSnapshot> _attach(String root) async {
-    try {
-      return await widget.session.openArchive(root);
-    } on ArchiveException catch (error) {
-      if (error.code != 'ARCHIVE_OPEN') rethrow;
-      return widget.session.archiveStatus();
-    }
+    unawaited(_scan(launch: true));
   }
 
   /// Reopen on explicit rescan and complete after displaying the result or a fixed error.
-  Future<void> _scan() async {
+  /// Only [launch] permits one previously authorized bootstrap on fresh attachment.
+  Future<void> _scan({bool launch = false}) async {
     final session = widget.session;
     if (!_loading) setState(() => _loading = true);
     ArchiveSnapshot? result;
@@ -111,7 +102,31 @@ class _ArchivePanelState extends State<ArchivePanel> {
               .resolve('archive')
               .toFilePath();
       if (!mounted) return;
-      result = await _attach(root);
+      try {
+        result = await session.openArchive(root);
+      } on ArchiveException catch (error) {
+        if (error.code != 'ARCHIVE_OPEN') rethrow;
+        result = await session.archiveStatus();
+        launch = false;
+        if (session is NetworkSession) {
+          _running =
+              (await (session as NetworkSession).networkStatus()).running;
+        }
+      }
+      if (mounted &&
+          launch &&
+          session is StartupSession &&
+          session is BootstrapSession &&
+          (result.chain == 'empty' || result.chain == 'verified')) {
+        final peers = await (session as StartupSession).startupPeers();
+        if (mounted && peers.isNotEmpty) {
+          _running = (await (session as BootstrapSession).bootstrap(
+            listen: null,
+            discover: false,
+            peers: peers,
+          )).running;
+        }
+      }
     } on Object catch (error) {
       busy = error is ArchiveException && error.code == 'ARCHIVE_BUSY';
     }

@@ -7,7 +7,19 @@ import 'package:material_ui/material_ui.dart';
 
 /// Simulate a listener without real network access.
 final class _Session
-    implements RelaySession, NetworkMonitor, TrustedPeerSession, RouteSession {
+    implements RelaySession, NetworkMonitor, StartupSession, RouteSession {
+  /// Record a separate startup grant.
+  List<String> approved = [];
+
+  /// Return the current opt-in addresses.
+  @override
+  Future<List<String>> startupPeers() async => approved;
+
+  /// Save [peers] for startup and return this test preference.
+  @override
+  Future<List<String>> setStartupPeers(List<String> peers) async =>
+      approved = peers;
+
   /// Current in-memory test preference.
   List<String> saved = ['node'];
 
@@ -137,6 +149,13 @@ final class _Session
 /// Tap a visible [label] with [tester] and finish once the request completes.
 Future<void> _press(WidgetTester tester, String label) async {
   final target = find.text(label);
+  if (target.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      target,
+      140,
+      scrollable: find.byType(Scrollable).first,
+    );
+  }
   await tester.ensureVisible(target);
   await tester.tap(target);
   await tester.pumpAndSettle();
@@ -144,6 +163,29 @@ Future<void> _press(WidgetTester tester, String label) async {
 
 /// Register listener consent, error handling and lifecycle checks.
 void main() {
+  // Use tester to confirm and revoke startup consent without connecting.
+  testWidgets('Startup consent is separate from saving addresses', (
+    tester,
+  ) async {
+    final session = _Session();
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [Strings.delegate],
+        home: NetworkPage(session: session),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _press(tester, 'Connect on launch');
+    await _press(tester, 'Cancel');
+    expect(session.approved, isEmpty);
+    await _press(tester, 'Connect on launch');
+    await _press(tester, 'Allow');
+    expect(session.approved, session.saved);
+    expect(session.running, isFalse);
+    await _press(tester, 'Disable automatic startup');
+    expect(session.approved, isEmpty);
+  });
+
   // Review an immutable startup snapshot without inheriting draft or LAN preferences.
   testWidgets('Approved peer review starts only selected stored addresses', (
     tester,
