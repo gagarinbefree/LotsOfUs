@@ -1,4 +1,4 @@
-# LotsOfUs 0.45.0
+# LotsOfUs 0.46.0
 
 [![Test and build LotsOfUs](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml)
 
@@ -20,7 +20,7 @@ Use a disposable test account. Open the link online, wait for the first download
 
 ### Native Messenger
 
-Messenger 0.45.0 opens saved accounts in **Chats**. Use **Contacts** for public cards and **Settings** for network and archive controls. **Launch is offline by default. History recovery requires a separate action.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
+Messenger 0.46.0 opens saved accounts in **Chats**. Use **Contacts** for public cards and **Settings** for network and archive controls. **Launch is offline by default. History recovery requires a separate action.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
 
 **Network statistics.** Open Peer network after starting a listener, or use the recovery screen. Choose Network statistics to inspect waiting peers, retries, traffic and the last completed comparison. Counters reset on stop. One successful comparison cannot establish global completeness or delivery.
 
@@ -64,9 +64,11 @@ Messenger 0.45.0 opens saved accounts in **Chats**. Use **Contacts** for public 
 
 **Finding chats.** Choose All, Unread or Unsaved above Chats. Search narrows the selected list. Switching to Contacts or Settings keeps the filter. Wide windows show navigation labels alongside icons.
 
+**Replying in a direct chat.** Tap or hold a message and choose Reply. Edit the quote above your draft and press Send. Copy text puts only the selected message on the system clipboard, where other apps may read it.
+
 **Large archives.** On Android and Windows, opening a local archive checks one record at a time. This reduces temporary memory use, especially with large files from older versions. The first scan still verifies every signature. Larger histories take more time and memory to index. Your history setting stays the same.
 
-**Upgrading.** You can reopen saved devices from 0.9.0 through 0.44.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
+**Upgrading.** You can reopen saved devices from 0.9.0 through 0.45.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
 
 ### When a connection stalls
 
@@ -161,7 +163,7 @@ Open **Settings** and find **Local archive** under **Saved device**. Messenger u
 
 ### After a crash or a full disk
 
-Messenger 0.45.0 prepares each native archive update in a temporary file before replacing the active part. A failure during preparation leaves the previous part available. A successful write means the message was saved locally. Delivery still requires a network path.
+Messenger 0.46.0 prepares each native archive update in a temporary file before replacing the active part. A failure during preparation leaves the previous part available. A successful write means the message was saved locally. Delivery still requires a network path.
 
 1. Free space outside the archive. Keep the saved device, encrypted files and recovery backup. Avoid reinstalling or choosing **Forget this device** while a send is pending.
 2. Restart Messenger or reopen the archive. A saved device can replay the exact encrypted message it reserved before the interruption. Check the conversation before sending again.
@@ -243,6 +245,8 @@ cd LotsOfUs
 ```
 
 ### Client API 1.17.0
+
+A reply is editable UTF-8 text with a single-line excerpt of up to 160 graphemes. Existing draft and message operations preserve it without a wire change. A quote is not proof of authorship.
 
 The Unread chip counts threads with a positive unread value. The list uses conversation metadata only. An unavailable read count does not classify a thread as unread.
 

@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.46.0. Replies and copying
+
+- **Replying in a direct chat.** Tap or hold a message and choose Reply. Edit the quote above your draft and press Send. Copy text puts only the selected message on the system clipboard, where other apps may read it.
+- A reply is editable UTF-8 text with a single-line excerpt of up to 160 graphemes. Existing draft and message operations preserve it without a wire change. A quote is not proof of authorship.
+
 ## 0.45.0. Material 3 chat filters
 
 - **Finding chats.** Choose All, Unread or Unsaved above Chats. Search narrows the selected list. Switching to Contacts or Settings keeps the filter. Wide windows show navigation labels alongside icons.

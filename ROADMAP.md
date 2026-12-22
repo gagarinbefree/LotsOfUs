@@ -1,6 +1,6 @@
 # LotsOfUs roadmap
 
-LotsOfUs 0.45.0 uses [Client API 1.17.0](docs/API.md). Browser sessions remain temporary.
+LotsOfUs 0.46.0 uses [Client API 1.17.0](docs/API.md). Browser sessions remain temporary.
 
 ## Network autonomy and everyday messaging
 
@@ -11,7 +11,7 @@ LotsOfUs 0.45.0 uses [Client API 1.17.0](docs/API.md). Browser sessions remain t
 | 0.43.0, implemented | Route discovery | Find another reachable route within approved choices when the current route fails. |
 | 0.44.0, implemented | Android background sync | Improve notifications and recovery while preserving consent and privacy. |
 | 0.45.0, implemented | Material 3 home and chat list | Test compact and wide layouts, navigation and unread state. |
-| 0.46.0 | Replies, quoting and copying | Preserve context across restart and interoperate with older clients. |
+| 0.46.0, implemented | Replies, quoting and copying | Preserve context across restart and interoperate with older clients. |
 | 0.47.0 | Encrypted groups | Verify membership, message confidentiality and independent clients. |
 | 0.48.0, deferred | Images and file transfers | No attachment implementation or release in this cycle. |
 | 0.49.0 | Storage, traffic and energy | Validate measurable improvements with unchanged retention semantics. |

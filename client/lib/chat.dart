@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -917,6 +918,28 @@ class _ThreadState extends State<_Thread> with _LiveArchive<_Thread> {
     _writer?.changed(text);
   }
 
+  /// Prepend an editable plain-text quote from [item] to the existing draft.
+  /// Keep whole graphemes and use the same encrypted draft writer as keyboard input.
+  void _reply(ChatMessage item) {
+    if (_busy || _blocked) return;
+    final excerpt = item.text.replaceAll(RegExp(r'\s+'), ' ').trim().characters;
+    final author = item.nickname.replaceAll(RegExp(r'\s+'), ' ');
+    final prefix =
+        '> $author: ${excerpt.take(160)}${excerpt.length > 160 ? '…' : ''}\n\n';
+    final text = prefix + _draft.text;
+    if (utf8.encode(text).length > 1024) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(Strings.of(context).quoteTooLong)));
+      return;
+    }
+    _draft.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    _writer?.changed(text);
+  }
+
   /// Build a reversed list, delivery status and keyboard-aware composer in [context].
   @override
   Widget build(BuildContext context) {
@@ -995,7 +1018,13 @@ class _ThreadState extends State<_Thread> with _LiveArchive<_Thread> {
                           itemCount: _rows.length + 1,
                           itemBuilder: (context, index) {
                             if (index < _rows.length) {
-                              return _Bubble(_rows[index], widget.session);
+                              return _Bubble(
+                                _rows[index],
+                                widget.session,
+                                card == null || _blocked || _busy
+                                    ? null
+                                    : _reply,
+                              );
                             }
                             if (_readFailed) return _Retry(_older);
                             if (!_more || _busy) return const SizedBox.shrink();
@@ -1085,7 +1114,56 @@ class _ThreadState extends State<_Thread> with _LiveArchive<_Thread> {
 /// A signed message with distinct alignment and colors for the two participants.
 class _Bubble extends StatelessWidget {
   /// Display [item] and expose downloads only for a portable [session].
-  const _Bubble(this.item, this.session);
+  /// Offer [reply] only when the composer accepts input for this peer.
+  const _Bubble(this.item, this.session, this.reply);
+
+  /// Local draft insertion callback. Null for read-only conversations.
+  final ValueChanged<ChatMessage>? reply;
+
+  /// Present explicit actions in [context]. Copy only after consent and report platform failures.
+  Future<void> _actions(BuildContext context) async {
+    final t = Strings.of(context);
+    final copy = await showModalBottomSheet<bool>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (reply != null)
+                ListTile(
+                  leading: const Icon(Icons.reply),
+                  title: Text(t.replyMessage),
+                  onTap: () => Navigator.pop(ctx, false),
+                ),
+              ListTile(
+                leading: const Icon(Icons.copy),
+                title: Text(t.copyMessage),
+                subtitle: Text(t.clipboardWarning),
+                onTap: () => Navigator.pop(ctx, true),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (copy == null || !context.mounted) return;
+    if (!copy) {
+      reply?.call(item);
+      return;
+    }
+    String result;
+    try {
+      await Clipboard.setData(ClipboardData(text: item.text));
+      result = t.messageCopied;
+    } on Object {
+      result = t.copyTextError;
+    }
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(result)));
+    }
+  }
 
   /// Client API capability owning this readable message.
   final MessagingSession session;
@@ -1113,58 +1191,63 @@ class _Bubble extends StatelessWidget {
     final ink = out ? c.onPrimaryContainer : c.onSurface;
     return Align(
       alignment: out ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 5),
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.sizeOf(context).width.clamp(0, 800) * 0.74,
-        ),
-        decoration: BoxDecoration(
-          color: out ? c.primaryContainer : c.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(18).copyWith(
-            bottomRight: Radius.circular(out ? 4 : 18),
-            bottomLeft: Radius.circular(out ? 18 : 4),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => _actions(context),
+        onLongPress: () => _actions(context),
+        child: Container(
+          margin: const EdgeInsets.symmetric(vertical: 5),
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.sizeOf(context).width.clamp(0, 800) * 0.74,
           ),
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              item.nickname,
-              style: theme.textTheme.labelLarge?.copyWith(color: ink),
+          decoration: BoxDecoration(
+            color: out ? c.primaryContainer : c.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(18).copyWith(
+              bottomRight: Radius.circular(out ? 4 : 18),
+              bottomLeft: Radius.circular(out ? 18 : 4),
             ),
-            const SizedBox(height: 3),
-            Text(
-              item.text,
-              style: theme.textTheme.bodyLarge?.copyWith(color: ink),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              out && session is NetworkMonitor
-                  ? '${_when(context, item.timestamp)} • ${Strings.of(context).savedLocally}'
-                  : _when(context, item.timestamp),
-              style: theme.textTheme.labelSmall?.copyWith(color: ink),
-            ),
-            if (!out &&
-                item.text.startsWith('lots:1:') &&
-                session is InvitationSession &&
-                session is TrustedPeerSession)
-              TextButton(
-                onPressed: () => reviewRoutes(
-                  context,
-                  item,
-                  session as TrustedPeerSession,
-                  session as InvitationSession,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                item.nickname,
+                style: theme.textTheme.labelLarge?.copyWith(color: ink),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                item.text,
+                style: theme.textTheme.bodyLarge?.copyWith(color: ink),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                out && session is NetworkMonitor
+                    ? '${_when(context, item.timestamp)} • ${Strings.of(context).savedLocally}'
+                    : _when(context, item.timestamp),
+                style: theme.textTheme.labelSmall?.copyWith(color: ink),
+              ),
+              if (!out &&
+                  item.text.startsWith('lots:1:') &&
+                  session is InvitationSession &&
+                  session is TrustedPeerSession)
+                TextButton(
+                  onPressed: () => reviewRoutes(
+                    context,
+                    item,
+                    session as TrustedPeerSession,
+                    session as InvitationSession,
+                  ),
+                  child: const Text('Review addresses'),
                 ),
-                child: const Text('Review addresses'),
-              ),
-            if (session case final PortableSession active)
-              TextButton.icon(
-                onPressed: () => _download(context, active),
-                icon: const Icon(Icons.download_outlined),
-                label: Text(Strings.of(context).downloadLot),
-              ),
-          ],
+              if (session case final PortableSession active)
+                TextButton.icon(
+                  onPressed: () => _download(context, active),
+                  icon: const Icon(Icons.download_outlined),
+                  label: Text(Strings.of(context).downloadLot),
+                ),
+            ],
+          ),
         ),
       ),
     );

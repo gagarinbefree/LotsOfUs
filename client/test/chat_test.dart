@@ -256,6 +256,73 @@ final class _Inviting extends _Chat
 
 /// Register widget scenarios for consent, retry, paging and composing.
 void main() {
+  // Use tester to confirm quotes preserve a saved draft, survive reopening and send once.
+  testWidgets('Reply includes an editable excerpt and preserves the draft', (
+    tester,
+  ) async {
+    final session = _DraftChat()
+      ..saved = true
+      ..restored = false;
+    await _start(tester, session);
+    await _press(tester, 'Robin');
+    await tester.enterText(find.byType(TextField), 'answer');
+    await tester.longPress(find.text('entry 20'));
+    await tester.pumpAndSettle();
+    await _press(tester, 'Reply');
+    const reply = '> Robin: entry 20\n\nanswer';
+    expect(find.text(reply), findsOneWidget);
+    expect(session.writes, 0);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(session.stored, reply);
+    await _press(tester, 'Robin');
+    expect(find.text(reply), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.pumpAndSettle();
+    expect(session.writes, 1);
+    expect(session.stored, isEmpty);
+    expect(find.text(reply), findsOneWidget);
+  });
+
+  // Use tester to protect a nearly full multilingual draft when a quote would overflow.
+  testWidgets('A quote cannot invalidate the saved draft', (tester) async {
+    await _start(tester, _Chat()..saved = true);
+    await _press(tester, 'Robin');
+    final draft = '雨' * 340;
+    await tester.enterText(find.byType(TextField), draft);
+    await tester.tap(find.text('entry 20'));
+    await tester.pumpAndSettle();
+    await _press(tester, 'Reply');
+    expect(find.text(draft), findsOneWidget);
+    expect(find.textContaining('Your draft is unchanged'), findsOneWidget);
+  });
+
+  // Use tester to allow a clipboard write only for an explicit copy of this message.
+  testWidgets('Copy exports only the selected text', (tester) async {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final copies = <Object?>[];
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (
+      request,
+    ) async {
+      if (request.method == 'Clipboard.setData') copies.add(request.arguments);
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    await _start(tester, _Chat()..saved = true);
+    await _press(tester, 'Robin');
+    await tester.longPress(find.text('entry 20'));
+    await tester.pumpAndSettle();
+    expect(copies, isEmpty);
+    await _press(tester, 'Copy text');
+    expect(copies, [
+      {'text': 'entry 20'},
+    ]);
+    expect(find.text('Copied to clipboard'), findsOneWidget);
+  });
+
   // Use tester to require a choice on each side before any address leaves the device or enters the book.
   testWidgets('Share reviewed addresses and inspect suggestions in chat', (
     tester,
