@@ -4,7 +4,9 @@
 
 The node stores verified encrypted messages without a Messenger account. Anyone connected can retrieve retained blocks and inspect public metadata. There is no spam filter or disk quota. Monitor free space. Use test data and a dedicated private directory protected by your account's access controls. Never put it in a shared or synchronized folder.
 
-The 0.23.0 node streams LOT frames when rebuilding its index and checking old parts before removal. Run `lotsofus-node --archive-check DIR` with the node stopped to verify a local archive. Peak memory depends on record count, journal count and the active workload. See [memory checks](../QUALITY.md#archive-memory-checks).
+For a peer configured with `--peer` or `peer=ADDRESS`, a timed-out inventory or block request can close the affected connection. The next maintenance cycle retries disconnected peers. Verified records remain on disk. A console `dial` alone never adds a retry target. See [stalled peers](../docs/adr/0026-stalled-peers.md).
+
+The 0.24.0 node streams LOT frames when rebuilding its index and checking old parts before removal. Run `lotsofus-node --archive-check DIR` with the node stopped to verify a local archive. Peak memory depends on record count, journal count and the active workload. See [memory checks](../QUALITY.md#archive-memory-checks).
 
 After a storage failure, stop the node, free space outside the archive and restart it. Inventory requests fail while a write is uncertain. Keep suspect files for diagnosis. See [LOT recovery](../docs/LOT.md#verification-and-recovery).
 

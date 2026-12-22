@@ -1,6 +1,6 @@
 # LotsOfUs Client API 1.8.0
 
-LotsOfUs 0.23.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
+LotsOfUs 0.24.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
 
 ## Choose an adapter
 
@@ -270,7 +270,7 @@ Use `/ip4/<IPv4>/tcp/<port>` for Noise and Yamux or `/ip4/<IPv4>/udp/<port>/quic
 
 A snapshot contains `running` (boolean), `addresses` (array of local strings with the current transport ID) and `peers` (integer count of connected peers). Refresh after a wildcard bind as interfaces can appear later. A transport ID changes with each start. It does not verify a contact card. The default has no mDNS, peer directory, persisted endpoints or automatic redial.
 
-With explicit permission use `network.connect` and the same `address` syntax as `network.dial`. Success means a retry target was accepted. The worker stores up to 32 distinct remote IDs in memory. A new endpoint replaces the old address for the same ID. It attempts promptly and retries disconnected targets on the ten-second comparison timer. A self target or full list returns `NETWORK_UNAVAILABLE`. A one-shot dial does not alter existing retry targets. Stop the listener to cancel all retries. A restarted ephemeral remote has a different identity and needs a new, independently obtained address.
+With explicit permission use `network.connect` and the same `address` syntax as `network.dial`. Success means a retry target was accepted. The worker stores up to 32 distinct remote IDs in memory. A new endpoint replaces the old address for the same ID. It attempts promptly and retries disconnected targets on the ten-second comparison timer. Starting with application 0.24.0, a timeout on the current sync request to a retry target closes that connection. A later connection starts a fresh comparison from the newest records. Keep the listener open and poll archive status. Do not resubmit local sends to trigger recovery. Peer count alone cannot show transfer progress. See [ADR 0026](adr/0026-stalled-peers.md). A self target or full list returns `NETWORK_UNAVAILABLE`. A one-shot dial does not alter existing retry targets. Stop the listener to cancel all retries. A restarted ephemeral remote has a different identity and needs a new, independently obtained address.
 
 [Profile v1](P2P.md) compares inventories on connect and every ten seconds while connected. Peers fetch missing signed blocks newest first across all journals. Live announcements after durable sends are best effort. A connection or a local commit cannot prove recipient delivery. No new JSON notifications are emitted. Refresh archive counters and participant lists explicitly. Chain and tip describe the last local journal check. A local send rechecks continuity before signing. An incoming record never advances a signing checkpoint in the transport worker.
 

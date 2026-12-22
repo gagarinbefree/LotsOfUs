@@ -1,5 +1,12 @@
 # LotsOfUs changelog
 
+## 0.24.0. Recover stalled history transfers
+
+- Close the affected connection when a current synchronization request to an explicit retry target times out. Retry on the existing maintenance cycle using the same peer identity.
+- Request a fresh outgoing port for managed dials. Ignore stale failures and keep one-shot dialing available.
+- Test startup with the only peer unavailable, a silent interruption during the first inventory page, offline writing and two-way catch-up with no duplicate records.
+- No migration is needed. Client API 1.8.0, P2P v1, LOT v1 and block 0.2 are unchanged.
+
 ## 0.23.0. Lower memory use when opening archives
 
 - Stream LOT files during native startup and retention checks. Reuse a single payload buffer per file and compute writable part digests incrementally.

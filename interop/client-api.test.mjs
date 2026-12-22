@@ -351,9 +351,9 @@ test('Fresh recovery reads both directions after original logout', {timeout:9000
   }
 });
 
-/** Wait for the asynchronous condition probe and fail without logging peer data. */
-async function eventually(probe) {
-  for (let attempt = 0; attempt < 300; attempt++) {
+/** Complete when probe succeeds or fail after attempts polls without logging peer data. */
+async function eventually(probe, attempts = 300) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
     if (await probe()) return;
     await new Promise(resolve => setTimeout(resolve, 75));
   }
@@ -473,23 +473,108 @@ test('Blocked direct path permits catch-up through another pinned archive', {tim
   }
 });
 
-/** Break a real TCP stream without changing the remote transport identity. */
-test('Pinned reconnect repairs a dropped stream without another dial', {timeout: 65000}, async t => {
-  const root = await mkdtemp(join(tmpdir(), 'lots-retry-'));
-  const a = await connect(t), b = await connect(t);
+/** Forward loopback traffic to port. With pace enabled, slow the first connection
+ * so the caller can stall it mid-page. Return the listener, controls and cleanup.
+ */
+function linkTo(port, pace = false) {
   const sockets = new Set();
-  let available = true;
-  let port;
+  const link = {available:false, attempts:0, connections:0, stalled:false};
   const proxy = createServer(front => {
-    if (!available) return front.destroy();
+    link.attempts++;
+    if (!link.available) return front.destroy();
     const back = tcp(port, '127.0.0.1');
+    const initial = ++link.connections === 1;
     for (const [socket, other] of [[front, back], [back, front]]) {
       sockets.add(socket);
       socket.on('error', () => socket.destroy());
       socket.on('close', () => { sockets.delete(socket); other.destroy(); });
-      socket.pipe(other);
     }
+    front.pipe(back);
+    if (!pace || !initial) return back.pipe(front);
+    // Pace the first path so the test can stop between two verified records.
+    back.on('data', chunk => {
+      back.pause();
+      setTimeout(() => {
+        if (!link.stalled && !front.destroyed) front.write(chunk);
+        back.resume();
+      }, 25);
+    });
   });
+  /** Destroy both sides of each connection without stopping the listener. */
+  function drop() {
+    for (const socket of sockets) socket.destroy();
+  }
+  /** Stop accepting test connections and release all remaining sockets. */
+  function close() {
+    proxy.close();
+    drop();
+  }
+  return {proxy, link, drop, close};
+}
+
+/** Use test context t for two isolated callers. Complete after an unavailable
+ * startup peer, a silent stall mid-page and a two-way recovery with no redial by the caller.
+ */
+test('Pinned bootstrap repairs a silent stall during paged history', {timeout: 95000}, async t => {
+  const root = await mkdtemp(join(tmpdir(), 'lots-stall-'));
+  const a = await connect(t), b = await connect(t);
+  let route;
+  try {
+    const alice = await a.call('account.register', {nickname:'A'});
+    const bob = await b.call('account.register', {nickname:'B'});
+    for (const [peer, name] of [[a, 'a'], [b, 'b']]) {
+      await peer.call('account.confirmRecoveryPhrase');
+      await peer.call('archive.open', {root:join(root, name)});
+    }
+    const {card} = await b.call('account.getContactCard');
+    for (let i = 1; i <= 20; i++) {
+      assert.equal((await a.call('messages.send', {card, text:String(i)})).number, String(i));
+    }
+    const {addresses:[original]} = await a.call('network.start');
+    const port = Number(original.split('/')[4]);
+    route = linkTo(port, true);
+    const {proxy, link} = route;
+    proxy.listen(0, '127.0.0.1');
+    await once(proxy, 'listening');
+    const address = original.replace('/tcp/' + port + '/', '/tcp/' + proxy.address().port + '/');
+    const status = await b.call('network.bootstrap', {discover:false, peers:[address]});
+    assert.ok(status.running && !status.peers);
+    await eventually(() => link.attempts > 0);
+    const reply = await b.call('messages.send', {...await a.call('account.getContactCard'), text:'local'});
+    assert.equal(reply.number, '1');
+    link.available = true;
+    await eventually(async () => Number((await b.call('archive.status')).indexed) > 1);
+    link.stalled = true;
+    const partial = await b.call('messages.list', {accountId:alice.accountId});
+    assert.ok(partial.length > 1 && partial.length < 17);
+    assert.ok(partial.some(row => row.number === '20' && !row.outgoing));
+    assert.equal((await b.call('network.status')).peers, 1);
+    assert.equal((await a.call('messages.send', {card, text:'21'})).number, '21');
+    await eventually(() => link.connections >= 2, 500);
+    for (const [peer, accountId] of [[a, bob.accountId], [b, alice.accountId]]) {
+      await eventually(async () => (await peer.call('archive.status')).indexed === '22');
+      const rows = await peer.call('messages.list', {accountId, limit:'50'});
+      assert.equal(rows.length, 22);
+      assert.equal(new Set(rows.map(row => row.journalId + '/' + row.number)).size, 22);
+      assert.ok(rows.every(row => row.text === (row.journalId === reply.journalId ? 'local' : row.number)));
+    }
+    await b.call('archive.close');
+    const reopened = await b.call('archive.open', {root:join(root, 'b')});
+    assert.equal(reopened.indexed, '22');
+    assert.equal((await b.call('network.status')).running, false);
+  } finally {
+    route?.close();
+    await a.call('account.logout');
+    await b.call('account.logout');
+    await rm(root, {recursive:true, force:true});
+  }
+});
+
+/** Use context t to verify catch-up after a TCP disconnect with the original identity. */
+test('Pinned reconnect repairs a dropped stream without another dial', {timeout: 65000}, async t => {
+  const root = await mkdtemp(join(tmpdir(), 'lots-retry-'));
+  const a = await connect(t), b = await connect(t);
+  let route;
   try {
     const {accountId} = await a.call('account.register', {nickname:'A'});
     await b.call('account.register', {nickname:'B'});
@@ -499,23 +584,25 @@ test('Pinned reconnect repairs a dropped stream without another dial', {timeout:
       await peer.call('network.start');
     }
     const original = (await a.call('network.status')).addresses[0];
-    port = Number(original.split('/')[4]);
+    const port = Number(original.split('/')[4]);
+    route = linkTo(port);
+    const {proxy, link} = route;
+    link.available = true;
     proxy.listen(0, '127.0.0.1');
     await once(proxy, 'listening');
     const address = original.replace('/tcp/' + port + '/', '/tcp/' + proxy.address().port + '/');
     assert.equal(await b.call('network.connect', {address}), true);
     await eventually(async () => (await b.call('network.status')).peers === 1);
-    available = false;
-    for (const socket of sockets) socket.destroy();
+    link.available = false;
+    route.drop();
     await eventually(async () => (await b.call('network.status')).peers === 0);
     const {card} = await b.call('account.getContactCard');
     await a.call('messages.send', {card, text:'during outage'});
-    available = true;
+    link.available = true;
     await eventually(async () => (await b.call('messages.list', {accountId}))[0]?.text === 'during outage');
     assert.equal((await b.call('network.status')).peers, 1);
   } finally {
-    proxy.close();
-    for (const socket of sockets) socket.destroy();
+    route?.close();
     await a.call('account.logout');
     await b.call('account.logout');
     await rm(root, {recursive:true, force:true});

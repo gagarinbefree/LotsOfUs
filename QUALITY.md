@@ -169,7 +169,7 @@ The builder runs rustfmt, Clippy with warnings denied, CLI integration tests and
 
 Exclude the simulator from public GitHub Actions builds and tests. For simulator or replication changes attach the command, version and summary lines from a separate run. Dedicated nightly Linux checks require separate setup.
 
-Use a loopback TCP proxy in the [process tests](interop/client-api.test.mjs) to interrupt an authenticated connection without replacing its peer ID. Verify automatic catch-up and explicit cancellation. In Flutter verify an incoming reply, an unsent draft and the reading position on an older page.
+Use a loopback TCP proxy in the [process tests](interop/client-api.test.mjs) to interrupt an authenticated connection without replacing its peer ID. Verify automatic catch-up and explicit cancellation. Also reject the first bootstrap attempt, accept a local write and stop forwarding replies during the first page of a multi-page pull while keeping TCP open. Require a fresh connection with the original identity, 22 unique readable records at both ends and the same count after reopening the receiving archive. Test that an old failure cannot cancel a newer pull and that unpinned peers remain outside the timeout policy. In Flutter verify an incoming reply, an unsent draft and the reading position on an older page.
 
 ## History depth and local cleanup
 

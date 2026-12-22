@@ -241,9 +241,31 @@ impl Server {
         self.active.remove(&peer).map(|(_, pull)| pull)
     }
 
+    /// Discard the matching pull for `peer` and request `id`. Return whether
+    /// `error` timed out on a current request to a retry target in `pins`.
+    fn failed_request(
+        &mut self,
+        peer: PeerId,
+        id: rr::OutboundRequestId,
+        error: &rr::OutboundFailure,
+        pins: &[Multiaddr],
+    ) -> bool {
+        self.take(peer, id).is_some()
+            && matches!(error, rr::OutboundFailure::Timeout)
+            && pins
+                .iter()
+                .any(|addr| addr.iter().last() == Some(Protocol::P2p(peer)))
+    }
+
     /// Serve requests and progress each inbound page independently.
     /// Handle the request or reply for `replica` in `event` and update pending sessions in place.
-    fn exchange(&mut self, replica: &mut Replica, event: rr::Event<Vec<u8>, Vec<u8>>) {
+    /// Use `pins` to distinguish retry targets from one-shot connections.
+    fn exchange(
+        &mut self,
+        replica: &mut Replica,
+        event: rr::Event<Vec<u8>, Vec<u8>>,
+        pins: &[Multiaddr],
+    ) {
         match event {
             rr::Event::Message { peer, message, .. } => match message {
                 rr::Message::Request {
@@ -276,9 +298,13 @@ impl Server {
                 }
             },
             rr::Event::OutboundFailure {
-                peer, request_id, ..
-            } => {
-                self.take(peer, request_id);
+                peer,
+                request_id,
+                connection_id,
+                error,
+            } if self.failed_request(peer, request_id, &error, pins) => {
+                // A silent path can remain established and block the next pinned dial.
+                self.swarm.close_connection(connection_id);
             }
             _ => {}
         }
@@ -320,10 +346,12 @@ impl Server {
 
     /// React to peer discovery, authenticated connections, and transport-specific events.
     /// Dispatch the swarm `event` for `replica` and return success or a fatal network error.
+    /// Pass the current retry addresses in `pins` to the sync handler.
     fn event(
         &mut self,
         replica: &mut Replica,
         event: SwarmEvent<BehaviourEvent>,
+        pins: &[Multiaddr],
     ) -> Result<(), Failure> {
         match event {
             SwarmEvent::NewListenAddr { address, .. } if self.console => {
@@ -350,7 +378,9 @@ impl Server {
             SwarmEvent::Behaviour(BehaviourEvent::Upgrade(event)) => {
                 let _ = event;
             }
-            SwarmEvent::Behaviour(BehaviourEvent::Sync(event)) => self.exchange(replica, event),
+            SwarmEvent::Behaviour(BehaviourEvent::Sync(event)) => {
+                self.exchange(replica, event, pins)
+            }
             SwarmEvent::Behaviour(BehaviourEvent::Live(event)) => self.live(replica, event),
             SwarmEvent::Behaviour(BehaviourEvent::Discovery(mdns::Event::Discovered(peers))) => {
                 for (id, address) in peers {
@@ -424,6 +454,8 @@ impl Server {
         use libp2p::swarm::dial_opts::{DialOpts, PeerCondition};
         let opts = DialOpts::peer_id(peer)
             .condition(PeerCondition::DisconnectedAndNotDialing)
+            // Avoid reusing a TCP tuple still in TIME_WAIT after an active close.
+            .allocate_new_port()
             .addresses(vec![addr])
             .build();
         let _ = self.swarm.dial(opts);
@@ -501,7 +533,7 @@ pub async fn serve(root: &Path, args: &[OsString]) -> Result<(), Failure> {
             server.history_changed(stats, &replica);
         }
         tokio::select! {
-            event=server.swarm.select_next_some()=>server.event(&mut replica,event)?,
+            event=server.swarm.select_next_some()=>server.event(&mut replica,event,&opts.peers)?,
             _=interval.tick()=>{
                 server.tick(&opts.peers);
                 if opts.persistent {server.command(&mut replica,"stats")?;}
@@ -531,6 +563,39 @@ pub async fn serve(root: &Path, args: &[OsString]) -> Result<(), Failure> {
 mod tests {
     use super::*;
 
+    /// Check that only a current timeout for a pinned peer can retire its path.
+    /// Return setup errors or success after checking stale failures and one-shot dials.
+    #[tokio::test]
+    async fn timeout_requires_current_pin() -> Result<(), Failure> {
+        let mut server = Server {
+            swarm: build(false)?,
+            console: false,
+            nearby: HashMap::new(),
+            active: HashMap::new(),
+        };
+        let peer = PeerId::random();
+        let addr: Multiaddr = "/ip4/127.0.0.1/tcp/1".parse()?;
+        let pin = [addr.clone().with(Protocol::P2p(peer))];
+        let other = [addr.with(Protocol::P2p(PeerId::random()))];
+        let timeout = rr::OutboundFailure::Timeout;
+        for pins in [&[][..], &other[..]] {
+            server.refresh(peer);
+            let id = server.active[&peer].0;
+            assert!(!server.failed_request(peer, id, &timeout, pins));
+            assert!(server.active.is_empty());
+        }
+        server.refresh(peer);
+        let old = server.active[&peer].0;
+        assert!(!server.failed_request(peer, old, &rr::OutboundFailure::ConnectionClosed, &pin));
+        server.refresh(peer);
+        let current = server.active[&peer].0;
+        assert_ne!(old, current);
+        assert!(!server.failed_request(peer, old, &timeout, &pin));
+        assert!(server.failed_request(peer, current, &timeout, &pin));
+        assert!(server.active.is_empty());
+        Ok(())
+    }
+
     /// Only explicit opt-in enables mDNS, and discovered peers use their expected identity.
     /// Return success after the assertions or propagate the fixture or operation error.
     #[tokio::test]
@@ -552,6 +617,7 @@ mod tests {
             SwarmEvent::Behaviour(BehaviourEvent::Discovery(mdns::Event::Discovered(
                 endpoints,
             ))),
+            &[],
         )?;
         let elected = server.swarm.local_peer_id() < &remote;
         assert_eq!(server.nearby.len(), usize::from(elected));
@@ -562,6 +628,7 @@ mod tests {
                 remote,
                 "/ip4/127.0.0.1/tcp/1".parse()?,
             )]))),
+            &[],
         )?;
         assert!(server.nearby.is_empty());
         assert!(server.command(&mut replica, "import").is_err());

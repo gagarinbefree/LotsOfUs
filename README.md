@@ -1,4 +1,4 @@
-# LotsOfUs 0.23.0
+# LotsOfUs 0.24.0
 
 [![Test and build LotsOfUs](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml)
 
@@ -20,11 +20,17 @@ Use a disposable test account. Open the link online, wait for the first download
 
 ### Native Messenger
 
-Messenger 0.23.0 opens saved accounts in **Chats**. Use **Contacts** for public cards and **Settings** for network and archive controls. **Starting the network or starting history recovery requires your explicit action.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
+Messenger 0.24.0 opens saved accounts in **Chats**. Use **Contacts** for public cards and **Settings** for network and archive controls. **Starting the network or starting history recovery requires your explicit action.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
 
-**Large archives.** On Android and Windows, opening a local archive now checks one record at a time. This reduces temporary memory use, especially with large files from older versions. The first scan still verifies every signature. Larger histories take more time and memory to index. Your history setting stays the same.
+**Large archives.** On Android and Windows, opening a local archive checks one record at a time. This reduces temporary memory use, especially with large files from older versions. The first scan still verifies every signature. Larger histories take more time and memory to index. Your history setting stays the same.
 
-**Upgrading.** You can reopen saved devices from 0.9.0 through 0.22.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
+**Upgrading.** You can reopen saved devices from 0.9.0 through 0.23.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
+
+### When a connection stalls
+
+In **Peer network**, use **Startup peers** or select **Reconnect until stopped** before connecting. You can start with every listed peer offline. Keep writing locally. When a history request times out even though the connection still looks open, Messenger can reconnect to the same peer and check for missing records, newest first. Messages already saved stay in the archive. Sending the same text again creates another message.
+
+Leave the network running while you wait. If the other device restarted with a new peer ID, obtain its new address through a trusted channel. **Stop network** cancels the retry list. A one-time connection needs another manual attempt after it drops.
 
 ### Find nearby nodes
 
@@ -113,7 +119,7 @@ Open **Settings** and find **Local archive** under **Saved device**. Messenger u
 
 ### After a crash or a full disk
 
-Messenger 0.23.0 prepares each native archive update in a temporary file before replacing the active part. A failure during preparation leaves the previous part available. A successful write means the message was saved locally. Delivery still requires a network path.
+Messenger 0.24.0 prepares each native archive update in a temporary file before replacing the active part. A failure during preparation leaves the previous part available. A successful write means the message was saved locally. Delivery still requires a network path.
 
 1. Free space outside the archive. Keep the saved device, encrypted files and recovery backup. Avoid reinstalling or choosing **Forget this device** while a send is pending.
 2. Restart Messenger or reopen the archive. A saved device can replay the exact encrypted message it reserved before the interruption. Check the conversation before sending again.
@@ -273,6 +279,8 @@ For persistence, use a unique application slot of 1 to 48 lowercase ASCII letter
 Confirm the backup, restore an account or resume a device. Call `archive.open` with an absolute, private directory. Import one signed format 0.2 block as hex. Read it with the 64-character hexadecimal journal ID and one-based decimal sequence string such as `"1"`. Use `archive.close` before switching directories. Logout releases the lock too.
 
 The [archive contract and runnable Python example](docs/API.md#local-archives) explain the counters, `chain` status, trusted `tip` and errors. Use the [local messaging contract](docs/API.md#local-messaging) to verify cards, write a message, read participant text and continue a page with the last `cursor`. A saved contact is a local public card. Use the [network contract and Python example](docs/API.md#peer-network) to attach a listener to the same locked archive. Discover supported methods with `core.getCapabilities`. Start with `network.start` and empty parameters for loopback. Call `network.dial` with a complete address from another process. Use `network.connect` with explicit retry consent. Poll `network.status` and reload `conversations.list` or `messages.list`. Stop with `network.stop`. API 1.3 and earlier clients may continue working offline. To implement the wire protocol independently, follow [the client profile](docs/CLIENTS.md).
+
+The [stall recovery test](interop/client-api.test.mjs) starts two API processes on loopback, refuses the first dial and interrupts a multi-page transfer without closing the socket. Run `node --test --test-name-pattern "silent stall" interop/client-api.test.mjs` after building the stdio API. [ADR 0026](docs/adr/0026-stalled-peers.md) describes the retry policy and its limits.
 
 Client API 1.7.0 adds [circuit reservations](docs/API.md#peer-network). To try a local relay, run `lotsofus-node --relay my-relay --listen /ip4/127.0.0.1/tcp/4101` in a separate process. The [process test](interop/client-api.test.mjs) verifies continued exchange after relay shutdown.
 

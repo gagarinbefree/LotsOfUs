@@ -327,7 +327,7 @@ async fn run(
                     server.active.clear();
                     server.tick(&[]);
                 }
-                server.event(&mut disk,event)?;
+                server.event(&mut disk,event,&pins)?;
             }
             _ = timer.tick() => {
                 if retry_reservation && let Some(via)=relay.clone(){
