@@ -1,6 +1,6 @@
 # LotsOfUs Client API 1.18.0
 
-LotsOfUs 0.47.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
+LotsOfUs 0.49.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
 
 ## Choose an adapter
 
@@ -328,7 +328,7 @@ Native API 1.14 adds `network.connectRoutes` (Dart `RouteSession`). Pass only `p
 
 Each `network.peers` item now also includes `routes`, the distinct active transport labels in lexical order. The labels are `quic`, `relay` and `tcp`. A disconnected peer has an empty list. A direct upgrade may briefly show both paths. A direct connection to a relay service is distinct from a circuit to the final peer. Clients should tolerate missing or unfamiliar labels.
 
-Application 0.47.0 also searches approved alternatives promptly after the last active connection closes or a handshake returns the wrong identity. The same retry counter includes these bounded attempts. No new user permission is implied.
+Application 0.49.0 also searches approved alternatives promptly after the last active connection closes or a handshake returns the wrong identity. The same retry counter includes these bounded attempts. No new user permission is implied.
 
 For a two-route test, use one live transport ID P in `/ip4/127.0.0.1/tcp/4101/p2p/P` and `/ip4/127.0.0.1/tcp/4102/p2p/P`. Expect one peer in `network.peers`. Alternate path availability and expect both to carry verified history. An unrelated node on either address must receive no history. The [independent process tests](../interop/client-api.test.mjs) allocate temporary ports.
 
@@ -374,7 +374,7 @@ A snapshot contains `running` (boolean), `addresses` (array of local strings wit
 
 With explicit permission use `network.connect` and the same `address` syntax as `network.dial`. Success means a retry target was accepted. The worker stores up to 32 explicit address entries in memory. A new endpoint replaces the old address for the same ID. It attempts promptly and retries disconnected targets on the ten-second comparison timer. Starting with application 0.24.0, a timeout on the current sync request to a retry target closes that connection. A later connection starts a fresh comparison from the newest records. Keep the listener open and poll archive status. Do not resubmit local sends to trigger recovery. Peer count alone cannot show transfer progress. See [ADR 0026](adr/0026-stalled-peers.md). A self target or full list returns `NETWORK_UNAVAILABLE`. A one-shot dial does not alter existing retry targets. Stop the listener to cancel all retries. A restarted ephemeral remote has a different identity and needs a new, independently obtained address.
 
-[Profile v1](P2P.md) compares inventories on connect and every ten seconds while connected. Peers fetch missing signed blocks newest first across all journals. Live announcements after durable sends are best effort. A connection or a local commit cannot prove recipient delivery. No new JSON notifications are emitted. Refresh archive counters and participant lists explicitly. Chain and tip describe the last local journal check. A local send rechecks continuity before signing. An incoming record never advances a signing checkpoint in the transport worker.
+[Profile v1](P2P.md) compares inventories on connect and every ten seconds while connected, extending to twenty seconds on an unchanged single-page inventory. Peers fetch missing signed blocks newest first across all journals. Live announcements after durable sends are best effort. A connection or a local commit cannot prove recipient delivery. No new JSON notifications are emitted. Refresh archive counters and participant lists explicitly. Chain and tip describe the last local journal check. A local send rechecks continuity before signing. An incoming record never advances a signing checkpoint in the transport worker.
 
 Messenger polls counters every two seconds on visible, resumed conversation routes. It refreshes on count or UTC day changes and defers thread replacement while scrolling back, paging or sending. Manual refresh remains available. No protocol events or delivery confirmations are implied.
 

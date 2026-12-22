@@ -181,10 +181,39 @@ impl DiskArchive {
     /// Return (UTC seconds, number, journal) in descending order for `account` at or after
     /// `cutoff`. These public candidates still require successful decryption by the reader.
     pub fn messages_for(&self, account: [u8; 32], cutoff: u64) -> Vec<(u32, u64, JournalId)> {
+        self.candidates(account, None, cutoff)
+    }
+
+    /// Return newest-first candidates for exactly `account` and `peer` at or after
+    /// `cutoff`, skipping unrelated offsets before disk access or decryption.
+    pub fn messages_with(
+        &self,
+        account: JournalId,
+        peer: JournalId,
+        cutoff: u64,
+    ) -> Vec<(u32, u64, JournalId)> {
+        self.candidates(account, Some(peer), cutoff)
+    }
+
+    /// Select visible records for `account` since `cutoff`. When `peer` is set,
+    /// require the exact pair in either direction, including self-addressed records.
+    fn candidates(
+        &self,
+        account: JournalId,
+        peer: Option<JournalId>,
+        cutoff: u64,
+    ) -> Vec<(u32, u64, JournalId)> {
         let mut keys = Vec::new();
         for (&journal, rows) in &self.index {
             for (&number, pos) in rows {
-                if u64::from(pos.timestamp) >= cutoff && pos.participants.contains(&account) {
+                if u64::from(pos.timestamp) >= cutoff
+                    && match peer {
+                        None => pos.participants.contains(&account),
+                        Some(id) => {
+                            *pos.participants == [account, id] || *pos.participants == [id, account]
+                        }
+                    }
+                {
                     keys.push((pos.timestamp, number, journal));
                 }
             }

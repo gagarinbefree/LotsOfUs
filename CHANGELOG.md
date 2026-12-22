@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.49.0. Targeted archive reads and quiet peer checks
+
+- **Quiet connections.** Repeated checks of an unchanged small archive use fewer requests. If a live announcement is lost, the next check can take up to 20 seconds on a healthy idle connection. Direct chats skip unrelated records when loading history.
+- The native archive uses the existing in-memory participant metadata to narrow direct reads before decryption. Retention and replication still apply to every journal. The [idle comparison test](node/src/network.rs) checks three probes in six quiet slots after warmup.
+
 ## 0.47.0. Encrypted group conversations
 
 - **Encrypted groups on Android and Windows.** Open Groups from Chats, choose two to seven saved contacts and review every member ID. Confirm recipients before sending. Use Refresh for new messages. Each recipient gets a separate encrypted block. Recipients can see the roster. A name alone cannot identify a group.

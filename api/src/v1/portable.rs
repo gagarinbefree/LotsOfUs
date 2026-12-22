@@ -186,8 +186,8 @@ impl Source for PortableSession {
         Ok(self.cards.clone())
     }
 
-    /// Return all indexed positions in reverse chronological order.
-    fn keys(&self) -> Result<Vec<Key>, MessageError> {
+    /// Return all in-memory positions newest first. Shared paging filters the optional `_peer`.
+    fn keys(&self, _peer: Option<[u8; 32]>) -> Result<Vec<Key>, MessageError> {
         Ok(self.keys.iter().rev().copied().collect())
     }
 

@@ -216,6 +216,14 @@ impl RouteOrder {
     }
 }
 
+/// Remember a bounded comparison state per connected peer.
+enum InventoryCheck {
+    /// Digest of the first page and number of deferred tails.
+    Paged(blake3::Hash, u8),
+    /// Digest of a complete inventory and whether the next timer may skip a probe.
+    Complete(blake3::Hash, bool),
+}
+
 /// Maintain one bounded pull cursor per connected peer.
 struct Server {
     /// Live mDNS candidates owned only by the elected dialer.
@@ -227,7 +235,7 @@ struct Server {
     /// Lifetime counters without archived identities or addresses.
     metrics: activity::Activity,
     /// First-page digest and consecutive skipped tails per live peer.
-    heads: HashMap<PeerId, (blake3::Hash, u8)>,
+    heads: HashMap<PeerId, InventoryCheck>,
     /// Next preferred route for each explicitly configured multi-route identity.
     rotation: HashMap<PeerId, RouteOrder>,
     active: HashMap<PeerId, (rr::OutboundRequestId, Pull)>,
@@ -256,7 +264,7 @@ impl Server {
             stats.preserved
         );
         self.report(replica);
-        self.tick(&[]);
+        self.tick(&[], false);
     }
 
     /// Keep a slower peer's outstanding request until it finishes or times out.
@@ -311,14 +319,14 @@ impl Server {
     fn defer_tail(&mut self, peer: PeerId, page: &[u8], next: &[u8]) -> bool {
         let digest = blake3::hash(page);
         if next.first() == Some(&0)
-            && let Some((previous, skipped)) = self.heads.get_mut(&peer)
+            && let Some(InventoryCheck::Paged(previous, skipped)) = self.heads.get_mut(&peer)
             && *previous == digest
             && *skipped < 5
         {
             *skipped += 1;
             return true;
         }
-        self.heads.insert(peer, (digest, 0));
+        self.heads.insert(peer, InventoryCheck::Paged(digest, 0));
         false
     }
 
@@ -371,7 +379,10 @@ impl Server {
                             }
                             Ok(None) => {
                                 if initial {
-                                    self.heads.remove(&peer);
+                                    let digest = blake3::hash(&response);
+                                    let same = matches!(self.heads.get(&peer),Some(InventoryCheck::Complete(last,_)) if *last==digest);
+                                    self.heads
+                                        .insert(peer, InventoryCheck::Complete(digest, same));
                                 }
                                 self.metrics.sync.last_success = Some(now());
                                 if self.console {
@@ -632,15 +643,26 @@ impl Server {
         }
     }
 
+    /// Consume at most one quiet timer slot for `peer` after two identical,
+    /// complete inventories. Return true when the next comparison is due.
+    fn probe_due(&mut self, peer: PeerId) -> bool {
+        if let Some(InventoryCheck::Complete(_, skip)) = self.heads.get_mut(&peer) {
+            return !std::mem::take(skip);
+        }
+        true
+    }
+
     /// Periodic comparison repairs lost announcements and redials configured bootstrap addresses.
-    /// Retry the bootstrap addresses in `peers` and schedule inventory comparisons.
-    fn tick(&mut self, peers: &[Multiaddr]) {
+    /// Retry `peers` and schedule comparisons. Only a `periodic` timer may skip a quiet peer.
+    fn tick(&mut self, peers: &[Multiaddr], periodic: bool) {
         self.dial_routes(peers, true);
         for (id, addr) in self.nearby.clone() {
             self.dial_pinned(id, vec![addr]);
         }
         for id in self.swarm.connected_peers().copied().collect::<Vec<_>>() {
-            self.refresh(id);
+            if !periodic || self.probe_due(id) {
+                self.refresh(id);
+            }
         }
     }
 }
@@ -706,7 +728,7 @@ pub async fn serve(root: &Path, args: &[OsString]) -> Result<(), Failure> {
         tokio::select! {
             event=server.swarm.select_next_some()=>server.event(&mut replica,event,&opts.peers)?,
             _=interval.tick()=>{
-                server.tick(&opts.peers);
+                server.tick(&opts.peers,true);
                 if opts.persistent {server.command(&mut replica,"stats")?;}
             },
             Some(line)=input.recv()=>{
@@ -791,6 +813,21 @@ mod tests {
             paths: HashMap::new(),
             metrics: activity::Activity::default(),
         };
+        let empty = tempfile::tempdir()?;
+        let quiet = Replica::new(DiskArchive::open(empty.path())?);
+        assert_eq!(compare(&mut server, peer, &quiet, &mut local)?, 1);
+        assert!(server.probe_due(peer));
+        assert_eq!(compare(&mut server, peer, &quiet, &mut local)?, 1);
+        let mut probes = 0;
+        for _ in 0..6 {
+            if server.probe_due(peer) {
+                probes += compare(&mut server, peer, &quiet, &mut local)?;
+            }
+        }
+        assert_eq!(probes, 3);
+        assert!(!server.probe_due(peer));
+        assert!(server.probe_due(peer));
+
         assert_eq!(compare(&mut server, peer, &source, &mut local)?, 19);
         source.accept(&second.send(&owner.contact(), 1, b"old")?, 100)?;
         for _ in 0..5 {
@@ -915,7 +952,7 @@ mod tests {
         )?;
         let elected = server.swarm.local_peer_id() < &remote;
         assert_eq!(server.nearby.len(), usize::from(elected));
-        server.tick(&[]);
+        server.tick(&[], true);
         server.event(
             &mut replica,
             SwarmEvent::Behaviour(BehaviourEvent::Discovery(mdns::Event::Expired(vec![(

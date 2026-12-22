@@ -325,8 +325,8 @@ pub(super) trait Source {
     }
     /// Return verified public cards or an archive error, without changing the address book.
     fn cards(&self) -> Result<BTreeMap<String, String>, MessageError>;
-    /// Return candidate positions in descending timestamp, sequence and journal order.
-    fn keys(&self) -> Result<Vec<Key>, MessageError>;
+    /// Return newest-first candidate positions, using optional `peer` to narrow disk reads.
+    fn keys(&self, peer: Option<[u8; 32]>) -> Result<Vec<Key>, MessageError>;
     /// Return the participant text at `journal` position `number`, or no readable record.
     fn message(&self, journal: [u8; 32], number: u64) -> Result<Option<Message>, MessageError>;
 }
@@ -374,17 +374,16 @@ impl Source for Session {
         )
     }
 
-    /// Return participant addresses filtered by the current UTC window, newest first.
-    fn keys(&self) -> Result<Vec<Key>, MessageError> {
+    /// Return current participant positions for optional `peer` in newest-first order.
+    fn keys(&self, peer: Option<[u8; 32]>) -> Result<Vec<Key>, MessageError> {
         let live = self.attached()?;
-        Ok(live
-            .lock()
-            .map_err(|_| MessageError::Unavailable)?
-            .archive()
-            .messages_for(
-                self.account_id(),
-                live.cutoff().map_err(|_| MessageError::Unavailable)?,
-            ))
+        let cutoff = live.cutoff().map_err(|_| MessageError::Unavailable)?;
+        let guard = live.lock().map_err(|_| MessageError::Unavailable)?;
+        let disk = guard.archive();
+        Ok(match peer {
+            Some(id) => disk.messages_with(self.account_id(), id, cutoff),
+            None => disk.messages_for(self.account_id(), cutoff),
+        })
     }
 }
 
@@ -397,13 +396,14 @@ pub(super) fn page(
     limit: u32,
     query: Option<&str>,
 ) -> Result<Vec<Message>, MessageError> {
-    let id = hex(decode::<32>(account)?);
+    let target = decode::<32>(account)?;
+    let id = hex(target);
     if !(1..=50).contains(&limit) {
         return Err(MessageError::Params);
     }
     let boundary = before.map(boundary).transpose()?;
     let mut result = Vec::new();
-    for key in source.keys()? {
+    for key in source.keys(Some(target))? {
         if boundary.is_some_and(|b| key >= b) {
             continue;
         }
@@ -441,7 +441,7 @@ pub(super) fn threads(
             },
         );
     }
-    for (time, n, journal) in source.keys()? {
+    for (time, n, journal) in source.keys(None)? {
         if let Some(m) = source.message(journal, n)?
             && !source.grouped(&m)
         {

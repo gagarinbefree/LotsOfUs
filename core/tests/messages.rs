@@ -51,6 +51,21 @@ fn offline_round_trip() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(keys.len(), 3);
     assert_eq!(keys[0].0, 13);
     assert!(disk.messages_for(stranger.contact().id(), 0).is_empty());
+    restored.append_text(&mut disk, &stranger.contact(), 14, "other", None)?;
+    let owner = me.contact().id();
+    assert_eq!(disk.messages_with(owner, peer.contact().id(), 11), keys);
+    assert_eq!(disk.messages_with(peer.contact().id(), owner, 11), keys);
+    assert_eq!(
+        disk.messages_with(owner, stranger.contact().id(), 11).len(),
+        1
+    );
+    assert_eq!(disk.messages_for(owner, 11).len(), 4);
+    assert!(disk.messages_with(owner, owner, 0).is_empty());
+    assert!(
+        disk.messages_with(owner, stranger.contact().id(), 15)
+            .is_empty()
+    );
+
     let blank = tempfile::tempdir()?;
     let mut empty = DiskArchive::open(blank.path())?;
     assert!(matches!(

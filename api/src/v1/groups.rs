@@ -100,7 +100,7 @@ impl Session {
     ) -> Result<(), MessageError> {
         let owner = hex(self.account_id());
         let upper = before.map(boundary).transpose()?;
-        for key in self.keys()? {
+        for key in self.keys(None)? {
             if upper.is_some_and(|b| key >= b) {
                 continue;
             }

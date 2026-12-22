@@ -362,7 +362,7 @@ async fn run(
                     let now = tokio::time::Instant::now();
                     if now >= next_hint {
                         next_hint = now + Duration::from_secs(2);
-                        server.tick(&pins);
+                        server.tick(&pins,false);
                     }
                 }
 
@@ -403,7 +403,7 @@ async fn run(
                     // Ignore replies for the old window. Restart all connected cursors.
                     server.active.clear();
                     server.heads.clear();
-                    server.tick(&[]);
+                    server.tick(&[],false);
                 }
                 server.event(&mut disk,event,&pins)?;
             }
@@ -411,7 +411,7 @@ async fn run(
                 if retry_reservation && let Some(via)=relay.clone(){
                     retry_reservation=server.swarm.listen_on(via.with(Protocol::P2pCircuit)).is_err();
                 }
-                server.tick(&pins);
+                server.tick(&pins,true);
             },
         }
     }
@@ -436,7 +436,7 @@ async fn concurrent_pins() -> Result<(), Failure> {
     let peer = addr.with(Protocol::P2p(libp2p::PeerId::random()));
     assert!(pin(&mut server, &mut pins, vec![peer.clone()]));
     assert!(pin(&mut server, &mut pins, vec![peer]));
-    server.tick(&pins);
+    server.tick(&pins, false);
     assert_eq!(pins.len(), 1);
     let info = server.swarm.network_info();
     assert_eq!(info.connection_counters().num_pending_outgoing(), 1);
