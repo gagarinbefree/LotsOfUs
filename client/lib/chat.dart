@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'client_api.dart';
 import 'foreground_timer.dart';
 import 'invitation.dart';
+import 'network_activity.dart';
 import 'l10n/generated/strings.dart';
 
 /// Return a short visual reference to [id]. Verification always uses the complete account ID.
@@ -789,13 +790,18 @@ class _ThreadState extends State<_Thread> with _LiveArchive<_Thread> {
                     horizontal: 16,
                     vertical: 6,
                   ),
-                  child: Text(
-                    widget.session is PortableSession
-                        ? t.webLocalOnly
-                        : t.localOnly,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodySmall,
-                  ),
+                  child: widget.session is NetworkMonitor
+                      ? NetworkActivityPanel(
+                          monitor: widget.session as NetworkMonitor,
+                          thread: true,
+                        )
+                      : Text(
+                          widget.session is PortableSession
+                              ? t.webLocalOnly
+                              : t.localOnly,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodySmall,
+                        ),
                 ),
                 if (_busy) const LinearProgressIndicator(),
                 Expanded(
@@ -947,7 +953,9 @@ class _Bubble extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              _when(context, item.timestamp),
+              out && session is NetworkMonitor
+                  ? '${_when(context, item.timestamp)} • ${Strings.of(context).savedLocally}'
+                  : _when(context, item.timestamp),
               style: theme.textTheme.labelSmall?.copyWith(color: ink),
             ),
             if (session case final PortableSession active)

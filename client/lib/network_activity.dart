@@ -11,11 +11,15 @@ class NetworkActivityPanel extends StatefulWidget {
   const NetworkActivityPanel({
     required this.monitor,
     this.details = false,
+    this.thread = false,
     super.key,
   });
 
   /// Source of one consistent listener snapshot.
   final NetworkMonitor monitor;
+
+  /// Render only the status and delivery caveat inside a conversation.
+  final bool thread;
 
   /// Include counters and transport identities.
   final bool details;
@@ -110,9 +114,17 @@ class _PanelState extends State<NetworkActivityPanel> {
         ? 'Checking history'
         : v.connected > 0
         ? 'Connected'
-        : v.waiting > 0
+        : widget.thread || v.waiting > 0
         ? 'Waiting for peers'
         : 'Listening';
+    if (widget.thread) {
+      return Text(
+        '$state • Delivery is unconfirmed.',
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.bodySmall,
+      );
+    }
+
     final last = int.tryParse(v?.lastSuccess ?? '');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

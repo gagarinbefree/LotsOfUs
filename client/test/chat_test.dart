@@ -112,6 +112,32 @@ Future<void> _start(WidgetTester tester, _Chat chat) async {
   await tester.pumpAndSettle();
 }
 
+/// Expose aggregate connection activity without any delivery receipts.
+final class _MonitoredChat extends _Chat implements NetworkMonitor {
+  /// Simulated progress from offline through a comparison to a lost status.
+  int phase = 0;
+
+  /// Return the current aggregate sample or fail when the worker is unavailable.
+  @override
+  Future<NetworkActivity> networkActivity() async {
+    if (phase == 4) throw StateError('unavailable');
+    return (
+      running: phase > 0,
+      connected: phase >= 2 ? 1 : 0,
+      waiting: phase == 1 ? 1 : 0,
+      active: phase == 2 ? 1 : 0,
+      lastSuccess: phase == 3 ? '100' : null,
+      lastError: null,
+      receivedBlocks: '0',
+      sentBlocks: '0',
+      sentBytes: '0',
+      receivedBytes: '0',
+      retries: '0',
+      peers: <PeerState>[],
+    );
+  }
+}
+
 /// Provide archive changes only to live-update scenarios.
 final class _WatchingChat extends _Chat implements ArchiveSession {
   /// Return a cheap snapshot for the foreground refresh timer.
@@ -150,6 +176,38 @@ final class _Inviting extends _Chat implements InvitationSession {
 
 /// Register widget scenarios for consent, retry, paging and composing.
 void main() {
+  // Use tester to follow one local write across an outage and a peer comparison.
+  testWidgets('A stored message never gains a delivery receipt', (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final chat = _MonitoredChat()
+      ..saved = true
+      ..restored = false;
+    await _start(tester, chat);
+    await _press(tester, 'Robin');
+    expect(find.textContaining('Offline'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'example');
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Saved locally'), findsOneWidget);
+    for (final label in [
+      'Waiting for peers',
+      'Checking history',
+      'Connected',
+      'Status unavailable',
+    ]) {
+      chat.phase++;
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(label), findsOneWidget);
+      expect(find.textContaining('Delivery is unconfirmed'), findsOneWidget);
+      expect(find.textContaining('Delivered'), findsNothing);
+    }
+    expect(chat.writes, 1);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+  });
   // Reject ambiguous frames, empty input, unrelated links and oversized data.
   test('Only a single invitation QR can reach the preview', () {
     const valid = Barcode(

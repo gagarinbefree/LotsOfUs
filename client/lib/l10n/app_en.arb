@@ -160,6 +160,7 @@
   "startSelected": "Start selected",
   "noSavedPeers": "No saved peers. Enter verified addresses in Startup peers and save the list first.",
   "retryRoutes": "Enter up to three routes for the same peer, one per line. A circuit requires the relay selected at startup.",
+  "savedLocally": "Saved locally",
   "copyCard": "Copy card",
   "cardShared": "Public contact card copied.",
   "cardInfo": "Share this public card with a contact. Compare account IDs using another trusted channel.",

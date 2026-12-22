@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.37.0. Offline message and synchronization status
+
+- **Message status.** Native chats label each outgoing message **Saved locally**. The thread header distinguishes offline, waiting for peers, a history check and a connected listener. Delivery is unconfirmed in every state. You can keep writing offline.
+- Use the return from `messages.send` for local persistence. Use `network.statistics` and `sync.status` for listener activity. None of these methods reports recipient delivery or a read receipt.
+
 ## 0.36.0. Approved fallback routes and active transports
 
 - **Alternative routes.** On a running network select **Reconnect until stopped** and enter up to three addresses for the same peer, one per line. Put the preferred route first. A circuit works only through the relay you selected at startup. Open **Network statistics** to see TCP, QUIC or Relay for each connection.

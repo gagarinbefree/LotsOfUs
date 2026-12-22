@@ -176,4 +176,4 @@ For a transport change, clients supporting `network.refresh` may send an empty o
 
 For multiple live routes use [alternate routes](API.md#alternate-routes). A valid conformance case pairs an unreachable direct address with a circuit ending at the same identity. Changing the final ID on either must reject the entire request. The [process suite](../interop/client-api.test.mjs) verifies exchange through the circuit and continued direct traffic after relay shutdown.
 
-Version incompatible changes under [ADR 0003](adr/0003-independent-clients.md). Application 0.36.0, Client API 1.14.0, block 0x02, binding 0x01 and segment 0x01 evolve separately. Use test data only. Possession of the phrase gives access to available history.
+Version incompatible changes under [ADR 0003](adr/0003-independent-clients.md). Application 0.37.0, Client API 1.14.0, block 0x02, binding 0x01 and segment 0x01 evolve separately. Use test data only. Possession of the phrase gives access to available history.
