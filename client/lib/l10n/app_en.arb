@@ -157,7 +157,7 @@
   "discoverPeers": "Discover nearby peers",
   "discoverNotice": "Advertise this device with mDNS and connect to nearby nodes. Other people on this network can see your presence.",
   "bootstrapPeers": "Startup peers (optional)",
-  "bootstrapHint": "One full peer address per line. Retry until stopped.",
+  "bootstrapHint": "One address per line. Use the same peer ID for alternate routes. Retry until stopped.",
   "startNetwork": "Start network",
   "stopNetwork": "Stop network",
   "backgroundSync": "Background sync",

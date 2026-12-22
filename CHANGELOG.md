@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.29.0. Alternate pinned routes
+
+- Supply multiple distinct direct addresses for one peer. Group by verified identity and rotate which address is tried first after a disconnection.
+- Native Client API 1.11.0 permits alternate addresses for one identity in saved lists and startup. Earlier releases require one saved address per identity. P2P, LOT and account formats remain compatible.
+
 ## 0.28.0. Reduce idle Android polling
 
 - Cancel conversation, recovery and statistics timers while the app is not resumed.

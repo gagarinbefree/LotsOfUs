@@ -1,10 +1,10 @@
 # LotsOfUs peer exchange v1
 
-The application 0.28.0 profile complements [block 0.2](CLIENTS.md) and [LOT v1](LOT.md). Peers exchange individual signed records unchanged. Keep local offsets, filenames, decryption keys and recovery words off the network.
+The application 0.29.0 profile complements [block 0.2](CLIENTS.md) and [LOT v1](LOT.md). Peers exchange individual signed records unchanged. Keep local offsets, filenames, decryption keys and recovery words off the network.
 
 ## Connection
 
-The CLI and [Client API 1.10.0](API.md#peer-network) share the same wire protocol. Embedded sessions use direct IPv4 multiaddresses with explicit dials, optional startup peers and separately authorized mDNS. The API adds local controls only. Explicit retry targets are scoped to a single listener lifetime and keep the original peer ID. A local cutoff change restarts inventory comparisons. Use separate directories for independent peers.
+The CLI and [Client API 1.11.0](API.md#peer-network) share the same wire protocol. Embedded sessions use direct IPv4 multiaddresses with explicit dials, optional startup peers and separately authorized mDNS. The API adds local controls only. Explicit retry targets are scoped to a single listener lifetime and keep the original peer ID. A local cutoff change restarts inventory comparisons. Use separate directories for independent peers.
 
 Use libp2p multiaddresses ending in `/p2p/<PeerId>`. Verify the specified PeerId on connect.
 
@@ -13,13 +13,13 @@ Use libp2p multiaddresses ending in `/p2p/<PeerId>`. Verify the specified PeerId
 | `/ip4/127.0.0.1/tcp/PORT` | TCP with Noise and Yamux |
 | `/ip4/127.0.0.1/udp/PORT/quic-v1` | QUIC v1 with built-in secure streams |
 
-Replace PORT with the desired port. Listen port 0 lets the OS allocate one. The console prints the resolved port. A PeerId identifies a transport independently of the message author. It is ephemeral unless a console node explicitly uses a [profile](../node/README.md). Repeat `--peer` for multiple addresses and reconnection attempts during this process.
+Replace PORT with the desired port. Listen port 0 lets the OS allocate one. The console prints the resolved port. A PeerId identifies a transport independently of the message author. It is ephemeral unless a console node explicitly uses a [profile](../node/README.md). Repeat `--peer` for multiple addresses and reconnection attempts during this process. Since 0.29.0 the adapter groups routes by destination identity and rotates the preferred address after a scheduled attempt. See [ADR 0031](adr/0031-routes.md).
 
 The default listener uses TCP on 127.0.0.1. Explicitly select a reachable interface for cross-machine tests. Optional `--mdns` enables standard local libp2p mDNS discovery and direct dialing. For [mDNS discovery](adr/0019-discovery.md), the lower PeerId initiates the dial. Both sides can initiate explicit connections. Explicit addresses work without mDNS. Any connected protocol participant can access the retained archive. There is no private group access control.
 
 ## Circuit Relay v2
 
-The optional transport extension in application 0.28.0 preserves the v1 wire profile. Use libp2p Circuit Relay v2 (hop and stop), Identify and DCUtR. Start with a direct IPv4 TCP endpoint pinned to the relay PeerId. Reserve a circuit, then advertise the returned address to an intended peer privately. Use exactly one hop. For example, replace R and D with actual relay and destination PeerIds in `/ip4/127.0.0.1/tcp/4101/p2p/R/p2p-circuit/p2p/D`. Require a matching relay address and authenticated destination. Use Noise and Yamux over the circuit. Limit encoded addresses to 256 UTF-8 bytes.
+The optional transport extension in application 0.29.0 preserves the v1 wire profile. Use libp2p Circuit Relay v2 (hop and stop), Identify and DCUtR. Start with a direct IPv4 TCP endpoint pinned to the relay PeerId. Reserve a circuit, then advertise the returned address to an intended peer privately. Use exactly one hop. For example, replace R and D with actual relay and destination PeerIds in `/ip4/127.0.0.1/tcp/4101/p2p/R/p2p-circuit/p2p/D`. Require a matching relay address and authenticated destination. Use Noise and Yamux over the circuit. Limit encoded addresses to 256 UTF-8 bytes.
 
 The relay operator supplies a separately reachable TCP listener. Endpoints share observed address candidates with libp2p Identify and use Direct Connection Upgrade through Relay (DCUtR) to coordinate hole punching. Permit the existing circuit and a new direct connection to coexist during upgrade. A direct path may be unavailable. The underlying listener, explicit peers and message journal remain independent of relay availability. See [ADR 0020](adr/0020-circuits.md).
 

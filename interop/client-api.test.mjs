@@ -54,7 +54,7 @@ test('Client API v1 rejects malformed input and authenticates a published record
   assert.equal((await raw('{')).error.code, -32700);
   assert.equal((await raw('x'.repeat(140000))).error.code, -32600);
   assert.equal((await raw('{"jsonrpc":"1.0","id":0,"method":"account.logout"}')).error.code, -32600);
-  assert.equal((await call('core.getVersion')).apiVersion, '1.10.0');
+  assert.equal((await call('core.getVersion')).apiVersion, '1.11.0');
   assert.ok((await call('core.getCapabilities')).methods.includes('account.restore'));
   assert.equal(await call('invalid.method'), 'METHOD_NOT_FOUND');
   assert.equal(await call('account.register', { name: 'wrong field' }), 'INVALID_PARAMS');
@@ -519,6 +519,86 @@ function linkTo(port, pace = false) {
   }
   return {proxy, link, drop, close};
 }
+
+/** Use context t to reject an endpoint serving another transport identity.
+ * Complete after the genuine alternate supplies a block and the impostor remains empty.
+ */
+test('An alternate cannot change the pinned identity', {timeout: 55000}, async t=>{
+  const root=await mkdtemp(join(tmpdir(),'lots-identity-'));
+  const a=await connect(t), b=await connect(t), other=await connect(t);
+  try{
+    for(const [client,name] of [[a,'a'],[b,'b'],[other,'c']]){
+      await client.call('account.register',{nickname:name});
+      await client.call('account.confirmRecoveryPhrase');
+      await client.call('archive.open',{root:join(root,name)});
+    }
+    const {addresses:[real]}=await a.call('network.start');
+    const {addresses:[unrelated]}=await other.call('network.start');
+    const wrong=unrelated.split('/p2p/')[0]+'/p2p/'+real.split('/p2p/')[1];
+    await b.call('messages.send',{...await a.call('account.getContactCard'),text:'test'});
+    await b.call('network.bootstrap',{discover:false,peers:[wrong,real]});
+    await eventually(async()=> (await a.call('archive.status')).indexed==='1');
+    assert.equal((await other.call('archive.status')).indexed,'0');
+    assert.equal((await other.call('network.status')).peers,0);
+    const pins=await b.call('network.peers');
+    assert.ok(pins.length===1 && pins[0].connected && real.endsWith('/'+pins[0].id));
+  }finally{
+    for(const client of [a,b,other]) await client.call('account.logout');
+    await rm(root,{recursive:true,force:true});
+  }
+});
+
+/** Use context t to validate two addresses for one identity across alternating outages.
+ * Complete after both routes carry authenticated history and the first works again.
+ */
+test('Pinned routes alternate after each path fails', {timeout: 95000}, async t => {
+  const root = await mkdtemp(join(tmpdir(), 'lots-routes-'));
+  const a = await connect(t), b = await connect(t);
+  const routes = [];
+  try {
+    for(const [client, name] of [[a,'a'], [b,'b']]) {
+      await client.call('account.register', {nickname:name});
+      await client.call('account.confirmRecoveryPhrase');
+      await client.call('archive.open', {root:join(root, name)});
+    }
+    const {addresses:[original]} = await a.call('network.start');
+    const port = Number(original.split('/')[4]);
+    const peers = [];
+    for(let i=0; i<2; i++) {
+      const route = linkTo(port);
+      routes.push(route);
+      route.proxy.listen(0, '127.0.0.1');
+      await once(route.proxy, 'listening');
+      peers.push(original.replace('/tcp/' + port + '/', '/tcp/' + route.proxy.address().port + '/'));
+    }
+    const {card} = await b.call('account.getContactCard');
+    routes[0].link.available = true;
+    await b.call('network.bootstrap', {discover:false, peers});
+    for(let i=0; i<3; i++){
+      const path = routes[i%2];
+      if(i){
+        const previous = routes[(i-1)%2];
+        previous.link.available = false;
+        previous.drop();
+        await eventually(async()=> (await b.call('network.status')).peers === 0);
+        path.link.available = true;
+      }
+      await a.call('messages.send', {card, text:String(i)});
+      await eventually(async()=> (await b.call('archive.status')).indexed === String(i+1));
+      assert.equal(path.link.connections, i===2 ? 2 : 1);
+      const identities = await b.call('network.peers');
+      assert.equal(identities.length, 1);
+      assert.ok(identities[0].pinned && identities[0].connected && original.endsWith('/'+identities[0].id));
+    }
+    await b.call('network.stop');
+    assert.deepEqual(await b.call('network.setSavedPeers', {peers}), peers);
+    assert.deepEqual(await b.call('network.savedPeers'), peers);
+  } finally {
+    for (const route of routes) route.close();
+    for (const client of [a,b]) await client.call('account.logout');
+    await rm(root,{recursive:true,force:true});
+  }
+});
 
 /** Use test context t for two isolated callers. Complete after an unavailable
  * startup peer, a silent stall mid-page and a two-way recovery with no redial by the caller.

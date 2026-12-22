@@ -194,6 +194,8 @@ struct Server {
     metrics: activity::Activity,
     /// First-page digest and consecutive skipped tails per live peer.
     heads: HashMap<PeerId, (blake3::Hash, u8)>,
+    /// Next preferred route for each explicitly configured multi-route identity.
+    rotation: HashMap<PeerId, usize>,
     active: HashMap<PeerId, (rr::OutboundRequestId, Pull)>,
     console: bool,
 }
@@ -454,7 +456,7 @@ impl Server {
                         && let Ok(addr) = address.with_p2p(id)
                     {
                         self.nearby.insert(id, addr.clone());
-                        self.dial_pinned(id, addr);
+                        self.dial_pinned(id, vec![addr]);
                     }
                 }
             }
@@ -514,29 +516,51 @@ impl Server {
         Ok(())
     }
 
-    /// Dial only the supplied `addr` for `peer` when disconnected and idle.
+    /// Dial only the supplied `routes` for `peer` when disconnected and idle.
     /// Return true when a new attempt was scheduled.
-    fn dial_pinned(&mut self, peer: PeerId, addr: Multiaddr) -> bool {
+    fn dial_pinned(&mut self, peer: PeerId, routes: Vec<Multiaddr>) -> bool {
         use libp2p::swarm::dial_opts::{DialOpts, PeerCondition};
         let opts = DialOpts::peer_id(peer)
             .condition(PeerCondition::DisconnectedAndNotDialing)
             // Avoid reusing a TCP tuple still in TIME_WAIT after an active close.
             .allocate_new_port()
-            .addresses(vec![addr])
+            .override_dial_concurrency_factor(std::num::NonZeroU8::MIN)
+            .addresses(routes)
             .build();
         self.swarm.dial(opts).is_ok()
+    }
+
+    /// Try only explicit `peers`, grouped by pinned identity. Count scheduled
+    /// attempts when `retry` is true. Rotate the first route after each new dial.
+    fn dial_routes(&mut self, peers: &[Multiaddr], retry: bool) {
+        let mut groups = std::collections::BTreeMap::<PeerId, Vec<Multiaddr>>::new();
+        for addr in peers {
+            if let Some(Protocol::P2p(peer)) = addr.iter().last() {
+                let group = groups.entry(peer).or_default();
+                if !group.contains(addr) {
+                    group.push(addr.clone());
+                }
+            }
+        }
+        for (peer, mut routes) in groups {
+            let count = routes.len();
+            let start = self.rotation.get(&peer).copied().unwrap_or_default() % count;
+            routes.rotate_left(start);
+            if self.dial_pinned(peer, routes) {
+                self.metrics.statistics.retries += u64::from(retry);
+                if count > 1 {
+                    self.rotation.insert(peer, (start + 1) % count);
+                }
+            }
+        }
     }
 
     /// Periodic comparison repairs lost announcements and redials configured bootstrap addresses.
     /// Retry the bootstrap addresses in `peers` and schedule inventory comparisons.
     fn tick(&mut self, peers: &[Multiaddr]) {
-        for addr in peers {
-            if let Some(Protocol::P2p(peer)) = addr.iter().last() {
-                self.metrics.statistics.retries += u64::from(self.dial_pinned(peer, addr.clone()));
-            }
-        }
+        self.dial_routes(peers, true);
         for (id, addr) in self.nearby.clone() {
-            self.dial_pinned(id, addr);
+            self.dial_pinned(id, vec![addr]);
         }
         for id in self.swarm.connected_peers().copied().collect::<Vec<_>>() {
             self.refresh(id);
@@ -587,6 +611,7 @@ pub async fn serve(root: &Path, args: &[OsString]) -> Result<(), Failure> {
         console: true,
         swarm,
         nearby: HashMap::new(),
+        rotation: HashMap::new(),
         heads: HashMap::new(),
         active: HashMap::new(),
         metrics: activity::Activity::default(),
@@ -682,6 +707,7 @@ mod tests {
             swarm: build(false)?,
             console: false,
             nearby: HashMap::new(),
+            rotation: HashMap::new(),
             heads: HashMap::new(),
             active: HashMap::new(),
             metrics: activity::Activity::default(),
@@ -711,6 +737,7 @@ mod tests {
             swarm: build(false)?,
             console: false,
             nearby: HashMap::new(),
+            rotation: HashMap::new(),
             heads: HashMap::new(),
             active: HashMap::new(),
             metrics: activity::Activity::default(),
@@ -750,6 +777,7 @@ mod tests {
             swarm: build(false)?,
             console: true,
             nearby: HashMap::new(),
+            rotation: HashMap::new(),
             heads: HashMap::new(),
             active: HashMap::new(),
             metrics: activity::Activity::default(),

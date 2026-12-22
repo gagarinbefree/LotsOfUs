@@ -137,19 +137,16 @@ impl Network {
         Self::launch(replica, listen, discover, peers, None)
     }
 
-    /// Validate up to 32 direct canonical `peers` with distinct transport IDs.
+    /// Validate up to 32 direct canonical `peers` with distinct addresses.
     /// Return success without dialing or a fixed address error.
     pub fn validate_peers(peers: &[String]) -> Result<(), NetworkError> {
         if peers.len() > 32 {
             return Err(NetworkError::Address);
         }
-        let mut ids = std::collections::BTreeSet::new();
+        let mut routes = std::collections::BTreeSet::new();
         for input in peers {
             let addr = address(input, true)?;
-            let Some(Protocol::P2p(id)) = addr.iter().last() else {
-                return Err(NetworkError::Address);
-            };
-            if addr.to_string() != *input || !ids.insert(id) {
+            if addr.to_string() != *input || !routes.insert(input) {
                 return Err(NetworkError::Address);
             }
         }
@@ -267,17 +264,13 @@ fn pin(server: &mut Server, pins: &mut Vec<Multiaddr>, addr: Multiaddr) -> bool 
     if &id == server.swarm.local_peer_id() {
         return false;
     }
-    if let Some(slot) = pins
-        .iter_mut()
-        .find(|p| p.iter().last() == Some(Protocol::P2p(id)))
-    {
-        *slot = addr.clone();
-    } else if pins.len() < 32 {
-        pins.push(addr.clone());
-    } else {
+    pins.retain(|p| p.iter().last() != Some(Protocol::P2p(id)));
+    if pins.len() >= 32 {
         return false;
     }
-    server.dial_pinned(id, addr);
+    pins.push(addr.clone());
+    server.rotation.remove(&id);
+    server.dial_pinned(id, vec![addr]);
     true
 }
 
@@ -301,6 +294,7 @@ async fn run(
         },
         console: false,
         nearby: HashMap::new(),
+        rotation: HashMap::new(),
         heads: HashMap::new(),
         active: HashMap::new(),
         metrics: super::activity::Activity::default(),
@@ -311,12 +305,14 @@ async fn run(
     }
     let mut retry_reservation = false;
     let mut window = None;
-    let mut pins: Vec<Multiaddr> = Vec::new();
-    for seed in seeds {
-        if !pin(&mut server, &mut pins, seed) {
-            return Err("invalid bootstrap".into());
-        }
+    let mut pins = seeds;
+    if pins
+        .iter()
+        .any(|a| a.iter().last() == Some(Protocol::P2p(*server.swarm.local_peer_id())))
+    {
+        return Err("invalid bootstrap".into());
     }
+    server.dial_routes(&pins, false);
     let mut ready = Some(ready);
     let mut timer = tokio::time::interval(Duration::from_secs(10));
     timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -385,6 +381,7 @@ async fn concurrent_pins() -> Result<(), Failure> {
         swarm: build(false)?,
         console: false,
         nearby: HashMap::new(),
+        rotation: HashMap::new(),
         heads: HashMap::new(),
         active: HashMap::new(),
         metrics: super::activity::Activity::default(),

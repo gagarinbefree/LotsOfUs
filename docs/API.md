@@ -1,6 +1,6 @@
-# LotsOfUs Client API 1.10.0
+# LotsOfUs Client API 1.11.0
 
-LotsOfUs 0.28.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
+LotsOfUs 0.29.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
 
 ## Choose an adapter
 
@@ -242,7 +242,7 @@ For manual exchange between two archives transfer only the signed bytes from `ar
 Native API 1.10 adds a local list. Check capabilities before use. An attached archive is required. The account ID and archive directory isolate each list. No list is replicated, restored from words or included in browser data.
 
 - Call `network.savedPeers` with `{}`. A missing list returns `[]`. Loading does not dial.
-- With the listener stopped, call `network.setSavedPeers` with `{"peers":[]}` to clear or supply up to 32 canonical direct TCP or QUIC endpoints in the same format as `network.bootstrap`. Include a distinct pinned identity on every line. The result is the saved array in input order. Confirm replacement with the user. An active listener returns NETWORK_RUNNING.
+- With the listener stopped, call `network.setSavedPeers` with `{"peers":[]}` to clear or supply up to 32 canonical direct TCP or QUIC endpoints in the same format as `network.bootstrap`. Include a pinned identity on every line. Version 1.10 requires distinct identities. Version 1.11 accepts distinct addresses for the same identity. The result is the saved array in input order. Confirm replacement with the user. An active listener returns NETWORK_RUNNING.
 - Malformed parameters return INVALID_PARAMS. Invalid, duplicate or excessive entries return INVALID_ADDRESS before replacement. Unreadable or invalid local data returns NETWORK_UNAVAILABLE. A closed archive returns ARCHIVE_CLOSED. Starting a network never reads this list implicitly.
 
 For a round-trip vector use the valid bootstrap endpoint below as the only array item, then close and reopen the same archive with the same account. The result must equal the supplied array. See the [JavaScript contract test](../interop/client-api.test.mjs) and [storage decision](adr/0028-trusted-peers.md).
@@ -265,6 +265,14 @@ The following stopped-state vectors are exact JSON results. Stop, close or logou
 
 Separate calls may observe different instants. Rust and the typed Messenger bridge can read all three at once with `network_activity`. See the [independent process checks](../interop/client-api.test.mjs).
 
+## Alternate routes
+
+Starting with native Client API 1.11, group distinct direct addresses for the same destination in `network.bootstrap` and `network.setSavedPeers`. No new fields are required. The limit is 32 address entries overall. Identical address strings are invalid in saved lists. An active `network.connect` request replaces the entire retry group for that ID with the supplied endpoint. A one-shot dial does not modify the group. Stop to discard active retry groups. No caller-supplied route authorizes an identity change.
+
+For a two-route test, use one live transport ID P in `/ip4/127.0.0.1/tcp/4101/p2p/P` and `/ip4/127.0.0.1/tcp/4102/p2p/P`. Expect one peer in `network.peers`. Alternate path availability and expect both to carry verified history. An unrelated node on either address must receive no history. The [independent process tests](../interop/client-api.test.mjs) allocate temporary ports.
+
+Before using multiple routes, check the API version. A 1.10 reader rejects a saved list with repeated IDs. Save one endpoint per identity before downgrading. Archive access remains available. No change to circuit reservation or the v1 wire protocol is required.
+
 ## Peer network
 
 Client API 1.7.0 adds `network.relay` and the optional Dart `RelaySession`. Require informed consent to reveal network endpoints for [Circuit Relay v2 and direct upgrades](P2P.md#circuit-relay-v2). Start only when stopped. Pass a pinned direct TCP `address` for the relay plus optional local `listen` using the rules of `network.start`. No discovery or startup list is implied. Local success has the same result as `network.start`. A reservation is asynchronous. Poll `network.status` for a circuit endpoint. A lost reservation is retried on the ten-second timer until stop. Counts include relay connections and do not indicate delivery.
@@ -280,7 +288,7 @@ See the [independent caller](../interop/client-api.test.mjs) for dynamic address
 
 Client API 1.6.0 adds `network.bootstrap` and the optional Dart `BootstrapSession`. Pass a JSON boolean `discover` and an array `peers` of 0 to 32 pinned address strings. The optional `listen` follows `network.start`. Check the advertised capability before calling. Earlier clients continue to work unchanged.
 
-With `discover: true`, require explicit user consent, bind IPv4 0.0.0.0, announce via mDNS and dial discovered peers. This can expose your presence and archive across connected interfaces. No discovered endpoint becomes a saved contact. A missing or wrongly typed parameter or extra field returns `INVALID_PARAMS`. An unsupported address, excessive list or discovery on a restricted binding returns `INVALID_ADDRESS` before startup. The entire list is validated first. Pinned retry behavior is identical to `network.connect`. A successful snapshot confirms listener startup only. Stopping forgets all targets. Example vectors follow.
+With `discover: true`, require explicit user consent, bind IPv4 0.0.0.0, announce via mDNS and dial discovered peers. This can expose your presence and archive across connected interfaces. No discovered endpoint becomes a saved contact. A missing or wrongly typed parameter or extra field returns `INVALID_PARAMS`. An unsupported address, excessive list or discovery on a restricted binding returns `INVALID_ADDRESS` before startup. The entire list is validated first. Each receiver retries a startup group until stopped. A successful snapshot confirms listener startup only. Stopping forgets all targets. Example vectors follow.
 
 ```json
 {"jsonrpc":"2.0","id":64,"method":"network.bootstrap","params":{"discover":false,"peers":[]}}
@@ -303,7 +311,7 @@ Use `/ip4/<IPv4>/tcp/<port>` for Noise and Yamux or `/ip4/<IPv4>/udp/<port>/quic
 
 A snapshot contains `running` (boolean), `addresses` (array of local strings with the current transport ID) and `peers` (integer count of connected peers). Refresh after a wildcard bind as interfaces can appear later. A transport ID changes with each start. It does not verify a contact card. The default has no mDNS, peer directory, persisted endpoints or automatic redial.
 
-With explicit permission use `network.connect` and the same `address` syntax as `network.dial`. Success means a retry target was accepted. The worker stores up to 32 distinct remote IDs in memory. A new endpoint replaces the old address for the same ID. It attempts promptly and retries disconnected targets on the ten-second comparison timer. Starting with application 0.24.0, a timeout on the current sync request to a retry target closes that connection. A later connection starts a fresh comparison from the newest records. Keep the listener open and poll archive status. Do not resubmit local sends to trigger recovery. Peer count alone cannot show transfer progress. See [ADR 0026](adr/0026-stalled-peers.md). A self target or full list returns `NETWORK_UNAVAILABLE`. A one-shot dial does not alter existing retry targets. Stop the listener to cancel all retries. A restarted ephemeral remote has a different identity and needs a new, independently obtained address.
+With explicit permission use `network.connect` and the same `address` syntax as `network.dial`. Success means a retry target was accepted. The worker stores up to 32 explicit address entries in memory. A new endpoint replaces the old address for the same ID. It attempts promptly and retries disconnected targets on the ten-second comparison timer. Starting with application 0.24.0, a timeout on the current sync request to a retry target closes that connection. A later connection starts a fresh comparison from the newest records. Keep the listener open and poll archive status. Do not resubmit local sends to trigger recovery. Peer count alone cannot show transfer progress. See [ADR 0026](adr/0026-stalled-peers.md). A self target or full list returns `NETWORK_UNAVAILABLE`. A one-shot dial does not alter existing retry targets. Stop the listener to cancel all retries. A restarted ephemeral remote has a different identity and needs a new, independently obtained address.
 
 [Profile v1](P2P.md) compares inventories on connect and every ten seconds while connected. Peers fetch missing signed blocks newest first across all journals. Live announcements after durable sends are best effort. A connection or a local commit cannot prove recipient delivery. No new JSON notifications are emitted. Refresh archive counters and participant lists explicitly. Chain and tip describe the last local journal check. A local send rechecks continuity before signing. An incoming record never advances a signing checkpoint in the transport worker.
 

@@ -16,7 +16,9 @@ fn explicit_peer_book() -> Result<(), E> {
     assert!(a.saved_peers()?.is_empty());
     let addr = a.start_network(None)?.addresses.remove(0);
     a.stop_network()?;
-    let list = vec![addr.clone()];
+    let (_, id) = addr.rsplit_once("/p2p/").ok_or(E::Address)?;
+    let alternate = format!("/ip4/127.0.0.1/udp/43210/quic-v1/p2p/{id}");
+    let list = vec![addr.clone(), alternate];
     assert_eq!(a.set_saved_peers(&list)?, list);
     assert_eq!(
         a.set_saved_peers(&[addr.clone(), "bad".into()]),
