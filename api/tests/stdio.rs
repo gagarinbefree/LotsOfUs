@@ -138,6 +138,22 @@ fn process_contract() -> Result<(), Box<dyn std::error::Error>> {
         call("network.connect", json!({"address":"bad"}))?["error"]["code"],
         -32023
     );
+    for params in [
+        json!({"peers":[]}),
+        json!({"discover":false,"peers":[1]}),
+        json!({"discover":false,"peers":[],"unexpected":true}),
+    ] {
+        assert_eq!(call("network.bootstrap", params)?["error"]["code"], -32602);
+    }
+    assert_eq!(
+        call("network.status", json!({}))?["result"]["running"],
+        false
+    );
+    assert_eq!(
+        call("network.bootstrap", json!({"discover":false,"peers":[]}))?["result"]["running"],
+        true
+    );
+    assert_eq!(call("network.stop", json!({}))?["result"], true);
     assert_eq!(call("history.get", json!({}))?["result"]["days"], "all");
     assert_eq!(
         call("history.set", json!({"days":"00"}))?["error"]["code"],
@@ -208,8 +224,27 @@ fn process_contract() -> Result<(), Box<dyn std::error::Error>> {
         call("messages.send", json!({"card":card,"text":" "}))?["error"]["code"],
         -32019
     );
+    for params in [
+        json!({"accountId":id}),
+        json!({"accountId":id,"cursors":[false]}),
+        json!({"accountId":id,"cursors":[]}),
+    ] {
+        assert_eq!(call("messages.markRead", params)?["error"]["code"], -32602);
+    }
     let sent = call("messages.send", json!({"card":card,"text":"fixture"}))?;
     assert_eq!(sent["result"]["number"], "1");
+    // A real outgoing cursor cannot acknowledge a message on the recipient's behalf.
+    assert_eq!(
+        call(
+            "messages.markRead",
+            json!({"accountId":id,"cursors":[sent["result"]["cursor"]]})
+        )?["error"]["code"],
+        -32602
+    );
+    assert_eq!(
+        call("conversations.list", json!({}))?["result"][0]["unread"],
+        0
+    );
     assert!(
         call(
             "messages.read",
