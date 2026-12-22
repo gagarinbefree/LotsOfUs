@@ -148,6 +148,8 @@ To compare versions, build the node with identical profiles on one machine. Use 
 
 ## P2P v1
 
+Verify [activity reporting](docs/adr/0027-observability.md) against the stalled transfer, disconnected startup and stop. Check that offline sends do not count as remote imports. Compare public diagnostics with an independent JSON-RPC caller.
+
 Run [two independent API processes](interop/client-api.test.mjs) and test [network controls](api/tests/network.rs) with temporary archives. Cover disabled startup, pinned addresses, offline catch-up, bidirectional exchange, shutdown and subsequent lock acquisition. The session network module and Flutter network screen require 95% line coverage. The embedded worker requires 85%. Check the packaged application against a second isolated session and verify decrypted receipt.
 
 Run `cargo test --locked --workspace --exclude lotsofus-simulator --test sync --test network` with local TCP and UDP sockets. Tests announce no LAN presence by default and use a synthetic discovery event. Verify opt-in mDNS on both physical devices before claiming device interoperability.

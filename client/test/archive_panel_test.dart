@@ -11,6 +11,7 @@ final class _Session extends Fake
         ArchiveSession,
         MessagingSession,
         BootstrapSession,
+        NetworkMonitor,
         HistorySession {
   bool online = true;
   int attempt = 0;
@@ -49,6 +50,26 @@ final class _Session extends Fake
   @override
   Future<HistoryReport> maintainHistory() async =>
       (days: 'all', removed: '0', preserved: '0');
+
+  /// Return live recovery progress or fail when the test detaches its archive.
+  @override
+  Future<NetworkActivity> networkActivity() async {
+    final sample = await networkStatus();
+    return (
+      running: sample.running,
+      connected: sample.peers,
+      waiting: 0,
+      active: 0,
+      lastSuccess: null,
+      lastError: null,
+      receivedBlocks: '0',
+      sentBlocks: '0',
+      receivedBytes: '0',
+      sentBytes: '0',
+      retries: '0',
+      peers: <PeerState>[],
+    );
+  }
 
   /// Simulate a live listener during navigation.
   @override
@@ -159,6 +180,7 @@ void main() {
     await tester.tap(find.text('Recover history'));
     await tester.pumpAndSettle();
     expect(find.text('Readable conversations: 0'), findsOneWidget);
+    expect(find.text('Network statistics'), findsOneWidget);
     final start = find.text('Start recovery');
     await tester.tap(start);
     await tester.pumpAndSettle();
@@ -171,6 +193,7 @@ void main() {
     await tester.tap(start);
     await tester.pumpAndSettle();
     expect(session.attempt, 1);
+    await tester.ensureVisible(find.text('History settings'));
     await tester.tap(find.text('History settings'));
     await tester.pumpAndSettle();
     await tester.pageBack();

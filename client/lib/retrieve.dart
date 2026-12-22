@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'chat.dart';
 import 'client_api.dart';
+import 'network_activity.dart';
 import 'history.dart';
 import 'l10n/generated/strings.dart';
 
@@ -191,6 +192,8 @@ class _RetrieveState extends State<RetrievePage> {
             if (_failed) Text(t.archiveUnavailable),
             if (_connection case final connection?)
               Text(t.peerCount(connection.peers)),
+            if (widget.network case final NetworkMonitor monitor)
+              NetworkActivityPanel(monitor: monitor),
             if (_count case final count?) Text(t.archiveBlocks(count)),
             Text(
               t.recoveredThreads(_readable),

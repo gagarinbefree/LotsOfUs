@@ -344,6 +344,44 @@ impl Enrollment {
     }
 }
 
+/// Transport identity without addresses or message credentials.
+pub struct PeerView {
+    /// Public transport identity.
+    pub id: String,
+    /// Currently authenticated.
+    pub connected: bool,
+    /// Caller requested reconnection.
+    pub pinned: bool,
+}
+
+/// A single worker sample with decimal counters for portable clients.
+pub struct ActivityView {
+    /// Listener running.
+    pub running: bool,
+    /// Connected identities.
+    pub connected: u32,
+    /// Disconnected retry targets.
+    pub waiting: u32,
+    /// Active pulls.
+    pub active: u32,
+    /// Last completed scan in UTC seconds.
+    pub last_success: Option<String>,
+    /// Last failure category.
+    pub last_error: Option<String>,
+    /// Newly accepted blocks.
+    pub received_blocks: String,
+    /// Blocks submitted to the transport.
+    pub sent_blocks: String,
+    /// Received application payload bytes.
+    pub received_bytes: String,
+    /// Submitted application payload bytes.
+    pub sent_bytes: String,
+    /// Scheduled repeat dials.
+    pub retries: String,
+    /// Current identities only.
+    pub peers: Vec<PeerView>,
+}
+
 /// Local listener state without disclosing remote peer addresses.
 pub struct NetworkView {
     /// True for an active listener.
@@ -411,6 +449,34 @@ impl Enrollment {
             .bootstrap(listen.as_deref(), discover, &peers)
             .map(network_view)
             .map_err(network_error)
+    }
+
+    /// Return a consistent diagnostic sample or a fixed archive or worker error.
+    pub fn network_activity(&self) -> Result<ActivityView, String> {
+        let data = self.session.network_activity().map_err(network_error)?;
+        let stats = data.statistics;
+        Ok(ActivityView {
+            running: data.sync.running,
+            connected: stats.connected,
+            waiting: stats.waiting,
+            active: data.sync.active,
+            last_success: data.sync.last_success.map(|v| v.to_string()),
+            last_error: stats.last_error.map(str::to_owned),
+            received_blocks: stats.received_blocks.to_string(),
+            sent_blocks: stats.sent_blocks.to_string(),
+            received_bytes: stats.received_bytes.to_string(),
+            sent_bytes: stats.sent_bytes.to_string(),
+            retries: stats.retries.to_string(),
+            peers: data
+                .peers
+                .into_iter()
+                .map(|p| PeerView {
+                    id: p.id,
+                    connected: p.connected,
+                    pinned: p.pinned,
+                })
+                .collect(),
+        })
     }
 
     /// Return listener state and connected count, or a fixed failure.

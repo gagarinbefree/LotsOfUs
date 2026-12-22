@@ -5,7 +5,24 @@ import 'package:lotsofus/network.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Simulate a listener without real network access.
-final class _Session implements RelaySession {
+final class _Session implements RelaySession, NetworkMonitor {
+  /// Return public test statistics for a connected peer or a waiting target.
+  @override
+  Future<NetworkActivity> networkActivity() async => (
+    running: running,
+    connected: connected ? 1 : 0,
+    waiting: connected ? 0 : 1,
+    active: connected ? 1 : 0,
+    lastSuccess: '1000',
+    lastError: 'timeout',
+    receivedBlocks: '3',
+    sentBlocks: '2',
+    receivedBytes: '7000',
+    sentBytes: '1090',
+    retries: '1',
+    peers: [(id: 'example', connected: connected, pinned: true)],
+  );
+
   /// Last explicit reservation target.
   String? via;
 
@@ -127,6 +144,11 @@ void main() {
       );
     }
     expect(session.retry, isFalse);
+    await _press(tester, 'Network statistics');
+    expect(find.text('Blocks received'), findsOneWidget);
+    expect(find.text('example'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await _press(tester, 'Reconnect until stopped');
     await _press(tester, 'Connect');
     expect(session.retry, isTrue);

@@ -19,7 +19,7 @@ mod network;
 pub use archive::{ArchiveFailure, ArchiveStatus, Checkpoint, ImportResult};
 pub use messages::{Conversation, Message, MessageError, hex, verify_card};
 #[cfg(not(target_arch = "wasm32"))]
-pub use network::{NetworkError, NetworkStatus};
+pub use network::{Activity, NetworkError, NetworkStatus, PeerState, Statistics, SyncStatus};
 /// Protected device persistence on supported hosts.
 #[cfg(not(target_arch = "wasm32"))]
 mod device;

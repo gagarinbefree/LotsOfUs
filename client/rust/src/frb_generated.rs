@@ -40,7 +40,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1426759151;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1521165504;
 
 // Section: executor
 
@@ -793,6 +793,55 @@ fn wire__crate__api__Enrollment_maintain_history_impl(
                     }
                     let mut api_that_guard = api_that_guard.unwrap();
                     let output_ok = crate::api::Enrollment::maintain_history(&mut *api_that_guard)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__Enrollment_network_activity_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Enrollment_network_activity",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Enrollment>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let mut api_that_guard = None;
+                    let decode_indices_ =
+                        flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                &api_that, 0, false,
+                            ),
+                        ]);
+                    for i in decode_indices_ {
+                        match i {
+                            0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                            _ => unreachable!(),
+                        }
+                    }
+                    let api_that_guard = api_that_guard.unwrap();
+                    let output_ok = crate::api::Enrollment::network_activity(&*api_that_guard)?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -1676,6 +1725,38 @@ impl SseDecode for String {
     }
 }
 
+impl SseDecode for crate::api::ActivityView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_running = <bool>::sse_decode(deserializer);
+        let mut var_connected = <u32>::sse_decode(deserializer);
+        let mut var_waiting = <u32>::sse_decode(deserializer);
+        let mut var_active = <u32>::sse_decode(deserializer);
+        let mut var_lastSuccess = <Option<String>>::sse_decode(deserializer);
+        let mut var_lastError = <Option<String>>::sse_decode(deserializer);
+        let mut var_receivedBlocks = <String>::sse_decode(deserializer);
+        let mut var_sentBlocks = <String>::sse_decode(deserializer);
+        let mut var_receivedBytes = <String>::sse_decode(deserializer);
+        let mut var_sentBytes = <String>::sse_decode(deserializer);
+        let mut var_retries = <String>::sse_decode(deserializer);
+        let mut var_peers = <Vec<crate::api::PeerView>>::sse_decode(deserializer);
+        return crate::api::ActivityView {
+            running: var_running,
+            connected: var_connected,
+            waiting: var_waiting,
+            active: var_active,
+            last_success: var_lastSuccess,
+            last_error: var_lastError,
+            received_blocks: var_receivedBlocks,
+            sent_blocks: var_sentBlocks,
+            received_bytes: var_receivedBytes,
+            sent_bytes: var_sentBytes,
+            retries: var_retries,
+            peers: var_peers,
+        };
+    }
+}
+
 impl SseDecode for crate::api::ArchiveView {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1811,6 +1892,18 @@ impl SseDecode for Vec<Vec<u8>> {
     }
 }
 
+impl SseDecode for Vec<crate::api::PeerView> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::PeerView>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<u8> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1904,6 +1997,20 @@ impl SseDecode for Option<Vec<u8>> {
     }
 }
 
+impl SseDecode for crate::api::PeerView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_connected = <bool>::sse_decode(deserializer);
+        let mut var_pinned = <bool>::sse_decode(deserializer);
+        return crate::api::PeerView {
+            id: var_id,
+            connected: var_connected,
+            pinned: var_pinned,
+        };
+    }
+}
+
 impl SseDecode for u32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1958,21 +2065,22 @@ fn pde_ffi_dispatcher_primary_impl(
         12 => wire__crate__api__Enrollment_import_block_impl(port, ptr, rust_vec_len, data_len),
         14 => wire__crate__api__Enrollment_list_messages_impl(port, ptr, rust_vec_len, data_len),
         15 => wire__crate__api__Enrollment_maintain_history_impl(port, ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__Enrollment_network_status_impl(port, ptr, rust_vec_len, data_len),
-        17 => wire__crate__api__Enrollment_open_archive_impl(port, ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__Enrollment_read_block_impl(port, ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__Enrollment_read_message_impl(port, ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__Enrollment_relay_impl(port, ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__Enrollment_remember_device_impl(port, ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__Enrollment_send_message_impl(port, ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__Enrollment_set_history_impl(port, ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__Enrollment_start_network_impl(port, ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__Enrollment_stop_network_impl(port, ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__Enrollment_verify_card_impl(port, ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__enroll_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__restore_account_impl(port, ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__resume_device_impl(port, ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__verified_nicknames_impl(port, ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__Enrollment_network_activity_impl(port, ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__Enrollment_network_status_impl(port, ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__Enrollment_open_archive_impl(port, ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__Enrollment_read_block_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__Enrollment_read_message_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__Enrollment_relay_impl(port, ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__Enrollment_remember_device_impl(port, ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__Enrollment_send_message_impl(port, ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__Enrollment_set_history_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__Enrollment_start_network_impl(port, ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__Enrollment_stop_network_impl(port, ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__Enrollment_verify_card_impl(port, ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__enroll_impl(port, ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__restore_account_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__resume_device_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__verified_nicknames_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1988,9 +2096,9 @@ fn pde_ffi_dispatcher_sync_impl(
         1 => wire__crate__api__Enrollment_account_id_impl(ptr, rust_vec_len, data_len),
         5 => wire__crate__api__Enrollment_confirm_impl(ptr, rust_vec_len, data_len),
         13 => wire__crate__api__Enrollment_journal_id_impl(ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__Enrollment_reveal_impl(ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__api_version_impl(ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__preview_nickname_impl(ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__Enrollment_reveal_impl(ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__api_version_impl(ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__preview_nickname_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -2012,6 +2120,32 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<Enrollment>> for Enrollment {
     }
 }
 
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::ActivityView {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.running.into_into_dart().into_dart(),
+            self.connected.into_into_dart().into_dart(),
+            self.waiting.into_into_dart().into_dart(),
+            self.active.into_into_dart().into_dart(),
+            self.last_success.into_into_dart().into_dart(),
+            self.last_error.into_into_dart().into_dart(),
+            self.received_blocks.into_into_dart().into_dart(),
+            self.sent_blocks.into_into_dart().into_dart(),
+            self.received_bytes.into_into_dart().into_dart(),
+            self.sent_bytes.into_into_dart().into_dart(),
+            self.retries.into_into_dart().into_dart(),
+            self.peers.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::ActivityView {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::ActivityView> for crate::api::ActivityView {
+    fn into_into_dart(self) -> crate::api::ActivityView {
+        self
+    }
+}
 // Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::ArchiveView {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
@@ -2127,6 +2261,23 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::NicknamePreview>
         self
     }
 }
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::PeerView {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.id.into_into_dart().into_dart(),
+            self.connected.into_into_dart().into_dart(),
+            self.pinned.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::PeerView {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::PeerView> for crate::api::PeerView {
+    fn into_into_dart(self) -> crate::api::PeerView {
+        self
+    }
+}
 
 impl SseEncode for flutter_rust_bridge::for_generated::anyhow::Error {
     // Codec=Sse (Serialization based), see doc to use other codecs
@@ -2164,6 +2315,24 @@ impl SseEncode for String {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <Vec<u8>>::sse_encode(self.into_bytes(), serializer);
+    }
+}
+
+impl SseEncode for crate::api::ActivityView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.running, serializer);
+        <u32>::sse_encode(self.connected, serializer);
+        <u32>::sse_encode(self.waiting, serializer);
+        <u32>::sse_encode(self.active, serializer);
+        <Option<String>>::sse_encode(self.last_success, serializer);
+        <Option<String>>::sse_encode(self.last_error, serializer);
+        <String>::sse_encode(self.received_blocks, serializer);
+        <String>::sse_encode(self.sent_blocks, serializer);
+        <String>::sse_encode(self.received_bytes, serializer);
+        <String>::sse_encode(self.sent_bytes, serializer);
+        <String>::sse_encode(self.retries, serializer);
+        <Vec<crate::api::PeerView>>::sse_encode(self.peers, serializer);
     }
 }
 
@@ -2262,6 +2431,16 @@ impl SseEncode for Vec<Vec<u8>> {
     }
 }
 
+impl SseEncode for Vec<crate::api::PeerView> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::PeerView>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<u8> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -2336,6 +2515,15 @@ impl SseEncode for Option<Vec<u8>> {
         if let Some(value) = self {
             <Vec<u8>>::sse_encode(value, serializer);
         }
+    }
+}
+
+impl SseEncode for crate::api::PeerView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <bool>::sse_encode(self.connected, serializer);
+        <bool>::sse_encode(self.pinned, serializer);
     }
 }
 

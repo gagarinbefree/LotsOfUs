@@ -25,7 +25,7 @@ fn process_contract() -> Result<(), Box<dyn std::error::Error>> {
     };
     assert_eq!(
         call("core.getVersion", json!({}))?["result"]["apiVersion"],
-        "1.8.0"
+        "1.9.0"
     );
     assert!(call("core.getCapabilities", json!({}))?["result"]["methods"].is_array());
     assert_eq!(call("invalid", json!({}))?["error"]["code"], -32601);
@@ -108,6 +108,18 @@ fn process_contract() -> Result<(), Box<dyn std::error::Error>> {
         call("network.dial", json!({"address":"bad"}))?["error"]["code"],
         -32023
     );
+    for method in ["network.statistics", "network.peers", "sync.status"] {
+        assert_eq!(
+            call(method, json!({"extra":true}))?["error"]["code"],
+            -32602
+        );
+    }
+    assert_eq!(call("network.peers", json!({}))?["result"], json!([]));
+    assert_eq!(
+        call("network.statistics", json!({}))?["result"]["receivedBytes"],
+        "0"
+    );
+    assert_eq!(call("sync.status", json!({}))?["result"]["running"], false);
     let status = call("network.start", json!({}))?;
     assert_eq!(status["result"]["running"], true);
     assert_eq!(call("network.start", json!({}))?["error"]["code"], -32022);

@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.25.0. Listener statistics and sync progress
+
+- Inspect active comparisons, disconnected targets, retries, payload counters and the latest failure in Messenger.
+- Add network.statistics, network.peers and sync.status to the native Client API. Older methods and P2P v1 remain compatible. No file migration is required.
+
 ## 0.24.0. Recover stalled history transfers
 
 - Close the affected connection when a current synchronization request to an explicit retry target times out. Retry on the existing maintenance cycle using the same peer identity.

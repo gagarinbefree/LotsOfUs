@@ -63,9 +63,21 @@ fn two_peers() -> Result<(), E> {
         assert_eq!(count, expected);
     }
     assert_eq!(a.network_status()?.peers, 1);
+    let incoming = b.network_statistics()?;
+    assert_eq!(incoming.connected, 1);
+    assert_eq!(incoming.waiting, 0);
+    assert!(incoming.received_blocks >= 2 && incoming.received_bytes > 0);
+    assert!(a.network_statistics()?.sent_bytes > 0);
+    let peers = b.network_peers()?;
+    assert_eq!(peers.len(), 1);
+    assert!(peers[0].connected && peers[0].pinned);
+    assert!(addr.ends_with(&peers[0].id));
     a.stop_network()?;
     a.stop_network()?;
     assert!(!a.network_status()?.running);
+    assert_eq!(a.network_statistics()?.connected, 0);
+    assert!(a.network_peers()?.is_empty());
+    assert!(!a.sync_status()?.running);
     assert_eq!(b.relay(None, addr), Err(E::Running));
     b.stop_network()?;
     assert_eq!(b.relay(None, addr), Err(E::Address));

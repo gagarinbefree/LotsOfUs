@@ -94,6 +94,7 @@ final class _NativeSession
         ArchiveSession,
         MessagingSession,
         HistorySession,
+        NetworkMonitor,
         RelaySession {
   /// Take ownership of the native [_session] until this route is disposed.
   const _NativeSession(this._session);
@@ -238,6 +239,28 @@ final class _NativeSession
   }) async => _network(
     await _archive(_session.relay(listen: listen, address: address)),
   );
+
+  /// Return public listener counters and transport flags or propagate an archive error.
+  @override
+  Future<NetworkActivity> networkActivity() async {
+    final v = await _archive(_session.networkActivity());
+    return (
+      running: v.running,
+      connected: v.connected,
+      waiting: v.waiting,
+      active: v.active,
+      lastSuccess: v.lastSuccess,
+      lastError: v.lastError,
+      receivedBlocks: v.receivedBlocks,
+      sentBlocks: v.sentBlocks,
+      receivedBytes: v.receivedBytes,
+      sentBytes: v.sentBytes,
+      retries: v.retries,
+      peers: v.peers
+          .map((p) => (id: p.id, connected: p.connected, pinned: p.pinned))
+          .toList(),
+    );
+  }
 
   /// Return the latest listener and transport state.
   @override

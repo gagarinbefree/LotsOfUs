@@ -1,5 +1,6 @@
 //! Control a private swarm through the same account session as local messages.
 use super::Session;
+pub use lotsofus_node::network::activity::{Activity, PeerState, Statistics, SyncStatus};
 use lotsofus_node::network::embedded::Network;
 pub use lotsofus_node::network::embedded::{NetworkError, NetworkStatus};
 
@@ -57,6 +58,31 @@ impl Session {
         live.network
             .as_ref()
             .map_or_else(|| Ok(NetworkStatus::default()), Network::status)
+    }
+
+    /// Return one consistent sample, a stopped default or an archive or worker error.
+    pub fn network_activity(&self) -> Result<Activity, NetworkError> {
+        self.archive
+            .as_ref()
+            .ok_or(NetworkError::Closed)?
+            .network
+            .as_ref()
+            .map_or_else(|| Ok(Activity::default()), Network::activity)
+    }
+
+    /// Return this listener's counters, propagating archive and worker errors.
+    pub fn network_statistics(&self) -> Result<Statistics, NetworkError> {
+        Ok(self.network_activity()?.statistics)
+    }
+
+    /// Return distinct connected and pinned identities or an archive or worker error.
+    pub fn network_peers(&self) -> Result<Vec<PeerState>, NetworkError> {
+        Ok(self.network_activity()?.peers)
+    }
+
+    /// Return comparison progress or an archive or worker error.
+    pub fn sync_status(&self) -> Result<SyncStatus, NetworkError> {
+        Ok(self.network_activity()?.sync)
     }
 
     /// Queue a dial to pinned `address`. Return success on scheduling or a fixed failure.

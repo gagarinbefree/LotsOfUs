@@ -35,6 +35,7 @@ pub struct NetworkStatus {
 /// Only complete signed messages and control requests enter the background task.
 enum Command {
     Status(reply::Sender<NetworkStatus>),
+    Activity(reply::Sender<super::activity::Activity>),
     Dial(Multiaddr, bool, reply::Sender<bool>),
     Publish(Vec<u8>),
 }
@@ -209,6 +210,14 @@ impl Network {
             .map_err(|_| NetworkError::Unavailable)
     }
 
+    /// Return counters and public peer states or a bounded worker failure.
+    pub fn activity(&self) -> Result<super::activity::Activity, NetworkError> {
+        let (tx, rx) = reply::channel();
+        self.send(Command::Activity(tx))?;
+        rx.recv_timeout(Duration::from_secs(5))
+            .map_err(|_| NetworkError::Unavailable)
+    }
+
     /// Schedule a connection to `endpoint`. With `retry`, keep this pin until stop.
     /// Return scheduling success or a fixed address or worker error.
     pub fn dial(&self, endpoint: &str, retry: bool) -> Result<(), NetworkError> {
@@ -274,6 +283,7 @@ async fn run(
         console: false,
         nearby: HashMap::new(),
         active: HashMap::new(),
+        metrics: super::activity::Activity::default(),
     };
     let local = server.swarm.listen_on(addr)?;
     if let Some(via) = relay.clone() {
@@ -294,6 +304,7 @@ async fn run(
         tokio::select! {
             command=commands.recv()=>match command {
                 None=>return Ok(()),
+                Some(Command::Activity(tx))=>{let _=tx.send(server.activity(&pins));}
                 Some(Command::Status(tx))=>{
                     let swarm=&server.swarm;
                     let addresses=swarm.listeners().filter_map(|addr|{
@@ -310,7 +321,13 @@ async fn run(
                     };
                     let _ = tx.send(scheduled);
                 }
-                Some(Command::Publish(block))=>{let _=server.swarm.behaviour_mut().live.publish(gossip::IdentTopic::new(TOPIC),block);}
+                Some(Command::Publish(block))=>{
+                    let bytes=block.len() as u64;
+                    if server.swarm.behaviour_mut().live.publish(gossip::IdentTopic::new(TOPIC),block).is_ok(){
+                        server.metrics.statistics.sent_bytes+=bytes;
+                        server.metrics.statistics.sent_blocks+=1;
+                    }
+                }
             },
             event=server.swarm.select_next_some()=>{
                 if matches!(event,SwarmEvent::NewListenAddr{listener_id,..} if listener_id==local) && let Some(tx)=ready.take(){let _=tx.send(());}
@@ -348,6 +365,7 @@ async fn concurrent_pins() -> Result<(), Failure> {
         console: false,
         nearby: HashMap::new(),
         active: HashMap::new(),
+        metrics: super::activity::Activity::default(),
     };
     let mut pins = Vec::new();
     let addr: Multiaddr = "/ip4/127.0.0.1/udp/12345/quic-v1".parse()?;

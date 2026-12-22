@@ -1,4 +1,6 @@
 //! Opt-in libp2p adapter shared by the console's local and LAN modes.
+/// Public diagnostics scoped to a running worker.
+pub mod activity;
 /// Independent Circuit Relay v2 process.
 pub mod circuit;
 /// Lifecycle for clients sharing a locked archive with the swarm.
@@ -188,6 +190,8 @@ struct Server {
     /// Live mDNS candidates owned only by the elected dialer.
     nearby: HashMap<PeerId, Multiaddr>,
     swarm: Swarm<Behaviour>,
+    /// Lifetime counters without archived identities or addresses.
+    metrics: activity::Activity,
     active: HashMap<PeerId, (rr::OutboundRequestId, Pull)>,
     console: bool,
 }
@@ -228,6 +232,7 @@ impl Server {
     /// Correlate responses with both the transport identity and local request number.
     /// Queue request `bytes` for `peer` and save `pull` until its response arrives.
     fn send(&mut self, peer: PeerId, bytes: Vec<u8>, pull: Pull) {
+        self.metrics.statistics.sent_bytes += bytes.len() as u64;
         let id = self.swarm.behaviour_mut().sync.send_request(&peer, bytes);
         self.active.insert(peer, (id, pull));
     }
@@ -250,8 +255,12 @@ impl Server {
         error: &rr::OutboundFailure,
         pins: &[Multiaddr],
     ) -> bool {
-        self.take(peer, id).is_some()
-            && matches!(error, rr::OutboundFailure::Timeout)
+        if self.take(peer, id).is_none() {
+            return false;
+        }
+        let timeout = matches!(error, rr::OutboundFailure::Timeout);
+        self.metrics.statistics.last_error = Some(if timeout { "timeout" } else { "request" });
+        timeout
             && pins
                 .iter()
                 .any(|addr| addr.iter().last() == Some(Protocol::P2p(peer)))
@@ -271,27 +280,46 @@ impl Server {
                 rr::Message::Request {
                     request, channel, ..
                 } => {
+                    self.metrics.statistics.received_bytes += request.len() as u64;
                     if let Ok(reply) = replica.answer(&request) {
-                        let _ = self
+                        let bytes = reply.len() as u64;
+                        let block = reply.first() == Some(&3);
+                        if self
                             .swarm
                             .behaviour_mut()
                             .sync
-                            .send_response(channel, reply);
+                            .send_response(channel, reply)
+                            .is_ok()
+                        {
+                            self.metrics.statistics.sent_bytes += bytes;
+                            self.metrics.statistics.sent_blocks += u64::from(block);
+                        }
                     }
                 }
                 rr::Message::Response {
                     request_id,
                     response,
                 } => {
+                    self.metrics.statistics.received_bytes += response.len() as u64;
                     if let Some(mut pull) = self.take(peer, request_id) {
                         let before = replica.count();
                         match pull.advance(&response, replica, now()) {
                             Ok(Some(bytes)) => self.send(peer, bytes, pull),
-                            Ok(None) if self.console => println!("synced"),
-                            Err(_) if self.console => eprintln!("sync rejected"),
-                            _ => (),
+                            Ok(None) => {
+                                self.metrics.sync.last_success = Some(now());
+                                if self.console {
+                                    println!("synced");
+                                }
+                            }
+                            Err(_) => {
+                                self.metrics.statistics.last_error = Some("sync");
+                                if self.console {
+                                    eprintln!("sync rejected");
+                                }
+                            }
                         }
                         if replica.count() > before {
+                            self.metrics.statistics.received_blocks += 1;
                             self.report(replica);
                         }
                     }
@@ -325,8 +353,10 @@ impl Server {
             message,
         } = event
         {
+            self.metrics.statistics.received_bytes += message.data.len() as u64;
             let verdict = match replica.accept(&message.data, now()) {
                 Ok(Insert::Stored) => {
+                    self.metrics.statistics.received_blocks += 1;
                     if self.console {
                         println!("live");
                     }
@@ -404,8 +434,11 @@ impl Server {
                     }
                 }
             }
-            SwarmEvent::OutgoingConnectionError { .. } if self.console => {
-                eprintln!("connection failed")
+            SwarmEvent::OutgoingConnectionError { .. } => {
+                self.metrics.statistics.last_error = Some("dial");
+                if self.console {
+                    eprintln!("connection failed");
+                }
             }
             _ => {}
         }
@@ -449,8 +482,8 @@ impl Server {
     }
 
     /// Dial only the supplied `addr` for `peer` when disconnected and idle.
-    /// Leave an existing attempt in place and let the next tick retry failures.
-    fn dial_pinned(&mut self, peer: PeerId, addr: Multiaddr) {
+    /// Return true when a new attempt was scheduled.
+    fn dial_pinned(&mut self, peer: PeerId, addr: Multiaddr) -> bool {
         use libp2p::swarm::dial_opts::{DialOpts, PeerCondition};
         let opts = DialOpts::peer_id(peer)
             .condition(PeerCondition::DisconnectedAndNotDialing)
@@ -458,7 +491,7 @@ impl Server {
             .allocate_new_port()
             .addresses(vec![addr])
             .build();
-        let _ = self.swarm.dial(opts);
+        self.swarm.dial(opts).is_ok()
     }
 
     /// Periodic comparison repairs lost announcements and redials configured bootstrap addresses.
@@ -466,7 +499,7 @@ impl Server {
     fn tick(&mut self, peers: &[Multiaddr]) {
         for addr in peers {
             if let Some(Protocol::P2p(peer)) = addr.iter().last() {
-                self.dial_pinned(peer, addr.clone());
+                self.metrics.statistics.retries += u64::from(self.dial_pinned(peer, addr.clone()));
             }
         }
         for (id, addr) in self.nearby.clone() {
@@ -522,6 +555,7 @@ pub async fn serve(root: &Path, args: &[OsString]) -> Result<(), Failure> {
         swarm,
         nearby: HashMap::new(),
         active: HashMap::new(),
+        metrics: activity::Activity::default(),
     };
     let mut input = commands();
     let mut interval = tokio::time::interval(Duration::from_secs(10));
@@ -572,6 +606,7 @@ mod tests {
             console: false,
             nearby: HashMap::new(),
             active: HashMap::new(),
+            metrics: activity::Activity::default(),
         };
         let peer = PeerId::random();
         let addr: Multiaddr = "/ip4/127.0.0.1/tcp/1".parse()?;
@@ -609,6 +644,7 @@ mod tests {
             console: true,
             nearby: HashMap::new(),
             active: HashMap::new(),
+            metrics: activity::Activity::default(),
         };
         let remote = PeerId::random();
         let endpoints = vec![(remote, "/ip4/127.0.0.1/tcp/1".parse()?)];

@@ -56,6 +56,8 @@ The [streaming reader](docs/adr/0025-streaming-replay.md) orders numeric date an
 
 The [native writer](core/src/storage/disk/commit.rs) stages a complete part under the lock, syncs and verifies it, then publishes it in the same directory. Only a confirmed publication advances the index. The active part has an in-memory digest. [ADR 0024](docs/adr/0024-archive-writes.md) describes the space budget, recovery boundaries and compatibility.
 
+[Listener statistics](docs/adr/0027-observability.md) belong to the network worker. Only public, bounded samples cross the API boundary.
+
 The [sync engine](core/src/sync.rs) consumes and emits packets independently of libp2p. `Replica` maintains ordered descriptors for verified entries. Each peer has a `Pull` with a page cursor. The [node adapter](node/src/network.rs) handles QUIC, TCP with Noise and Yamux, mDNS, GossipSub and request correlation. Messenger and the console share this adapter through the public API and the node library. [Stalled connection recovery](docs/adr/0026-stalled-peers.md) correlates a timeout with the current request and the caller's retry list before closing a single connection.
 
 Peers exchange paged inventories across journals, then request missing records. The engine checks signatures and links to available neighbors. Automatic transport selection and signed tip comparison remain planned. See [ADR 0006](docs/adr/0006-p2p.md).

@@ -1,0 +1,158 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import 'client_api.dart';
+
+/// Show an observable network state without inferring global completion.
+class NetworkActivityPanel extends StatefulWidget {
+  /// Observe [monitor] with optional [details] and identify this panel by [key].
+  const NetworkActivityPanel({
+    required this.monitor,
+    this.details = false,
+    super.key,
+  });
+
+  /// Source of one consistent listener snapshot.
+  final NetworkMonitor monitor;
+
+  /// Include counters and transport identities.
+  final bool details;
+
+  /// Return the foreground sampler.
+  @override
+  State<NetworkActivityPanel> createState() => _PanelState();
+}
+
+/// Prevent overlapping reads and background polling.
+class _PanelState extends State<NetworkActivityPanel> {
+  /// Last public sample.
+  NetworkActivity? _value;
+
+  /// True while the worker is preparing a reply.
+  bool _reading = false;
+
+  /// Foreground refresh clock.
+  late final Timer _timer;
+
+  /// Sample immediately and then while visible.
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_read());
+    _timer = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (ModalRoute.of(context)?.isCurrent == true &&
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        unawaited(_read());
+      }
+    });
+  }
+
+  /// Stop refresh when leaving the route.
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  /// Complete after displaying the latest sample or clearing stale data on failure.
+  Future<void> _read() async {
+    if (_reading) return;
+    _reading = true;
+    try {
+      final sample = await widget.monitor.networkActivity();
+      if (mounted) setState(() => _value = sample);
+    } on Object {
+      if (mounted) setState(() => _value = null);
+    } finally {
+      _reading = false;
+    }
+  }
+
+  /// Open diagnostics on the current navigator and complete when dismissed.
+  Future<void> _open() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: const Text('Network statistics')),
+          body: SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: NetworkActivityPanel(
+                monitor: widget.monitor,
+                details: true,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (mounted) await _read();
+  }
+
+  /// Return a responsive label for [name] and the measured [value].
+  Widget _counter(String name, String value) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    title: Text(name),
+    subtitle: Text(value),
+  );
+
+  /// Render the latest measurements using [context] for typography.
+  @override
+  Widget build(BuildContext context) {
+    final v = _value;
+    final state = v == null
+        ? 'Status unavailable'
+        : !v.running
+        ? 'Offline'
+        : v.active > 0
+        ? 'Checking history'
+        : v.connected > 0
+        ? 'Connected'
+        : v.waiting > 0
+        ? 'Waiting for peers'
+        : 'Listening';
+    final last = int.tryParse(v?.lastSuccess ?? '');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(state, style: Theme.of(context).textTheme.titleMedium),
+        if (!widget.details)
+          TextButton.icon(
+            onPressed: _open,
+            icon: const Icon(Icons.analytics_outlined),
+            label: const Text('Network statistics'),
+          )
+        else if (v != null) ...[
+          _counter('Connected / waiting', '${v.connected} / ${v.waiting}'),
+          _counter('Active comparisons', '${v.active}'),
+          _counter(
+            'Last completed comparison',
+            last == null
+                ? 'None'
+                : DateTime.fromMillisecondsSinceEpoch(
+                    last * 1000,
+                    isUtc: true,
+                  ).toIso8601String(),
+          ),
+          _counter('Blocks received', v.receivedBlocks),
+          _counter('Blocks submitted', v.sentBlocks),
+          _counter(
+            'Payload bytes received / submitted',
+            '${v.receivedBytes} / ${v.sentBytes}',
+          ),
+          _counter('Retry attempts', v.retries),
+          _counter('Last error', v.lastError ?? 'None'),
+          const Text(
+            'A comparison covers one peer. Counts reset when the network stops. Delivery is unconfirmed.',
+          ),
+          for (final peer in v.peers)
+            _counter(
+              '${peer.connected ? "Connected" : "Waiting"}${peer.pinned ? " (retry enabled)" : ""}',
+              peer.id,
+            ),
+        ],
+      ],
+    );
+  }
+}

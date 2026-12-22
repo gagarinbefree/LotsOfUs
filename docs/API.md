@@ -1,6 +1,6 @@
-# LotsOfUs Client API 1.8.0
+# LotsOfUs Client API 1.9.0
 
-LotsOfUs 0.24.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
+LotsOfUs 0.25.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
 
 ## Choose an adapter
 
@@ -83,6 +83,9 @@ Both public identifiers encode 32 bytes as 64 lowercase hexadecimal characters. 
 | `network.start` | Optional `listen` | Listener snapshot after binding | `start_network` |
 | `network.relay` | Pinned TCP relay `address`, optional `listen` | Local listener snapshot | `relay` |
 | `network.bootstrap` | Optional `listen`, required `discover` and `peers` | Listener snapshot | `bootstrap` |
+| `network.statistics` | None | Counters for this listener | `network_statistics` |
+| `network.peers` | None | Array of transport identities and flags | `network_peers` |
+| `sync.status` | None | Current comparison progress | `sync_status` |
 | `network.status` | None | `running`, `addresses` and `peers` | `network_status` |
 | `network.dial` | `address` with peer ID | `true` when scheduled | `dial` |
 | `network.stop` | None | `true` after shutdown. Archive remains open | `stop_network` |
@@ -231,6 +234,24 @@ with TemporaryDirectory() as root, Client(Path("target/debug/lotsofus-api")) as 
 ```
 
 For manual exchange between two archives transfer only the signed bytes from `archive.readBlock` into `archive.importBlock`. The [Node.js tests](../interop/client-api.test.mjs) cover both directions with another codec. [ADR 0015](adr/0015-local-messaging.md) describes the recovery boundary, public address book and private credential upgrade.
+
+## Listener statistics
+
+Native Client API 1.9 adds three operations. All take an empty object. Extra fields return INVALID_PARAMS. Require a live session and an attached archive, with the same errors as network.status. A worker failure returns NETWORK_UNAVAILABLE. Older clients may keep using network.status unchanged. Browser sessions do not expose these operations.
+
+The following stopped-state vectors are exact JSON results. Stop, close or logout discards all measurements. Reopening an archive starts offline.
+
+```text
+{"connected":0,"waiting":0,"receivedBlocks":"0","sentBlocks":"0","receivedBytes":"0","sentBytes":"0","retries":"0","lastError":null}
+[]
+{"running":false,"active":0,"lastSuccess":null}
+```
+
+- `network.statistics` counts distinct connected identities and disconnected explicit retry targets. Decimal strings count newly stored remote blocks, submitted block replies and successful local gossip publications, incoming and submitted application payload bytes and scheduled maintenance dials for retry targets. Byte counts include inventory packets and received duplicates. They exclude transport overhead and per-recipient gossip fanout. Submission cannot confirm delivery. The most recent failure persists until stop. Its category is null, dial, request, timeout or sync.
+- `network.peers` returns the union of connected identities and explicit retry targets. Each item has a base58 transport `id`, a boolean `connected` and a boolean `pinned`. No address or message identity is included. A transport identifier is linkable. Avoid diagnostic logging.
+- `sync.status` reports a boolean listener flag, the number of peers with outstanding pulls and nullable decimal Unix seconds in UTC for the last completed peer inventory. A zero active count does not guarantee current history.
+
+Separate calls may observe different instants. Rust and the typed Messenger bridge can read all three at once with `network_activity`. See the [independent process checks](../interop/client-api.test.mjs).
 
 ## Peer network
 

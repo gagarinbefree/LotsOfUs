@@ -54,7 +54,7 @@ test('Client API v1 rejects malformed input and authenticates a published record
   assert.equal((await raw('{')).error.code, -32700);
   assert.equal((await raw('x'.repeat(140000))).error.code, -32600);
   assert.equal((await raw('{"jsonrpc":"1.0","id":0,"method":"account.logout"}')).error.code, -32600);
-  assert.equal((await call('core.getVersion')).apiVersion, '1.8.0');
+  assert.equal((await call('core.getVersion')).apiVersion, '1.9.0');
   assert.ok((await call('core.getCapabilities')).methods.includes('account.restore'));
   assert.equal(await call('invalid.method'), 'METHOD_NOT_FOUND');
   assert.equal(await call('account.register', { name: 'wrong field' }), 'INVALID_PARAMS');
@@ -558,7 +558,15 @@ test('Pinned bootstrap repairs a silent stall during paged history', {timeout: 9
       assert.equal(new Set(rows.map(row => row.journalId + '/' + row.number)).size, 22);
       assert.ok(rows.every(row => row.text === (row.journalId === reply.journalId ? 'local' : row.number)));
     }
+    const stats = await b.call('network.statistics');
+    assert.equal(stats.receivedBlocks, '21');
+    assert.ok(Number(stats.receivedBytes) > 0 && Number(stats.retries) >= 1);
+    assert.ok(Number((await a.call('network.statistics')).sentBlocks) >= 20);
+    assert.equal(stats.lastError, 'timeout');
+    assert.equal((await b.call('network.peers'))[0].pinned, true);
+    await eventually(async () => (await b.call('sync.status')).lastSuccess !== null);
     await b.call('archive.close');
+    assert.equal(await b.call('network.peers'), 'ARCHIVE_CLOSED');
     const reopened = await b.call('archive.open', {root:join(root, 'b')});
     assert.equal(reopened.indexed, '22');
     assert.equal((await b.call('network.status')).running, false);

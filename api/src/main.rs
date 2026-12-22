@@ -32,6 +32,9 @@ const METHODS: &[&str] = &[
     "network.dial",
     "network.connect",
     "network.status",
+    "network.statistics",
+    "network.peers",
+    "sync.status",
     "network.stop",
     "history.get",
     "history.set",
@@ -266,7 +269,8 @@ fn dispatch(session: &mut Option<Session>, method: &str, params: Value) -> Resul
         }
         "messages.verifiedNickname" => inspect(&argument(params, "block")?),
         "network.relay" | "network.bootstrap" | "network.start" | "network.connect"
-        | "network.dial" | "network.status" | "network.stop" => {
+        | "network.dial" | "network.status" | "network.stop" | "network.statistics"
+        | "network.peers" | "sync.status" => {
             networking(session.as_mut().ok_or(EMPTY)?, method, params)
         }
         "history.get" | "history.set" | "history.maintain" => {
@@ -435,6 +439,16 @@ fn main() -> std::process::ExitCode {
 /// acknowledgement or fixed error without transport diagnostics.
 fn networking(session: &mut Session, method: &str, mut params: Value) -> Result<Value, Failure> {
     let outcome = match method {
+        "network.statistics" if params == json!({}) => session.network_statistics().map(|s| json!({
+            "connected":s.connected, "waiting":s.waiting, "sentBytes":s.sent_bytes.to_string(),
+            "receivedBytes":s.received_bytes.to_string(), "sentBlocks":s.sent_blocks.to_string(),
+            "receivedBlocks":s.received_blocks.to_string(), "retries":s.retries.to_string(), "lastError":s.last_error
+        })),
+        "network.peers" if params == json!({}) => session.network_peers().map(|rows|
+            Value::Array(rows.into_iter().map(|p|json!({"id":p.id,"connected":p.connected,"pinned":p.pinned})).collect())),
+        "sync.status" if params == json!({}) => session.sync_status().map(|s| json!({
+            "running":s.running,"active":s.active,"lastSuccess":s.last_success.map(|v|v.to_string())
+        })),
         "network.connect" => session
             .connect(&argument(params, "address")?)
             .map(|()| Value::Bool(true)),

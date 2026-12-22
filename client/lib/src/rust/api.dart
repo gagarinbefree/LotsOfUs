@@ -118,6 +118,10 @@ abstract class Enrollment implements RustOpaqueInterface {
   /// Retention belongs to the archive and never changes remote preferences.
   Future<HistoryView> maintainHistory();
 
+  /// Return a consistent diagnostic sample or a fixed archive or worker error.
+  /// Network operations use only the public session API.
+  Future<ActivityView> networkActivity();
+
   /// Return listener state and connected count, or a fixed failure.
   /// Network operations use only the public session API.
   Future<NetworkView> networkStatus();
@@ -179,6 +183,93 @@ abstract class Enrollment implements RustOpaqueInterface {
   /// Verify `card` and return its account ID. Persist only when `save` is true.
   /// Expose participant operations on the same opaque client session.
   Future<String> verifyCard({required String card, required bool save});
+}
+
+/// A single worker sample with decimal counters for portable clients.
+class ActivityView {
+  /// Listener running.
+  final bool running;
+
+  /// Connected identities.
+  final int connected;
+
+  /// Disconnected retry targets.
+  final int waiting;
+
+  /// Active pulls.
+  final int active;
+
+  /// Last completed scan in UTC seconds.
+  final String? lastSuccess;
+
+  /// Last failure category.
+  final String? lastError;
+
+  /// Newly accepted blocks.
+  final String receivedBlocks;
+
+  /// Blocks submitted to the transport.
+  final String sentBlocks;
+
+  /// Received application payload bytes.
+  final String receivedBytes;
+
+  /// Submitted application payload bytes.
+  final String sentBytes;
+
+  /// Scheduled repeat dials.
+  final String retries;
+
+  /// Current identities only.
+  final List<PeerView> peers;
+
+  const ActivityView({
+    required this.running,
+    required this.connected,
+    required this.waiting,
+    required this.active,
+    this.lastSuccess,
+    this.lastError,
+    required this.receivedBlocks,
+    required this.sentBlocks,
+    required this.receivedBytes,
+    required this.sentBytes,
+    required this.retries,
+    required this.peers,
+  });
+
+  @override
+  int get hashCode =>
+      running.hashCode ^
+      connected.hashCode ^
+      waiting.hashCode ^
+      active.hashCode ^
+      lastSuccess.hashCode ^
+      lastError.hashCode ^
+      receivedBlocks.hashCode ^
+      sentBlocks.hashCode ^
+      receivedBytes.hashCode ^
+      sentBytes.hashCode ^
+      retries.hashCode ^
+      peers.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ActivityView &&
+          runtimeType == other.runtimeType &&
+          running == other.running &&
+          connected == other.connected &&
+          waiting == other.waiting &&
+          active == other.active &&
+          lastSuccess == other.lastSuccess &&
+          lastError == other.lastError &&
+          receivedBlocks == other.receivedBlocks &&
+          sentBlocks == other.sentBlocks &&
+          receivedBytes == other.receivedBytes &&
+          sentBytes == other.sentBytes &&
+          retries == other.retries &&
+          peers == other.peers;
 }
 
 /// Path-free summary of the verified archive and this device's trusted journal.
@@ -432,4 +523,34 @@ class NicknamePreview {
           runtimeType == other.runtimeType &&
           name == other.name &&
           tooLong == other.tooLong;
+}
+
+/// Transport identity without addresses or message credentials.
+class PeerView {
+  /// Public transport identity.
+  final String id;
+
+  /// Currently authenticated.
+  final bool connected;
+
+  /// Caller requested reconnection.
+  final bool pinned;
+
+  const PeerView({
+    required this.id,
+    required this.connected,
+    required this.pinned,
+  });
+
+  @override
+  int get hashCode => id.hashCode ^ connected.hashCode ^ pinned.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PeerView &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          connected == other.connected &&
+          pinned == other.pinned;
 }

@@ -150,6 +150,31 @@ abstract interface class NetworkSession {
   Future<void> stopNetwork();
 }
 
+/// Public transport identity and session flags without remote addresses.
+typedef PeerState = ({String id, bool connected, bool pinned});
+
+/// Session counters as decimal strings and live counts as integers.
+typedef NetworkActivity = ({
+  bool running,
+  int connected,
+  int waiting,
+  int active,
+  String? lastSuccess,
+  String? lastError,
+  String receivedBlocks,
+  String sentBlocks,
+  String sentBytes,
+  String receivedBytes,
+  String retries,
+  List<PeerState> peers,
+});
+
+/// Optional Client API 1.9 diagnostics.
+abstract interface class NetworkMonitor {
+  /// Return listener activity or throw an archive or worker error.
+  Future<NetworkActivity> networkActivity();
+}
+
 /// Optional Client API 1.5 capability for explicit session-scoped retries.
 abstract interface class ReconnectSession implements NetworkSession {
   /// Schedule [address] and retry this transport ID until the listener stops.

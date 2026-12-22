@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'background.dart';
 import 'client_api.dart';
+import 'network_activity.dart';
 import 'l10n/generated/strings.dart';
 
 /// Control an archive's listener separately from contact cards and message identities.
@@ -182,6 +183,8 @@ class _NetworkPageState extends State<NetworkPage> {
                     onChanged: _busy ? null : (value) => _toggle(sync, value),
                   ),
                 ),
+              if (widget.session case final NetworkMonitor monitor)
+                NetworkActivityPanel(monitor: monitor),
               Text(t.networkHint),
               for (final address in state.addresses)
                 Padding(
