@@ -1,6 +1,6 @@
 # Transfer a fixed source allowlist to a new private build directory and run Docker on Linux.
 # Login and optional IdentityFile select the SSH account and local key.
-# Resilience selects two fixed isolation controls followed by the standard recovery matrix.
+# Resilience selects isolation controls and recovery. Load selects controls, stress runs and replays.
 # Nodes selects the population unless Suite selects all sizes. Seed drives scheduling.
 # Loss is a percentage and Rounds bounds recovery. KeepPartition leaves the bridge down.
 # Trace emits event metadata. Return the remote exit status or throw on setup failure.
@@ -15,6 +15,7 @@ param(
     [ValidateRange(0,100)][int]$Loss = 20,
     [ValidateRange(1,64)][int]$Rounds = 48,
     [switch]$Resilience,
+    [switch]$Load,
     [switch]$Suite,
     [switch]$KeepPartition,
     [switch]$Trace,
@@ -32,19 +33,20 @@ $options = @('-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','Connect
 if ($IdentityFile) {
     $options += @('-o','IdentitiesOnly=yes','-i',(Resolve-Path -LiteralPath $IdentityFile).Path)
 }
-if ($Resilience -and ($Suite -or $KeepPartition -or $Trace -or $CheckNode -or
+if (($Resilience -or $Load) -and (($Resilience -and $Load) -or $Suite -or $KeepPartition -or $Trace -or $CheckNode -or
     $PSBoundParameters.ContainsKey('Nodes') -or $PSBoundParameters.ContainsKey('Loss') -or
     $PSBoundParameters.ContainsKey('Seed') -or $PSBoundParameters.ContainsKey('Rounds'))) {
-    throw 'Resilience uses fixed scenarios. Omit other scenario options.'
+    throw 'Load and Resilience each use fixed scenarios. Choose just one and omit other scenario options.'
 }
 $arguments = if ($Suite) { '--suite' } else { "--nodes $Nodes" }
 $arguments += " --seed $Seed --loss $Loss --rounds $Rounds"
 if ($KeepPartition) { $arguments += ' --keep-partition' }
 if ($Trace) { $arguments += ' --trace' }
 if ($Resilience) { $arguments = '--resilience' }
+if ($Load) { $arguments = '--load' }
 $inputs = @('Cargo.toml','Cargo.lock','core/Cargo.toml','api/Cargo.toml','node/Cargo.toml','simulator/Cargo.toml',
     'simulator/Dockerfile','simulator/Dockerfile.dockerignore',
-    'simulator/run.sh','simulator/coverage.sh','simulator/fixtures/messages.hex')
+    'simulator/run.sh','simulator/load.sh','simulator/coverage.sh','simulator/fixtures/messages.hex')
 foreach ($folder in 'core/src','api/src','node/src','simulator/src','simulator/tests','simulator/examples') {
     $inputs += Get-ChildItem -LiteralPath (Join-Path $root $folder) -Filter '*.rs' -Recurse -File |
         ForEach-Object { [IO.Path]::GetRelativePath($root, $_.FullName).Replace('\','/') }

@@ -31,10 +31,15 @@ expect_partition() {
             return 1
         }
 }
-if [[ ${1:-} == --resilience ]]; then
-    [[ $# == 1 ]] || { echo "Use --resilience alone" >&2; exit 2; }
+if [[ ${1:-} == --resilience || ${1:-} == --load ]]; then
+    [[ $# == 1 ]] || { echo "Use $1 alone" >&2; exit 2; }
     expect_partition --keep-partition --loss 0
     expect_partition --loss 100
+    if [[ $1 == --load ]]; then
+        source simulator/load.sh
+        run_load
+        exit 0
+    fi
     for nodes in 10 100 1000; do
         run_simulation --nodes "$nodes" --seed 42 --loss 20 --rounds 48
     done

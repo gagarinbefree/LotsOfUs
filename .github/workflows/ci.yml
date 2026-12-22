@@ -39,6 +39,8 @@ jobs:
           "$RUNNER_TEMP/actionlint" -color
       - name: Test Android dependency retries
         run: bash tools/ci/test-apk.sh
+      - name: Check synthetic load reports
+        run: bash tools/ci/test-load.sh
       - name: Test build reports and coverage thresholds
         shell: pwsh
         run: ./tools/ci/test.ps1
@@ -265,6 +267,15 @@ jobs:
           target/release/lotsofus-node --self-test
           target/release/lotsofus-node --recovery-check
           python3 -B examples/python/check_client.py target/release/lotsofus-api
+      - name: Set up Node.js for the release workload
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Check 256 messages across three release API processes
+        env:
+          LOTSOFUS_API_PROFILE: release
+          LOTSOFUS_LOAD_MESSAGES: '128'
+        run: node --test --test-name-pattern Load interop/client-api.test.mjs
       - name: Package the tested Linux executables
         run: tar -czf "$RUNNER_TEMP/LotsOfUs-Linux-x64.tar.gz" -C target/release lotsofus-node lotsofus-api
       - name: Upload Linux node and API

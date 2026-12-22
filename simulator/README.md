@@ -47,6 +47,38 @@ The launcher sends an allowlist of Rust sources, manifests, Cargo.lock, fixtures
 
 Run `bash simulator/run.sh --resilience` or `./tools/simulator.ps1 -Login LOGIN -Resilience` without other scenario options. The command builds once and starts a fresh container per trial. Permanent separation at zero loss and total packet loss must each exit with 1, report divergence and show a nonempty gap without leaks. Docker or argument errors fail the check. The next three trials restore the bridge and allow recovery. A successful run ends with `resilience=passed`.
 
+## Load matrix
+
+Run `bash simulator/run.sh --load` on Linux or `./tools/simulator.ps1 -Login LOGIN -Load` from PowerShell over SSH. The matrix requires Bash 4.3 or later and accepts no additional scenario flags. Use one image and a fresh container per trial.
+
+1. Require both isolation controls to diverge without leaks.
+2. Run each size with seed 7 at 0% loss, seed 42 at 20% loss and seed 2026 at 35% loss. Allow up to 64 recovery rounds.
+3. For each size repeat the 20% run in another container and compare the complete standard output after trimming trailing newlines.
+
+| Virtual nodes | Expected final copies across all journals |
+|---:|---:|
+| 10 | 66 |
+| 100 | 627 |
+| 1000 | 6250 |
+
+The numbers follow from the eight fixture records and each node's retention window. Each recovery run must report an isolated initial gap, zero final missing and unexpected records, the expected copy count and a positive byte count. Save the commit, parameters, round counts and `virtual_ms` lines. Expect three `replay=matched` lines and a final `load=passed`. Failed isolation, invalid output, a replay mismatch or any unexpected container failure stops the run.
+
+Use `bash tools/ci/test-load.sh` to test the report reader with synthetic text. This command never starts a simulator.
+
+## Reference results for 0.30.0
+
+The Linux Docker run of `bash simulator/run.sh --load` passed both isolation controls and all nine recovery cases. All three repeated reports matched. The following rows show the highest loss setting at each size and the full set of loss settings at 1000 nodes.
+
+| Nodes | Seed | Loss | Missing at partition | Recovery rounds | Final copies | Virtual ms | Delivered bytes |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 10 | 2026 | 35% | 42 | 62 | 66 | 620120 | 246889 |
+| 100 | 2026 | 35% | 490 | 32 | 627 | 320319 | 1566466 |
+| 1000 | 7 | 0% | 3915 | 2 | 6250 | 20515 | 6404061 |
+| 1000 | 42 | 20% | 4364 | 25 | 6250 | 250157 | 18590380 |
+| 1000 | 2026 | 35% | 4784 | 53 | 6250 | 530156 | 23687460 |
+
+No trial leaked a record during isolation. Every recovery finished with zero missing and unexpected records. Under 35% loss, the 10-node trial took 62 of 64 rounds. The sequence of losses depends on the seed and topology. These observations cannot establish a guaranteed recovery time.
+
 ## Reference results for 0.19.0
 
 On Linux x86-64, `bash simulator/run.sh --suite --seed 42 --loss 20 --rounds 48` produced these results. No block crossed the bridge during isolation and every node matched its own expected set after recovery.

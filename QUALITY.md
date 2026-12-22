@@ -167,6 +167,34 @@ Run `cargo test --locked --workspace --exclude lotsofus-simulator --test sync --
 - Cover full and partial page cursors, substituted replies, time boundaries, unknown operations, oversized packets and independent [vectors](interop/vectors.json).
 - `npm --prefix interop test` runs [JavaScript and Rust exchange](interop/network.test.mjs) over TCP with Noise and Yamux. Check requests and publications in both directions. Measure sync and adapter coverage separately.
 
+## Integrated load tests
+
+Build the process API from the project root and run the same loopback workload as Core tests.
+
+```bash
+cargo build --locked -p lotsofus-api --features stdio
+node --test --test-name-pattern Load interop/client-api.test.mjs
+```
+
+Set `LOTSOFUS_LOAD_MESSAGES` to an integer from 26 through 128 for each writer. The default is 32. For the extended run use `LOTSOFUS_LOAD_MESSAGES=128 node --test --test-name-pattern Load interop/client-api.test.mjs` in Bash or set `$env:LOTSOFUS_LOAD_MESSAGES='128'` first in PowerShell.
+
+The Linux tools job also tests the optimized API before packaging. Reproduce the extended run after `cargo build --release --locked -p lotsofus-api --features stdio` by setting both `LOTSOFUS_API_PROFILE=release` and `LOTSOFUS_LOAD_MESSAGES=128`. Only `debug` (the default) and `release` are accepted.
+
+Two isolated API processes append simultaneously in two offline bursts. Each writer alternates 16-byte and 1024-byte synthetic text. A third process relays signed blocks between bursts and after reconnection. Stop networking, reopen all three temporary archives and require exactly twice the configured count in each. Reject partial tails, rejected records, conflicts and duplicates. Compare both conversations in descending cursor order across 50-item pages. Compare every signed block at the third archive and verify that it cannot read the text.
+
+Record the build profile, host, message count, hub application bytes, total write and sync time, and reopen and verification time. The byte count sums the hub's send and receive counters over both sessions. It excludes transport overhead. Timings are observations on one machine. Do not extrapolate them to mobile devices or wide-area networks. Keep credentials, paths, IDs and content out of the report.
+
+Three consecutive runs of the 0.30.0 Windows x64 release API on loopback with 128 sends per writer produced the following results. Each archive reopened with 256 unique verified records. Both readers recovered the exact history and the third account could read none of the messages.
+
+| Run | Hub payload bytes | Write and sync (ms) | Reopen and verify (ms) |
+|---:|---:|---:|---:|
+| 1 | 685400 | 27325 | 988 |
+| 2 | 709000 | 27946 | 1167 |
+| 3 | 694536 | 27752 | 844 |
+| Median | 694536 | 27752 | 988 |
+
+Run the separate [Docker load matrix](simulator/README.md#load-matrix) on a dedicated Linux host. The public workflow tests the report reader with static examples. A green workflow alone does not establish a successful Docker load run.
+
 ## Docker simulator
 
 Build and run simulators only in Docker on Linux. On the owner's workstation use the Linux host in local Git configuration. Other developers use [their own Linux machine](simulator/README.md).

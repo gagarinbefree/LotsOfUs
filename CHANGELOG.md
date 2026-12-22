@@ -1,5 +1,12 @@
 # LotsOfUs changelog
 
+## 0.30.0. Integrated load tests
+
+- Run two concurrent writers through an independent archive on loopback. Compare exact signed records, read both pages after reopening and check that the third account sees no plaintext.
+- Add a dedicated Linux Docker load matrix with two isolation controls, nine recovery trials and three deterministic replays. CI checks the report reader with synthetic text only. A separate Linux job exercises 256 messages through the optimized API before packaging.
+- Record the [Linux Docker recovery results](simulator/README.md#reference-results-for-0300) and [three Windows release runs](QUALITY.md#integrated-load-tests).
+- Keep Client API 1.11.0, P2P v1, LOT v1 and existing device data unchanged.
+
 ## 0.29.0. Alternate pinned routes
 
 - Supply multiple distinct direct addresses for one peer. Group by verified identity and rotate which address is tried first after a disconnection.

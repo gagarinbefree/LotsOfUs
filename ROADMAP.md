@@ -1,6 +1,6 @@
 # LotsOfUs roadmap
 
-LotsOfUs 0.29.0 supports multiple authorized routes to a pinned peer. The temporary Flutter Web client continues to use [Client API 1.11.0](docs/API.md#browser-sessions).
+LotsOfUs 0.30.0 adds repeatable integration and load checks. The temporary Flutter Web client continues to use [Client API 1.11.0](docs/API.md#browser-sessions).
 
 ## First checkpoint
 
@@ -40,7 +40,7 @@ Synthetic tests cover registration, identity recovery and reading recent incomin
 | 0.27.0, implemented | Bound repeated inventory traffic. |
 | 0.28.0, implemented | Reduce idle Android polling. |
 | 0.29.0, implemented | Alternate pinned routes. |
-| 0.30.0, planned | Integrated load tests. |
+| 0.30.0, implemented | Integrated load tests. |
 | 9. Resilience | Test startup without default peers, LAN connectivity, relays, disk failures, interoperability and simulations at 10, 100 and 1000 peers. Repeat critical flows on real devices. |
 
 Develop the console archive node, simulator and nightly checks alongside the corresponding components. See [platform plans](TECH_STACK.md).

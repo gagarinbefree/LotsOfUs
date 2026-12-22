@@ -1,4 +1,4 @@
-# LotsOfUs 0.29.0
+# LotsOfUs 0.30.0
 
 [![Test and build LotsOfUs](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml)
 
@@ -20,7 +20,7 @@ Use a disposable test account. Open the link online, wait for the first download
 
 ### Native Messenger
 
-Messenger 0.29.0 opens saved accounts in **Chats**. Use **Contacts** for public cards and **Settings** for network and archive controls. **Starting the network or starting history recovery requires your explicit action.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
+Messenger 0.30.0 opens saved accounts in **Chats**. Use **Contacts** for public cards and **Settings** for network and archive controls. **Starting the network or starting history recovery requires your explicit action.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
 
 **Network statistics.** Open Peer network after starting a listener, or use the recovery screen. Choose Network statistics to inspect waiting peers, retries, traffic and the last completed comparison. Counters reset on stop. One successful comparison cannot establish global completeness or delivery.
 
@@ -32,9 +32,11 @@ Messenger 0.29.0 opens saved accounts in **Chats**. Use **Contacts** for public 
 
 **Alternate routes.** In Startup peers, enter several addresses for the same verified peer ID on separate lines. If a route fails, the app can try another authorized address. Verify every address first. Each endpoint can observe your connection attempt. If you plan to use an older version, save only one address per peer before downgrading.
 
+**Catching up after an outage.** Two people can keep writing while disconnected. After reconnecting, leave the network running while older messages arrive. A third archive can help forward encrypted records even if neither person was online at the same time. It can still see public metadata.
+
 **Large archives.** On Android and Windows, opening a local archive checks one record at a time. This reduces temporary memory use, especially with large files from older versions. The first scan still verifies every signature. Larger histories take more time and memory to index. Your history setting stays the same.
 
-**Upgrading.** You can reopen saved devices from 0.9.0 through 0.28.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
+**Upgrading.** You can reopen saved devices from 0.9.0 through 0.29.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
 
 ### When a connection stalls
 
@@ -129,7 +131,7 @@ Open **Settings** and find **Local archive** under **Saved device**. Messenger u
 
 ### After a crash or a full disk
 
-Messenger 0.29.0 prepares each native archive update in a temporary file before replacing the active part. A failure during preparation leaves the previous part available. A successful write means the message was saved locally. Delivery still requires a network path.
+Messenger 0.30.0 prepares each native archive update in a temporary file before replacing the active part. A failure during preparation leaves the previous part available. A successful write means the message was saved locally. Delivery still requires a network path.
 
 1. Free space outside the archive. Keep the saved device, encrypted files and recovery backup. Avoid reinstalling or choosing **Forget this device** while a send is pending.
 2. Restart Messenger or reopen the archive. A saved device can replay the exact encrypted message it reserved before the interruption. Check the conversation before sending again.
@@ -211,6 +213,8 @@ cd LotsOfUs
 ```
 
 ### Client API 1.11.0
+
+The [three-process load check](QUALITY.md#integrated-load-tests) uses only public API calls. It exercises two-way history, an archive with no participant keys and a second offline interval. Core tests use 64 messages. The Linux packaging job checks 256 against the release executable. Both run independently of the Docker simulator.
 
 With [Client API 1.11](docs/API.md#alternate-routes), pass multiple addresses ending in the same peer ID to `network.bootstrap`. The console accepts repeated `--peer` options. Check the version before saving these lists.
 
@@ -312,13 +316,16 @@ Use Bash and Docker Engine with Buildx. You do not need access to the project ow
 
 ```bash
 bash simulator/run.sh --resilience
+bash simulator/run.sh --load
 bash simulator/run.sh --nodes 10 --seed 42 --loss 20
 bash simulator/run.sh --suite --seed 42 --loss 20 --rounds 48
 ```
 
 The fixed `--resilience` run checks permanent isolation and total loss before running the standard suite. Expect two deliberate divergences, three convergences and `resilience=passed`. Separately, after building the stdio API, run `node --test --test-name-pattern="Blocked direct path" interop/client-api.test.mjs` to test a refused TCP connection and two reunions across real processes on loopback. Neither test represents a particular ISP or filtering system.
 
-The suite runs 10, 100 and 1000 virtual nodes. The reference run converged in 20, 21 and 25 rounds respectively. Look for `missing=0 unexpected=0` and `result=converged` for each size. Add `--trace` to replay packet decisions. For a negative control, run `bash simulator/run.sh --keep-partition --loss 0 --rounds 2`. Expect `result=diverged` and exit code 1.
+The [load matrix](simulator/README.md#load-matrix) adds 0%, 20% and 35% loss trials at each size and repeats each 20% trial. Require `load=passed` before reporting success. The [0.30.0 run](simulator/README.md#reference-results-for-0300) recovered all 6250 expected copies at 1000 virtual nodes under each tested loss setting.
+
+The suite runs 10, 100 and 1000 virtual nodes. The [0.19.0 reference run](simulator/README.md#reference-results-for-0190) converged in 20, 21 and 25 rounds respectively. Look for `missing=0 unexpected=0` and `result=converged` for each size. Add `--trace` to replay packet decisions. For a negative control, run `bash simulator/run.sh --keep-partition --loss 0 --rounds 2`. Expect `result=diverged` and exit code 1.
 
 On Windows, use PowerShell 7, Git, OpenSSH and tar to run the same suite over SSH. Configure key-based login to your own Docker host and verify its SSH host key first. Replace HOST and LOGIN with your own values.
 
@@ -327,6 +334,7 @@ git config --local lotsofus.simulatorHost HOST
 ./tools/simulator.ps1 -Login LOGIN -Nodes 10 -Seed 42 -Loss 20
 ./tools/simulator.ps1 -Login LOGIN -Suite
 ./tools/simulator.ps1 -Login LOGIN -Resilience
+./tools/simulator.ps1 -Login LOGIN -Load
 ```
 
 Use `-IdentityFile PATH` for a specific key. The server address stays in local Git configuration. The launcher sends an allowlist of build inputs from the working tree. See the [simulator guide](simulator/README.md) for all parameters, isolation, exit codes and trace verification. These tests run real archive and sync code over a virtual transport in one process. Real libp2p tests are separate.

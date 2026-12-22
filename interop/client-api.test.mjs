@@ -10,10 +10,16 @@ import { createInterface } from 'node:readline';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const binary = fileURLToPath(new URL(
-  '../target/debug/lotsofus-api' + (process.platform === 'win32' ? '.exe' : ''),
-  import.meta.url,
-));
+/** Return the absolute API executable for profile or throw for an unknown build directory. */
+function apiBinary(profile) {
+  if (profile !== 'debug' && profile !== 'release') throw new RangeError('Expected debug or release');
+  return fileURLToPath(new URL(
+    '../target/' + profile + '/lotsofus-api' + (process.platform === 'win32' ? '.exe' : ''),
+    import.meta.url,
+  ));
+}
+
+const binary = apiBinary(process.env.LOTSOFUS_API_PROFILE ?? 'debug');
 
 /** Start one isolated session for test context t and return sequential, line-based operations. */
 async function connect(t) {
@@ -47,6 +53,131 @@ async function connect(t) {
   }
   return { raw, call };
 }
+
+// The load verifier must reject silent corruption even when the total count matches.
+test('Load checks reject gaps, duplicates, reordered or altered messages', () => {
+  const first = {journalId:'a', number:'1', text:'one', outgoing:true, cursor:'01'};
+  const last = {journalId:'b', number:'1', text:'two', outgoing:false, cursor:'02'};
+  const expected = [first, last];
+  verifyHistory(expected, [last, first]);
+  for (const invalid of [[last], [last, last], [first, last], [last, {...first, text:'bad'}],
+    [last, {...first, outgoing:false}], [last, {...first, journalId:'c'}]]) {
+    assert.throws(() => verifyHistory(expected, invalid), assert.AssertionError);
+  }
+});
+
+/** Compare actual pages to expected sends in cursor order, throwing only generic discrepancies. */
+function verifyHistory(expected, actual) {
+  const sorted = [...expected].sort((a, b) => a.cursor === b.cursor ? 0 : a.cursor > b.cursor ? -1 : 1);
+  assert.equal(actual.length, sorted.length);
+  for (const [i, row] of actual.entries()) {
+    const source = sorted[i];
+    assert.ok(row.cursor === source.cursor && row.journalId === source.journalId &&
+      row.number === source.number && row.text === source.text && row.outgoing === source.outgoing,
+    'History differs from original sends');
+  }
+}
+
+// Exercise real process sessions with concurrent writers, an opaque replica and two offline bursts.
+test('Load preserves both journals across reconnect, pagination and reopen', {timeout: 900000}, async t => {
+  const count = Number(process.env.LOTSOFUS_LOAD_MESSAGES ?? 32);
+  assert.ok(Number.isInteger(count) && count >= 26 && count <= 128, 'Expected 26 to 128 sends per writer');
+  const root = await mkdtemp(join(tmpdir(), 'lots-load-'));
+  const peers = [];
+  let bytes = 0;
+  /** Append numbers start through end for writer and resolve after checking each persisted result. */
+  async function burst(writer, start, end) {
+    const sender = peers[writer];
+    const {card} = peers[1 - writer];
+    for (let i = start; i <= end; i++) {
+      const text = (writer + '/' + i).padEnd(i % 2 ? 16 : 1024, 'x');
+      const sent = await sender.call('messages.send', {card, text});
+      assert.ok(sent.number === String(i) && sent.journalId === sender.journalId &&
+        sent.text === text && sent.outgoing === true && sent.cursor?.length === 88, 'Local append failed');
+      sender.rows.push(sent);
+    }
+  }
+  /** Resolve when all archives contain both journals through end and networking is stopped. */
+  async function replicate(end) {
+    const hub = peers[2];
+    const [address] = (await hub.call('network.start')).addresses;
+    for (const peer of peers.slice(0, 2)) {
+      await peer.call('network.start');
+      assert.equal(await peer.call('network.connect', {address}), true);
+    }
+    for (const peer of peers) {
+      await eventually(async () => (await peer.call('archive.status')).indexed === String(2 * end), 1800);
+    }
+    const stats = await hub.call('network.statistics');
+    bytes += Number(stats.sentBytes) + Number(stats.receivedBytes);
+    for (const peer of peers) assert.equal(await peer.call('network.stop'), true);
+  }
+  /** Read every page for writer and resolve only for a complete ordered conversation. */
+  async function checkPages(writer) {
+    const peer = peers[writer], other = peers[1 - writer];
+    const rows = [];
+    let before;
+    do {
+      const page = await peer.call('messages.list', {accountId:other.accountId, limit:'50', before});
+      assert.ok(Array.isArray(page) && page.length <= 50);
+      rows.push(...page);
+      assert.ok(rows.length <= count * 2, 'Unbounded conversation');
+      if (page.length < 50) break;
+      before = page.at(-1).cursor;
+    } while (true);
+    verifyHistory([...peer.rows, ...other.rows.map(row => ({...row, outgoing:false}))], rows);
+  }
+  try {
+    for (const nickname of ['North', 'South', 'Archive']) {
+      const peer = await connect(t);
+      peers.push(peer);
+      const {accountId, journalId} = await peer.call('account.register', {nickname});
+      await peer.call('account.confirmRecoveryPhrase');
+      const {card} = await peer.call('account.getContactCard');
+      Object.assign(peer, {accountId, journalId, card, root:join(root, nickname), rows:[]});
+      assert.equal((await peer.call('archive.open', {root:peer.root})).indexed, '0');
+    }
+    const first = Math.max(17, Math.floor(count / 2));
+    const started = Date.now();
+    await Promise.all([burst(0, 1, first), burst(1, 1, first)]);
+    await replicate(first);
+    await Promise.all([burst(0, first + 1, count), burst(1, first + 1, count)]);
+    assert.equal((await peers[2].call('archive.status')).indexed, String(2 * first));
+    await replicate(count);
+    const synced = Date.now();
+    for (const peer of peers) {
+      assert.equal(await peer.call('archive.close'), true);
+      const scan = await peer.call('archive.open', {root:peer.root});
+      assert.equal(scan.indexed, String(count * 2));
+      for (const key of ['duplicates', 'conflicts', 'incomplete', 'rejected']) assert.equal(scan[key], '0');
+    }
+    await Promise.all([checkPages(0), checkPages(1)]);
+    const hub = peers[2];
+    for (const writer of peers.slice(0, 2)) {
+      for (const {journalId, number} of writer.rows) {
+        const key = {journalId, number};
+        const original = await writer.call('archive.readBlock', key);
+        const copy = await hub.call('archive.readBlock', key);
+        assert.ok(original?.block && original.block === copy?.block, 'Replica mismatch');
+        assert.ok((await hub.call('messages.read', key)) === null, 'Unexpected readable copy');
+      }
+    }
+    assert.ok((await hub.call('conversations.list')).length === 0);
+    assert.ok(bytes > 0);
+    t.diagnostic('records=' + count * 2 + ' hubBytes=' + bytes + ' writeSyncMs=' + (synced - started) +
+      ' reopenVerifyMs=' + (Date.now() - synced));
+  } finally {
+    for (const peer of peers) await peer.call('account.logout');
+    await rm(root, {recursive:true, force:true});
+  }
+});
+
+// Select only known build directories so release checks cannot silently run a debug binary.
+test('Load profile selects a specific API artifact', () => {
+  assert.ok(apiBinary('debug').endsWith(join('debug', 'lotsofus-api' + (process.platform === 'win32' ? '.exe' : ''))));
+  assert.ok(apiBinary('release').endsWith(join('release', 'lotsofus-api' + (process.platform === 'win32' ? '.exe' : ''))));
+  assert.throws(() => apiBinary('other'), RangeError);
+});
 
 // Check framing, version negotiation and a signed binary fixture on a real process.
 test('Client API v1 rejects malformed input and authenticates a published record', { timeout: 20000 }, async t => {
