@@ -176,6 +176,83 @@ class _NetworkPageState extends State<NetworkPage> {
     }
   }
 
+  /// Show [book] as an independent snapshot and start [session] with only checked routes.
+  /// Resolve without changing the saved list or dialing if the user cancels.
+  Future<void> _review(
+    TrustedPeerSession book,
+    BootstrapSession session,
+  ) async {
+    final t = Strings.of(context);
+    setState(() => _busy = true);
+    try {
+      final saved = await book.savedPeers();
+      if (!mounted) return;
+      if (saved.isEmpty) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(t.noSavedPeers)));
+        return;
+      }
+      setState(() => _busy = false);
+      final selected = saved.toSet();
+      final peers = await showDialog<List<String>>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, update) => AlertDialog(
+            scrollable: true,
+            title: Text(t.reviewPeers),
+            content: SizedBox(
+              width: 420,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(t.reviewHint),
+                  for (final address in saved)
+                    CheckboxListTile(
+                      value: selected.contains(address),
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(address),
+                      onChanged: (checked) => update(() {
+                        if (checked == true) {
+                          selected.add(address);
+                        } else {
+                          selected.remove(address);
+                        }
+                      }),
+                    ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(t.cancel),
+              ),
+              FilledButton(
+                onPressed: selected.isEmpty
+                    ? null
+                    : () => Navigator.pop(
+                        ctx,
+                        saved.where(selected.contains).toList(),
+                      ),
+                child: Text(t.startSelected),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (!mounted || peers == null) return;
+      await _run(
+        action: () async {
+          await session.bootstrap(listen: null, discover: false, peers: peers);
+        },
+      );
+    } on Object {
+      if (mounted) setState(() => _notice = t.netFailure);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   /// Confirm LAN exposure and start [session] without remote seeds or automatic relays.
   /// Resolve after start or cancellation, leaving manual dialing available.
   Future<void> _nearby(BootstrapSession session) async {
@@ -309,12 +386,31 @@ class _NetworkPageState extends State<NetworkPage> {
                 child: Text(t.stopNetwork),
               ),
             ] else if (state != null) ...[
-              if (widget.session case final BootstrapSession session)
-                OutlinedButton.icon(
-                  onPressed: _busy ? null : () => _nearby(session),
-                  icon: const Icon(Icons.wifi),
-                  label: Text(t.nearby),
-                ),
+              Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                children: [
+                  if (widget.session is BootstrapSession &&
+                      widget.session is TrustedPeerSession)
+                    FilledButton.icon(
+                      onPressed: _busy
+                          ? null
+                          : () => _review(
+                              widget.session as TrustedPeerSession,
+                              widget.session as BootstrapSession,
+                            ),
+                      icon: const Icon(Icons.checklist),
+                      label: Text(t.reviewPeers),
+                    ),
+
+                  if (widget.session case final BootstrapSession session)
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : () => _nearby(session),
+                      icon: const Icon(Icons.wifi),
+                      label: Text(t.nearby),
+                    ),
+                ],
+              ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(t.allowLan),

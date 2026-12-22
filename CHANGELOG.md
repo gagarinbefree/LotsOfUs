@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.34.0. Reviewed startup peers
+
+- **Reconnect to saved peers.** Choose Review saved peers in Peer network. Deselect any addresses you want to skip, then choose Start selected. The saved list stays intact. Stop network ends retries. Reopening the app leaves networking off.
+- The reviewed startup action reads `network.savedPeers` and passes a snapshot of the selection to `network.bootstrap` with discovery disabled and a loopback listener. Draft endpoints and relay settings are excluded.
+
 ## 0.33.0. Nearby discovery over Wi-Fi
 
 - **Nearby Wi-Fi.** On each device choose Peer network, Use nearby Wi-Fi and Start discovery. This announces your presence and listens on all IPv4 interfaces. Use a trusted network. No Internet connection or saved peer is required. If the access point isolates clients, try a verified address on a reachable network. Stop network ends discovery.

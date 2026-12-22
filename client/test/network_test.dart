@@ -128,6 +128,38 @@ Future<void> _press(WidgetTester tester, String label) async {
 
 /// Register listener consent, error handling and lifecycle checks.
 void main() {
+  // Review an immutable startup snapshot without inheriting draft or LAN preferences.
+  testWidgets('Approved peer review starts only selected stored addresses', (
+    tester,
+  ) async {
+    final session = _Session()..saved = ['one', 'two'];
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [Strings.delegate],
+        home: NetworkPage(session: session),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('bootstrap')), 'unsaved');
+    await _press(tester, 'Review saved peers');
+    expect(find.text('two'), findsOneWidget);
+    await _press(tester, 'Cancel');
+    expect(find.text('unsaved'), findsOneWidget);
+    expect(session.running, isFalse);
+    await _press(tester, 'Review saved peers');
+    await _press(tester, 'two');
+    await _press(tester, 'Start selected');
+    expect(session.seeds, ['one']);
+    expect(session.advertised, isFalse);
+    expect(session.binding, isNull);
+    expect(session.saved, ['one', 'two']);
+    await _press(tester, 'Stop network');
+    expect(session.running, isFalse);
+    session.saved = [];
+    await _press(tester, 'Review saved peers');
+    expect(find.textContaining('No saved peers'), findsOneWidget);
+    expect(session.running, isFalse);
+  });
   // A fast LAN start has a separate consent boundary and ignores remote startup preferences.
   testWidgets(
     'Nearby discovery requires permission and gives a manual fallback',
