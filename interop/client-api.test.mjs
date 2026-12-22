@@ -179,13 +179,48 @@ test('Load profile selects a specific API artifact', () => {
   assert.throws(() => apiBinary('other'), RangeError);
 });
 
+// Build an invitation from the independent codec and parse the Core representation in JavaScript.
+test('Invitation v1 separates verified cards from route consent', async t => {
+  const {call} = await connect(t);
+  const vectors = JSON.parse(await readFile(new URL('./vectors.json', import.meta.url), 'utf8'));
+  const {account,send} = await import('./reference.mjs');
+  const packet = await send(await account(255),await account(0),Buffer.from('test'));
+  const offset = 112 + packet[77];
+  const card = Buffer.concat([packet.subarray(1,33), packet.subarray(offset,offset+129)]).toString('hex');
+  const fixed = await call('account.register',{nickname:'Example'});
+  assert.ok(fixed.accountId);
+  const known = await call('contacts.previewInvitation',{text:'lots:1:' + vectors.bobCardHex});
+  assert.ok(known.accountId === vectors.bobId && known.card === vectors.bobCardHex && known.peers.length === 0);
+  const root = await mkdtemp(join(tmpdir(),'lots-invite-'));
+  try {
+    await call('account.confirmRecoveryPhrase');
+    await call('archive.open',{root});
+    const {addresses:[endpoint]} = await call('network.start');
+    await call('network.stop');
+    const text = ['lots:1:' + card,endpoint].join('|');
+    const preview = await call('contacts.previewInvitation',{text});
+    assert.ok(preview.accountId === vectors.bobId && preview.card === card && preview.peers[0] === endpoint);
+    const exported = await call('contacts.createInvitation',{peers:[endpoint]});
+    const [head, address, extra] = exported.text.split('|');
+    assert.ok(head === 'lots:1:' + (await call('account.getContactCard')).card && address === endpoint && extra === undefined);
+    assert.equal(await call('contacts.previewInvitation',{text:text + '|'}),'INVALID_ADDRESS');
+    assert.equal(await call('contacts.createInvitation',{peers:[],save:true}),'INVALID_PARAMS');
+    assert.deepEqual(await call('network.savedPeers'),[]);
+    assert.deepEqual(await call('conversations.list'),[]);
+    assert.equal((await call('network.status')).running,false);
+  } finally {
+    await call('account.logout');
+    await rm(root,{recursive:true,force:true});
+  }
+});
+
 // Check framing, version negotiation and a signed binary fixture on a real process.
 test('Client API v1 rejects malformed input and authenticates a published record', { timeout: 20000 }, async t => {
   const { raw, call } = await connect(t);
   assert.equal((await raw('{')).error.code, -32700);
   assert.equal((await raw('x'.repeat(140000))).error.code, -32600);
   assert.equal((await raw('{"jsonrpc":"1.0","id":0,"method":"account.logout"}')).error.code, -32600);
-  assert.equal((await call('core.getVersion')).apiVersion, '1.11.0');
+  assert.equal((await call('core.getVersion')).apiVersion, '1.12.0');
   assert.ok((await call('core.getCapabilities')).methods.includes('account.restore'));
   assert.equal(await call('invalid.method'), 'METHOD_NOT_FOUND');
   assert.equal(await call('account.register', { name: 'wrong field' }), 'INVALID_PARAMS');

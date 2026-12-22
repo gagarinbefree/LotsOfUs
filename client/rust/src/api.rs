@@ -270,8 +270,37 @@ fn chat_error(error: v1::MessageError) -> String {
     error.code().to_owned()
 }
 
+/// Verified public contact plus untrusted endpoints for an explicit preview.
+pub struct InvitationView {
+    /// Canonical card for later contact consent.
+    pub card: String,
+    /// Account identifier authenticated by this contact.
+    pub account_id: String,
+    /// Suggested endpoints kept separate from trusted addresses.
+    pub peers: Vec<String>,
+}
+
 /// Expose participant operations on the same opaque client session.
 impl Enrollment {
+    /// Return this contact's invitation for optional `peers` or a fixed validation error.
+    pub fn create_invitation(&self, peers: Vec<String>) -> Result<String, String> {
+        self.session
+            .create_invitation(&peers)
+            .map_err(network_error)
+    }
+
+    /// Check `text` offline and return a public preview or a fixed validation error.
+    pub fn preview_invitation(&self, text: String) -> Result<InvitationView, String> {
+        self.session
+            .preview_invitation(&text)
+            .map(|p| InvitationView {
+                card: p.card,
+                account_id: p.account_id,
+                peers: p.peers,
+            })
+            .map_err(network_error)
+    }
+
     /// Return the public contact card for deliberate sharing.
     pub fn contact_card(&self) -> String {
         self.session.contact_card()

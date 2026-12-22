@@ -1,7 +1,7 @@
 name: lotsofus
 description: LotsOfUs messenger for Windows, Android and the web.
 publish_to: none
-version: 0.30.0+32
+version: 0.31.0+33
 
 environment:
   sdk: ^3.14.0

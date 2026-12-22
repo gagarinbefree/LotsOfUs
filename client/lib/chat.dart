@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'client_api.dart';
 import 'foreground_timer.dart';
+import 'invitation.dart';
 import 'l10n/generated/strings.dart';
 
 /// Return a short visual reference to [id]. Verification always uses the complete account ID.
@@ -189,6 +190,12 @@ class _ConversationsState extends State<ConversationsPage>
               onPressed: () => Navigator.pop(ctx),
               child: Text(t.cancel),
             ),
+            if (widget.session is InvitationSession)
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(t.createInvite),
+              ),
+
             FilledButton.icon(
               onPressed: () => Navigator.pop(ctx, true),
               icon: const Icon(Icons.copy),
@@ -197,6 +204,19 @@ class _ConversationsState extends State<ConversationsPage>
           ],
         ),
       );
+      if (copy == false && mounted) {
+        final done = await showDialog<bool>(
+          context: context,
+          builder: (_) =>
+              InvitationComposer(widget.session as InvitationSession),
+        );
+        if (done == true && mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(t.inviteCopied)));
+        }
+        return;
+      }
+
       if (copy != true) return;
       await Clipboard.setData(ClipboardData(text: card));
       if (mounted) {
@@ -403,6 +423,9 @@ class _AddCardState extends State<_AddCard> {
   /// Public binding only, never a recovery phrase.
   final _card = TextEditingController();
 
+  /// Validated invitation pending separate contact consent.
+  Invitation? _preview;
+
   /// Complete verified account identifier, or null while editing.
   String? _id;
 
@@ -428,10 +451,19 @@ class _AddCardState extends State<_AddCard> {
       _error = null;
     });
     try {
-      final id = await widget.session.verifyCard(
-        _card.text.trim(),
-        save: _id != null,
-      );
+      final raw = _card.text.trim();
+      final session = widget.session;
+      if (_id == null &&
+          session is InvitationSession &&
+          raw.startsWith('lots:')) {
+        _preview = await (session as InvitationSession).previewInvitation(raw);
+      }
+      final id = _id == null && _preview != null
+          ? _preview!.accountId
+          : await widget.session.verifyCard(
+              _preview?.card ?? raw,
+              save: _id != null,
+            );
       if (!mounted) return;
       if (_id != null) {
         Navigator.pop(context, true);
@@ -444,9 +476,11 @@ class _AddCardState extends State<_AddCard> {
     } on Object catch (error) {
       if (mounted) {
         setState(() {
-          _error = error is ArchiveException && error.code == 'INVALID_CARD'
-              ? t.invalidCard
-              : t.archiveUnavailable;
+          _error = switch (error) {
+            ArchiveException(code: 'INVALID_CARD') => t.invalidCard,
+            ArchiveException(code: 'INVALID_ADDRESS') => t.invalidInvite,
+            _ => t.archiveUnavailable,
+          };
           _busy = false;
         });
       }
@@ -469,6 +503,21 @@ class _AddCardState extends State<_AddCard> {
             ),
             const SizedBox(height: 16),
             SelectableText(id, style: const TextStyle(fontFamily: 'monospace')),
+            if (_preview case (peers: final peers, card: _, accountId: _)
+                when peers.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Text(t.routeWarning),
+              for (final peer in peers) SelectableText(peer),
+              TextButton.icon(
+                onPressed: () async {
+                  await Clipboard.setData(
+                    ClipboardData(text: peers.join('\n')),
+                  );
+                },
+                icon: const Icon(Icons.copy),
+                label: Text(t.copyRoutes),
+              ),
+            ],
           ] else
             TextField(
               controller: _card,
@@ -478,7 +527,9 @@ class _AddCardState extends State<_AddCard> {
               minLines: 3,
               maxLines: 5,
               decoration: InputDecoration(
-                labelText: t.pasteCard,
+                labelText: widget.session is InvitationSession
+                    ? t.pasteInvite
+                    : t.pasteCard,
                 border: const OutlineInputBorder(),
               ),
             ),

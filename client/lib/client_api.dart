@@ -95,6 +95,18 @@ typedef ChatPeer = ({
   int? timestamp,
 });
 
+/// The verified public account and independent, untrusted route suggestions.
+typedef Invitation = ({String card, String accountId, List<String> peers});
+
+/// Native invitation operations with no storage or connection side effects.
+abstract interface class InvitationSession {
+  /// Return the local contact invitation for optional [peers] or throw on invalid addresses.
+  Future<String> createInvitation(List<String> peers);
+
+  /// Verify [text] and return its public preview or throw a fixed archive error.
+  Future<Invitation> previewInvitation(String text);
+}
+
 /// Local participant operations through Client API 1.3. All failures are [ArchiveException].
 abstract interface class MessagingSession {
   /// Return this device's public contact card for intentional sharing.

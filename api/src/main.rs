@@ -32,6 +32,8 @@ const METHODS: &[&str] = &[
     "network.dial",
     "network.connect",
     "network.status",
+    "contacts.createInvitation",
+    "contacts.previewInvitation",
     "network.savedPeers",
     "network.setSavedPeers",
     "network.statistics",
@@ -280,6 +282,8 @@ fn dispatch(session: &mut Option<Session>, method: &str, params: Value) -> Resul
         | "network.statistics"
         | "network.peers"
         | "sync.status"
+        | "contacts.createInvitation"
+        | "contacts.previewInvitation"
         | "network.savedPeers"
         | "network.setSavedPeers" => networking(session.as_mut().ok_or(EMPTY)?, method, params),
         "history.get" | "history.set" | "history.maintain" => {
@@ -449,11 +453,18 @@ fn main() -> std::process::ExitCode {
 fn networking(session: &mut Session, method: &str, mut params: Value) -> Result<Value, Failure> {
     let outcome = match method {
         "network.savedPeers" if params==json!({}) => session.saved_peers().map(|list|json!(list)),
-        "network.setSavedPeers" => {
+        "contacts.previewInvitation" => session.preview_invitation(&argument(params,"text")?).map(|view|json!({
+            "accountId":view.account_id,"card":view.card,"peers":view.peers
+        })),
+        "contacts.createInvitation" | "network.setSavedPeers" => {
             let fields=params.as_object_mut().ok_or(PARAMS)?;
             let peers:Vec<String>=serde_json::from_value(fields.remove("peers").ok_or(PARAMS)?).map_err(|_|PARAMS)?;
             if !fields.is_empty(){return Err(PARAMS);}
-            session.set_saved_peers(&peers).map(|list|json!(list))
+            if method == "contacts.createInvitation" {
+                session.create_invitation(&peers).map(|text|json!({"text":text}))
+            } else {
+                session.set_saved_peers(&peers).map(|list|json!(list))
+            }
         }
         "network.statistics" if params == json!({}) => session.network_statistics().map(|s| json!({
             "connected":s.connected, "waiting":s.waiting, "sentBytes":s.sent_bytes.to_string(),

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lotsofus/chat.dart';
 import 'package:lotsofus/client_api.dart';
@@ -127,8 +128,64 @@ final class _WatchingChat extends _Chat implements ArchiveSession {
   }
 }
 
+/// Provide an offline invitation with one untrusted route for widget checks.
+final class _Inviting extends _Chat implements InvitationSession {
+  /// Return a fixture for [peers] without starting networking.
+  @override
+  Future<String> createInvitation(List<String> peers) async => 'lots:1:sample';
+
+  /// Reject unknown [text] and return the validated public preview.
+  @override
+  Future<Invitation> previewInvitation(String text) async {
+    if (text != 'lots:1:sample') {
+      throw const ArchiveException('INVALID_ADDRESS');
+    }
+    return (card: 'sample', accountId: id, peers: ['test address']);
+  }
+}
+
 /// Register widget scenarios for consent, retry, paging and composing.
 void main() {
+  // Preview an untrusted address separately from explicit contact consent.
+  testWidgets('Invite previews never save an endpoint', (tester) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    String? copied;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (
+      request,
+    ) async {
+      if (request.method == 'Clipboard.setData') {
+        copied =
+            (request.arguments as Map<Object?, Object?>)['text'] as String?;
+      }
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    final chat = _Inviting();
+    await _start(tester, chat);
+    await tester.tap(find.byTooltip('My card'));
+    await tester.pumpAndSettle();
+    await _press(tester, 'Create invitation');
+    await _press(tester, 'Copy invitation');
+    expect(copied, 'lots:1:sample');
+    expect(find.text('Invitation copied.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await _press(tester, 'Add contact');
+    await tester.enterText(find.byType(TextField), 'lots:1:broken');
+    await _press(tester, 'Verify');
+    expect(find.text('Invalid invitation.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'lots:1:sample');
+    await _press(tester, 'Verify');
+    expect(find.text('test address'), findsOneWidget);
+    await tester.ensureVisible(find.text('Copy addresses'));
+    await _press(tester, 'Copy addresses');
+    expect(copied, 'test address');
+    expect(chat.saved, isFalse);
+    await _press(tester, 'Save contact');
+    expect(chat.saved, isTrue);
+  });
   // Update visible conversations and the open thread without losing the live draft.
   testWidgets(
     'Incoming archive activity updates both routes without tapping refresh',

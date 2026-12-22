@@ -156,10 +156,18 @@ Run `node --test network.test.mjs` in interop with Cargo installed. With a one-d
 
 ## 10. Scope
 
-For the optional [Client API 1.11.0](API.md#local-messaging) text profile, use one raw UTF-8 message per block. The local composer accepts 1 to 1024 bytes with at least one non-whitespace character. The binary wire limit has not changed. The [independent exchange test](../interop/client-api.test.mjs) imports JavaScript records into the API and reads a new API record with the JavaScript codec. Local address books, recovery reservations and pagination cursors never enter a signed block.
+For the optional [Client API 1.12.0](API.md#local-messaging) text profile, use one raw UTF-8 message per block. The local composer accepts 1 to 1024 bytes with at least one non-whitespace character. The binary wire limit has not changed. The [independent exchange test](../interop/client-api.test.mjs) imports JavaScript records into the API and reads a new API record with the JavaScript codec. Local address books, recovery reservations and pagination cursors never enter a signed block.
 
 The [JavaScript reference](../interop/reference.mjs) uses two public identities, creates the first block and reads individual records. Positive and corruption tests do not constitute an audit or certification.
 
 Full `npm test` in interop requires Cargo. It passes a JavaScript record to Rust and checks two Rust records in reverse order. Four length bytes before the first [test adapter](../core/examples/interop.rs) reply only delimit stdout. The [LOT adapter](../core/examples/lot_exchange.rs) imports a JavaScript segment, opens the archive, verifies and reads a message, appends a reply and returns it to JavaScript. The ten tests include network exchange.
 
-Version incompatible changes under [ADR 0003](adr/0003-independent-clients.md). Application 0.30.0, Client API 1.11.0, block 0x02, binding 0x01 and segment 0x01 evolve separately. Use test data only. Possession of the phrase gives access to available history.
+## Invitation v1
+
+The ASCII string begins with the literal `lots:1:` and the signed 161-byte contact card encoded as 322 lowercase hexadecimal digits. Append zero to three distinct canonical direct [P2P addresses](P2P.md), each preceded by a single `|`. Each address is at most 256 bytes. Maximum total length is 1100 bytes. Reject other versions, uppercase hex, whitespace, empty fields, invalid bindings and invalid or repeated addresses. Do not perform URL decoding. No network request is part of parsing.
+
+The card signature covers the device binding only. The optional peer addresses are independent hints and can be altered in transit. Confirm them separately. A nickname, password or recovery phrase has no field here. For clients without this capability share the existing bare card.
+
+For the reference vector in [vectors.json](../interop/vectors.json), concatenate `lots:1:` and `bobCardHex` literally. The result is 329 ASCII bytes. Expect `bobId`, the unchanged card and an empty array of peers. Appending a trailing pipe must fail. The [independent process tests](../interop/client-api.test.mjs) also cover a fresh journal and one ephemeral pinned endpoint.
+
+Version incompatible changes under [ADR 0003](adr/0003-independent-clients.md). Application 0.31.0, Client API 1.12.0, block 0x02, binding 0x01 and segment 0x01 evolve separately. Use test data only. Possession of the phrase gives access to available history.

@@ -86,6 +86,10 @@ abstract class Enrollment implements RustOpaqueInterface {
   /// Expose participant operations on the same opaque client session.
   Future<List<ChatPeer>> conversations();
 
+  /// Return this contact's invitation for optional `peers` or a fixed validation error.
+  /// Expose participant operations on the same opaque client session.
+  Future<String> createInvitation({required List<String> peers});
+
   /// Queue the pinned `address`. Return success on scheduling or a fixed failure.
   /// Network operations use only the public session API.
   Future<void> dial({required String address});
@@ -129,6 +133,10 @@ abstract class Enrollment implements RustOpaqueInterface {
   /// Open the absolute archive `root` and return its verified summary or a fixed failure.
   /// Expose public identifiers and restrict backup access to the review step.
   Future<ArchiveView> openArchive({required String root});
+
+  /// Check `text` offline and return a public preview or a fixed validation error.
+  /// Expose participant operations on the same opaque client session.
+  Future<InvitationView> previewInvitation({required String text});
 
   /// Read signed bytes from `journal` at decimal `number`, returning None for absent
   /// records or a fixed error for invalid parameters and storage failures.
@@ -479,6 +487,36 @@ class HistoryView {
           days == other.days &&
           removed == other.removed &&
           preserved == other.preserved;
+}
+
+/// Verified public contact plus untrusted endpoints for an explicit preview.
+class InvitationView {
+  /// Canonical card for later contact consent.
+  final String card;
+
+  /// Account identifier authenticated by this contact.
+  final String accountId;
+
+  /// Suggested endpoints kept separate from trusted addresses.
+  final List<String> peers;
+
+  const InvitationView({
+    required this.card,
+    required this.accountId,
+    required this.peers,
+  });
+
+  @override
+  int get hashCode => card.hashCode ^ accountId.hashCode ^ peers.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is InvitationView &&
+          runtimeType == other.runtimeType &&
+          card == other.card &&
+          accountId == other.accountId &&
+          peers == other.peers;
 }
 
 /// Local listener state without disclosing remote peer addresses.

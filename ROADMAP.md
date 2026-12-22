@@ -1,16 +1,16 @@
 # LotsOfUs roadmap
 
-LotsOfUs 0.30.0 adds repeatable integration and load checks. The temporary Flutter Web client continues to use [Client API 1.11.0](docs/API.md#browser-sessions).
+LotsOfUs 0.31.0 uses [Client API 1.12.0](docs/API.md). Browser sessions remain temporary.
 
 ## Priorities after 0.30.0
 
 Network autonomy and everyday Messenger usability are the priorities. Work on both in the same releases. The first goal is for two people to exchange messages without typing network addresses, keep writing offline and catch up when an approved route becomes available. No central account server, mandatory bootstrap service or always-online participant is required. A first connection still needs a reachable peer or a shared local network.
 
-The sequence below is proposed. These features are not part of 0.30.0.
+The table tracks delivery against the agreed plan. Rows without an implementation label remain planned.
 
-| Proposed version | User outcome | Acceptance check |
+| Version | User outcome | Acceptance check |
 |---|---|---|
-| 0.31.0 | Share one invitation as text. | Preview a verified contact card and optional peer addresses. Saving a contact must never start a connection or implicitly trust an endpoint. Reject malformed input without changing saved data. |
+| 0.31.0, implemented | Share one invitation as text. | Preview a verified contact card and optional peer addresses. Saving a contact must never start a connection or implicitly trust an endpoint. Reject malformed input without changing saved data. |
 | 0.32.0 | Scan the same invitation as a QR code. | Scanning and pasting yield identical previews. Denying camera access leaves paste available. Exclude credentials and recovery words. |
 | 0.33.0 | Start a conversation on shared Wi-Fi without Internet access. | With consent on both devices, exchange messages on an isolated LAN without a public server. Explain when local discovery is unavailable and offer manual connection. |
 | 0.34.0 | Reconnect to approved peers without retyping addresses. | Offer a reviewed startup list and a single start action. Retry unavailable peers during the session. Stop cancels retries and reopening stays offline by default. |

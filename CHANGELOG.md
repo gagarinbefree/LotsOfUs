@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.31.0. Offline contact invitations
+
+- **Native invitations.** Open My card and choose Create invitation. Share a public card alone or include up to three network addresses. In Add contact, paste the invitation, verify the account ID and save the card. Check addresses separately before copying them into Startup peers.
+- Native clients can create and preview [Invitation v1](docs/CLIENTS.md#invitation-v1) through [two API methods](docs/API.md#native-invitations). Saving a card leaves the trusted peer list unchanged.
+
 ## 0.30.0. Integrated load tests
 
 - Run two concurrent writers through an independent archive on loopback. Compare exact signed records, read both pages after reopening and check that the third account sees no plaintext.

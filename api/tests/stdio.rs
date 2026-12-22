@@ -25,7 +25,7 @@ fn process_contract() -> Result<(), Box<dyn std::error::Error>> {
     };
     assert_eq!(
         call("core.getVersion", json!({}))?["result"]["apiVersion"],
-        "1.11.0"
+        "1.12.0"
     );
     assert!(call("core.getCapabilities", json!({}))?["result"]["methods"].is_array());
     assert_eq!(call("invalid", json!({}))?["error"]["code"], -32601);
@@ -169,6 +169,27 @@ fn process_contract() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(call("archive.status", json!({}))?["result"]["indexed"], "1");
     assert_eq!(call("archive.readBlock", address)?["result"]["block"], hex);
     let card = call("account.getContactCard", json!({}))?["result"]["card"].clone();
+    let invite = call("contacts.createInvitation", json!({"peers":[]}))?["result"]["text"].clone();
+    assert_eq!(
+        call("contacts.previewInvitation", json!({"text":invite}))?["result"]["card"],
+        card
+    );
+    assert_eq!(
+        call(
+            "contacts.createInvitation",
+            json!({"peers":[],"other":true})
+        )?["error"]["code"],
+        -32602
+    );
+    assert_eq!(
+        call("contacts.previewInvitation", json!({"text":"bad"}))?["error"]["code"],
+        -32024
+    );
+    assert_eq!(
+        call("network.setSavedPeers", json!({"peers":[]}))?["result"],
+        json!([])
+    );
+
     let id =
         call("contacts.verifyCard", json!({"card":card,"save":"true"}))?["result"]["accountId"]
             .clone();

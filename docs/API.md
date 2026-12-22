@@ -1,6 +1,6 @@
-# LotsOfUs Client API 1.11.0
+# LotsOfUs Client API 1.12.0
 
-LotsOfUs 0.30.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
+LotsOfUs 0.31.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
 
 ## Choose an adapter
 
@@ -193,6 +193,17 @@ Client API 1.3.0 adds six operations. Discover support for each method before us
 - `account.getContactCard` requires a session and returns the device's signed [161-byte card](CLIENTS.md#3-verify-a-contact-card) as lowercase hex. Share only this public data. A card contains no display name.
 - `contacts.verifyCard` checks the binding. Omit `save` or pass `"false"` for verification without a session. Compare the returned 64-character account ID through a trusted channel. With explicit consent, repeat with `save: "true"` and an open archive. Saving updates one public card per account. A maximum of 4096 contacts per local account is supported.
 - `conversations.list` needs an open archive. Each object has `accountId`, `card` (saved card or null), `nickname` (latest readable incoming name or null) and `timestamp` (latest readable Unix time or null). Threads sort by descending time, then ascending account ID. Contacts without messages appear last. Received messages do not automatically add a card. Obtain the peer's public card to reply.
+
+### Native invitations
+
+Client API 1.12 adds two offline operations to a native session. Both require an active account. Neither requires an archive or starts networking. The browser continues to use public cards.
+
+| Method | Parameters | Result | Rust method |
+|---|---|---|---|
+| `contacts.createInvitation` | `peers` array of zero to three direct addresses | Object with `text` | `create_invitation` |
+| `contacts.previewInvitation` | `text` containing the exact invitation | Object with `accountId`, `card` and `peers` | `preview_invitation` |
+
+Expect `NO_SESSION` without an account, `INVALID_PARAMS` for unexpected parameters and `INVALID_ADDRESS` for rejected envelopes, cards or routes. Use [Invitation v1](CLIENTS.md#invitation-v1). Compare the full account ID via an independent channel. Only after explicit consent pass the returned card to `contacts.verifyCard` with `save` set to the string `"true"`. Treat every route as an independent suggestion. An attacker can replace the address list without invalidating the card. Do not store or dial suggestions automatically.
 
 ### Text and history
 

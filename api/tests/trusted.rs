@@ -1,6 +1,41 @@
 //! Verify opt-in storage under the existing archive lock.
 use lotsofus_api::v1::{NetworkError as E, Session};
 
+/// Check public invitation round trips and reject untrusted input without persistent side effects.
+/// Return any unexpected error from the isolated account or socket.
+#[test]
+fn invitation_preview() -> Result<(), E> {
+    let dir = tempfile::tempdir().map_err(|_| E::Unavailable)?;
+    let mut a = Session::register("A").map_err(|_| E::Unavailable)?;
+    a.confirm().map_err(|_| E::Unavailable)?;
+    let card = a.contact_card();
+    let empty = a.create_invitation(&[])?;
+    assert_eq!(empty, format!("lots:1:{card}"));
+    assert_eq!(a.preview_invitation(&empty)?.card, card);
+    a.open_archive(dir.path()).map_err(|_| E::Unavailable)?;
+    let peer = a.start_network(None)?.addresses.remove(0);
+    a.stop_network()?;
+    let list = vec![peer.clone()];
+    let text = a.create_invitation(&list)?;
+    let preview = a.preview_invitation(&text)?;
+    assert_eq!(preview.peers, list);
+    assert_eq!(preview.account_id, lotsofus_api::v1::hex(a.account_id()));
+    for invalid in [
+        text.replace("lots:1:", "lots:2:"),
+        format!("{text}|"),
+        format!("{text}|{peer}"),
+        format!("lots:1:{}", "0".repeat(322)),
+        format!("{text}\n"),
+        "X".repeat(1200),
+    ] {
+        assert!(a.preview_invitation(&invalid).is_err());
+    }
+    assert!(a.create_invitation(&vec![peer; 4]).is_err());
+    assert!(a.saved_peers()?.is_empty());
+    assert!(!a.network_status()?.running);
+    Ok(())
+}
+
 /// Round-trip a trusted address, test isolation and preserve the previous revision on error.
 /// Return any unexpected fixture or API failure.
 #[test]

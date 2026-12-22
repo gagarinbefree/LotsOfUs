@@ -93,6 +93,7 @@ final class _NativeSession
         DeviceSession,
         ArchiveSession,
         MessagingSession,
+        InvitationSession,
         HistorySession,
         NetworkMonitor,
         TrustedPeerSession,
@@ -306,6 +307,18 @@ final class _NativeSession
   /// Return the public binding of the active device for intentional sharing.
   @override
   Future<String> contactCard() => _archive(_session.contactCard());
+
+  /// Encode [peers] with the local contact and return the invitation or a fixed error.
+  @override
+  Future<String> createInvitation(List<String> peers) =>
+      _archive(_session.createInvitation(peers: peers));
+
+  /// Verify [text] offline and return a public preview without changing preferences.
+  @override
+  Future<Invitation> previewInvitation(String text) async {
+    final view = await _archive(_session.previewInvitation(text: text));
+    return (card: view.card, accountId: view.accountId, peers: view.peers);
+  }
 
   /// Verify [card], persist only on [save], and return the authenticated ID.
   @override
