@@ -57,6 +57,11 @@ class SyncService : Service() {
             .build()
     }
 
+    /** Clear the transient activity alert on resume while preserving the service indicator. */
+    fun dismissActivity() {
+        getSystemService(NotificationManager::class.java).cancel(ACTIVITY)
+    }
+
     /** Replace the single activity notification. Return false after permission revocation. */
     fun alert(): Boolean {
         val manager = getSystemService(NotificationManager::class.java)
@@ -79,7 +84,7 @@ class SyncService : Service() {
     /** Release the service and remove private notifications on stop and task removal. */
     override fun onDestroy() {
         current = null
-        getSystemService(NotificationManager::class.java).cancel(ACTIVITY)
+        dismissActivity()
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }

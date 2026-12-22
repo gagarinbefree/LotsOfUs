@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.44.0. Android message alerts
+
+- **Android notifications.** With background sync enabled, an incoming message can trigger a single private alert even if you immediately send a reply. Returning to the app clears the alert and keeps the service indicator.
+- Background sync uses local unread counts when available. It requests a single row only for threads without counts. An unchanged archive size can still hide activity.
+
 ## 0.43.0. Faster selection of approved alternate routes
 
 - **Automatic route search.** Approve multiple routes for the same peer. When the last connection closes or a different identity answers, the node tries another approved route promptly. If all paths fail, periodic retries continue until you stop the listener.

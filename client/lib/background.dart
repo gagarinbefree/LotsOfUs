@@ -28,6 +28,9 @@ final class BackgroundSync extends ChangeNotifier with WidgetsBindingObserver {
   String? _count;
   Map<String, String> _tips = {};
 
+  /// Last device-local unread counts. Never passed to the Android service.
+  Map<String, int> _unread = {};
+
   /// Report active monitoring only after explicit Android consent.
   bool get enabled => _timer != null;
 
@@ -40,16 +43,22 @@ final class BackgroundSync extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  /// Detect the newest inbound record per changed conversation. For [epoch],
-  /// return true only for changed inbound tips after the initial baseline.
+  /// Return whether unread counts rose during [epoch] after the baseline.
+  /// Fall back to the newest inbound tip when counts are unavailable.
   Future<bool> _changed(int epoch) async {
     final count = (await archive.archiveStatus()).indexed;
     if (count == _count) return false;
     final next = <String, String>{};
+    final counts = <String, int>{};
     var changed = false;
     for (final peer in await messages.conversations()) {
       if (epoch != _epoch) return false;
       if (peer.timestamp == null) continue;
+      if (peer.unread case final int unread) {
+        counts[peer.accountId] = unread;
+        if (unread > (_unread[peer.accountId] ?? 0)) changed = true;
+        continue;
+      }
       final rows = await messages.listMessages(peer.accountId, limit: 1);
       if (rows.isEmpty) continue;
       final row = rows.first;
@@ -61,6 +70,7 @@ final class BackgroundSync extends ChangeNotifier with WidgetsBindingObserver {
     final initial = _count == null;
     _count = count;
     _tips = next;
+    _unread = counts;
     return !initial && changed;
   }
 
@@ -91,10 +101,33 @@ final class BackgroundSync extends ChangeNotifier with WidgetsBindingObserver {
     _timer = Timer(Duration(seconds: seconds), () => unawaited(_poll(epoch)));
   }
 
+  /// Account for messages read before pausing without suppressing new arrivals.
+  /// Complete only for the current [epoch] and ignore a concurrent poll or stop.
+  Future<void> _readBaseline(int epoch) async {
+    final snapshot = _unread;
+    try {
+      final rows = await messages.conversations();
+      if (_epoch != epoch || !identical(snapshot, _unread)) return;
+      for (final peer in rows) {
+        final before = snapshot[peer.accountId];
+        final current = peer.unread;
+        if (before != null && current != null && current < before) {
+          snapshot[peer.accountId] = current;
+        }
+      }
+    } on Object {
+      // The next scheduled poll checks the archive and service independently.
+    }
+  }
+
   /// Reset the delay when [state] returns to the foreground.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused && _unread.isNotEmpty) {
+      unawaited(_readBaseline(_epoch));
+    }
     if (state != AppLifecycleState.resumed) return;
+    unawaited(_request('dismiss'));
     _quiet = 0;
     if (_timer?.isActive ?? false) _schedule(_epoch);
   }
@@ -134,6 +167,7 @@ final class BackgroundSync extends ChangeNotifier with WidgetsBindingObserver {
     _timer = null;
     _count = null;
     _tips = {};
+    _unread = {};
   }
 
   /// Stop the Android service without closing the archive. Complete after the request.

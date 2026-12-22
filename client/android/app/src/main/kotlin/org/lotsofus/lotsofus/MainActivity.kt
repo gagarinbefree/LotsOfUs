@@ -98,6 +98,10 @@ class MainActivity : FlutterActivity() {
                     "start" -> requestStart(result)
                     "active" -> result.success(SyncService.current != null &&
                         getSystemService(NotificationManager::class.java).areNotificationsEnabled())
+                    "dismiss" -> {
+                        SyncService.current?.dismissActivity()
+                        result.success(true)
+                    }
                     "alert" -> result.success(SyncService.current?.alert() == true)
                     "stop" -> {
                         stopSync()

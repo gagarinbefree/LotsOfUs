@@ -13,6 +13,10 @@ final class _Inbox extends Fake
   bool closed = false;
   bool outgoing = false;
 
+  /// Optional native count allows testing arrivals hidden by newer local sends.
+  int? unread;
+  int reads = 0;
+
   /// Return a synthetic connection snapshot, rejecting a detached account.
   @override
   Future<NetworkSnapshot> networkStatus() async {
@@ -42,7 +46,7 @@ final class _Inbox extends Fake
       card: null,
       nickname: null,
       timestamp: number,
-      unread: null,
+      unread: unread,
     ),
     (
       accountId: 'empty',
@@ -60,6 +64,7 @@ final class _Inbox extends Fake
     String? before,
     int limit = 20,
   }) async {
+    reads++;
     if (before != null || limit != 1) throw StateError('pagination');
     return [
       (
@@ -78,6 +83,66 @@ final class _Inbox extends Fake
 
 /// Exercise permission changes, cancellation and synthetic application lifecycle.
 void main() {
+  // Use tester to deliver two incoming records behind a local tip and verify a single generic alert.
+  testWidgets('Unread growth behind a local tip alerts without reading bodies', (
+    tester,
+  ) async {
+    const channel = MethodChannel('org.lotsofus/sync');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final calls = <String>[];
+    final payloads = <Object?>[];
+    messenger.setMockMethodCallHandler(channel, (request) async {
+      payloads.add(request.arguments);
+      calls.add(request.method);
+      return true;
+    });
+    final inbox = _Inbox()
+      ..unread = 2
+      ..outgoing = true;
+    final sync = BackgroundSync(inbox, inbox, inbox);
+    addTearDown(() {
+      sync.dispose();
+      messenger.setMockMethodCallHandler(channel, null);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    });
+    expect(await sync.start(), isTrue);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    expect(tester.binding.lifecycleState, AppLifecycleState.paused);
+    inbox.number += 3;
+    inbox.unread = 4;
+    await tester.pump(const Duration(seconds: 5));
+    expect(
+      calls.where((m) => m == 'alert'),
+      hasLength(1),
+      reason:
+          '$calls running=${sync.enabled} state=${tester.binding.lifecycleState} reads=${inbox.reads}',
+    );
+    inbox.number++;
+    inbox.unread = 1;
+    await tester.pump(const Duration(seconds: 5));
+    expect(
+      calls.where((m) => m == 'alert'),
+      hasLength(1),
+      reason:
+          '$calls running=${sync.enabled} state=${tester.binding.lifecycleState} reads=${inbox.reads}',
+    );
+    expect(inbox.reads, 0);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(calls, contains('dismiss'));
+    inbox.unread = 0;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    inbox.number++;
+    inbox.unread = 1;
+    await tester.pump(const Duration(seconds: 5));
+    expect(calls.where((m) => m == 'alert'), hasLength(2));
+    await sync.stop();
+    expect(payloads, everyElement(isNull));
+  });
+
   // Advance the clock with tester and count idle polls, activity and cancellation.
   testWidgets(
     'Idle background checks back off and activity restores fast polling',
