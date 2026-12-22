@@ -220,7 +220,7 @@ test('Client API v1 rejects malformed input and authenticates a published record
   assert.equal((await raw('{')).error.code, -32700);
   assert.equal((await raw('x'.repeat(140000))).error.code, -32600);
   assert.equal((await raw('{"jsonrpc":"1.0","id":0,"method":"account.logout"}')).error.code, -32600);
-  assert.equal((await call('core.getVersion')).apiVersion, '1.14.0');
+  assert.equal((await call('core.getVersion')).apiVersion, '1.15.0');
   assert.ok((await call('core.getCapabilities')).methods.includes('account.restore'));
   assert.equal(await call('invalid.method'), 'METHOD_NOT_FOUND');
   assert.equal(await call('account.register', { name: 'wrong field' }), 'INVALID_PARAMS');
@@ -370,9 +370,26 @@ test('Private messages survive restart and move between independent archives', {
   assert.equal(await a.call('messages.list', { ...args, before: 'bad' }), 'INVALID_PARAMS');
   assert.equal(await a.call('messages.read', { ...address, number: '01' }), 'INVALID_PARAMS');
   assert.equal(await b.call('messages.send', { card, text: 'x', extra: 'y' }), 'INVALID_PARAMS');
+  const copy = await b.call('archive.readBlock', {journalId: reply.journalId, number: reply.number});
+  const thread = { accountId: bob.accountId };
+  const incoming = (await a.call('messages.list',thread)).filter(m => !m.outgoing);
+  assert.equal(incoming.length, 1);
+  assert.equal((await a.call('conversations.list'))[0].unread, 1);
+  const mark = { ...thread, cursors: [incoming[0].cursor] };
+  assert.equal(await a.call('messages.markRead',{...mark, extra:true}), 'INVALID_PARAMS');
+  assert.equal(await a.call('messages.markRead',mark), true);
+  assert.equal(await a.call('messages.markRead',mark), true);
+  assert.equal(await a.call('archive.importBlock',copy),'duplicate');
+  assert.equal((await a.call('conversations.list'))[0].unread, 0);
+  await a.call('archive.close');
+  await a.call('archive.open', {root: join(root,'a')});
+  assert.equal((await a.call('conversations.list'))[0].unread, 0);
+
   await a.call('account.logout');
   await c.call('account.restore', { words });
   await c.call('archive.open', { root: join(root, 'a') });
+  assert.equal((await c.call('conversations.list'))[0].unread, 1);
+
   const threads = await c.call('conversations.list');
   assert.equal(threads.length, 1);
   assert.equal(threads[0].card === card, true);

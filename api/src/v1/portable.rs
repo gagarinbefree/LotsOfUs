@@ -175,7 +175,7 @@ impl PortableSession {
     /// Return readable threads and explicitly saved cards, newest first, after backup.
     pub fn conversations(&self) -> Result<Vec<Conversation>, &'static str> {
         self.ready()?;
-        messages::threads(self).map_err(MessageError::code)
+        messages::threads(self, None::<fn([u8; 32], u64) -> bool>).map_err(MessageError::code)
     }
 }
 

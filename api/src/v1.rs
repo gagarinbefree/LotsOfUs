@@ -7,6 +7,13 @@ mod archive;
 mod history;
 #[cfg(not(target_arch = "wasm32"))]
 pub use history::{HistoryError, HistoryReport};
+/// Authenticated per-device settings in the locked archive.
+#[cfg(not(target_arch = "wasm32"))]
+mod preferences;
+/// Reading progress for incoming pages.
+#[cfg(not(target_arch = "wasm32"))]
+mod reading;
+
 /// Signed contacts, local sends and participant history.
 mod messages;
 /// Temporary messaging with explicitly imported and exported LOT files.

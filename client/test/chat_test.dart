@@ -47,7 +47,13 @@ final class _Chat extends Fake implements MessagingSession {
     if (failed) throw StateError('sensitive');
     return [
       if (saved)
-        (accountId: id, card: 'sample', nickname: 'Robin', timestamp: 42),
+        (
+          accountId: id,
+          card: 'sample',
+          nickname: 'Robin',
+          timestamp: 42,
+          unread: this is _ReadingChat ? 20 : null,
+        ),
     ];
   }
 
@@ -138,6 +144,19 @@ final class _MonitoredChat extends _Chat implements NetworkMonitor {
   }
 }
 
+/// Remember exactly which incoming records were opened.
+final class _ReadingChat extends _Chat implements ReadingSession {
+  /// Recorded incoming cursors across successful page loads.
+  final seen = <String>{};
+
+  /// Acknowledge [cursors] for [account] and complete without a network request.
+  @override
+  Future<void> markRead(String account, List<String> cursors) async {
+    expect(account, id);
+    seen.addAll(cursors);
+  }
+}
+
 /// Provide archive changes only to live-update scenarios.
 final class _WatchingChat extends _Chat implements ArchiveSession {
   /// Return a cheap snapshot for the foreground refresh timer.
@@ -176,6 +195,19 @@ final class _Inviting extends _Chat implements InvitationSession {
 
 /// Register widget scenarios for consent, retry, paging and composing.
 void main() {
+  // Use tester to open an unread thread and verify the loaded page boundary.
+  testWidgets('Unread badges only clear loaded incoming rows', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final session = _ReadingChat()..saved = true;
+    await _start(tester, session);
+    expect(find.text('20'), findsOneWidget);
+    expect(session.seen, isEmpty);
+    await _press(tester, 'Robin');
+    expect(session.seen.length, 20);
+    expect(session.seen.contains('0'), isFalse);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+  });
   // Use tester to follow one local write across an outage and a peer comparison.
   testWidgets('A stored message never gains a delivery receipt', (
     tester,

@@ -116,6 +116,7 @@ ChatPeer _peer(Object? raw) {
     card: row['card'] as String?,
     nickname: row['nickname'] as String?,
     timestamp: row['timestamp'] as int?,
+    unread: null,
   );
 }
 

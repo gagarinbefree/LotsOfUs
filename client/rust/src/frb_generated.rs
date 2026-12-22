@@ -40,7 +40,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1710758574;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 51808383;
 
 // Section: executor
 
@@ -895,6 +895,61 @@ fn wire__crate__api__Enrollment_maintain_history_impl(
                     }
                     let mut api_that_guard = api_that_guard.unwrap();
                     let output_ok = crate::api::Enrollment::maintain_history(&mut *api_that_guard)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__Enrollment_mark_read_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Enrollment_mark_read",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Enrollment>,
+            >>::sse_decode(&mut deserializer);
+            let api_account = <String>::sse_decode(&mut deserializer);
+            let api_cursors = <Vec<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let mut api_that_guard = None;
+                    let decode_indices_ =
+                        flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                &api_that, 0, true,
+                            ),
+                        ]);
+                    for i in decode_indices_ {
+                        match i {
+                            0 => api_that_guard = Some(api_that.lockable_decode_sync_ref_mut()),
+                            _ => unreachable!(),
+                        }
+                    }
+                    let mut api_that_guard = api_that_guard.unwrap();
+                    let output_ok = crate::api::Enrollment::mark_read(
+                        &mut *api_that_guard,
+                        api_account,
+                        api_cursors,
+                    )?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -2123,11 +2178,13 @@ impl SseDecode for crate::api::ChatPeer {
         let mut var_card = <Option<String>>::sse_decode(deserializer);
         let mut var_nickname = <Option<String>>::sse_decode(deserializer);
         let mut var_timestamp = <Option<u32>>::sse_decode(deserializer);
+        let mut var_unread = <Option<u32>>::sse_decode(deserializer);
         return crate::api::ChatPeer {
             account_id: var_accountId,
             card: var_card,
             nickname: var_nickname,
             timestamp: var_timestamp,
+            unread: var_unread,
         };
     }
 }
@@ -2387,28 +2444,29 @@ fn pde_ffi_dispatcher_primary_impl(
         14 => wire__crate__api__Enrollment_import_block_impl(port, ptr, rust_vec_len, data_len),
         16 => wire__crate__api__Enrollment_list_messages_impl(port, ptr, rust_vec_len, data_len),
         17 => wire__crate__api__Enrollment_maintain_history_impl(port, ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__Enrollment_network_activity_impl(port, ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__Enrollment_network_status_impl(port, ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__Enrollment_open_archive_impl(port, ptr, rust_vec_len, data_len),
-        21 => {
+        18 => wire__crate__api__Enrollment_mark_read_impl(port, ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__Enrollment_network_activity_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__Enrollment_network_status_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__Enrollment_open_archive_impl(port, ptr, rust_vec_len, data_len),
+        22 => {
             wire__crate__api__Enrollment_preview_invitation_impl(port, ptr, rust_vec_len, data_len)
         }
-        22 => wire__crate__api__Enrollment_read_block_impl(port, ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__Enrollment_read_message_impl(port, ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__Enrollment_refresh_network_impl(port, ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__Enrollment_relay_impl(port, ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__Enrollment_remember_device_impl(port, ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__Enrollment_saved_peers_impl(port, ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__Enrollment_send_message_impl(port, ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__Enrollment_set_history_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__Enrollment_set_saved_peers_impl(port, ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__Enrollment_start_network_impl(port, ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__Enrollment_stop_network_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__Enrollment_verify_card_impl(port, ptr, rust_vec_len, data_len),
-        36 => wire__crate__api__enroll_impl(port, ptr, rust_vec_len, data_len),
-        38 => wire__crate__api__restore_account_impl(port, ptr, rust_vec_len, data_len),
-        39 => wire__crate__api__resume_device_impl(port, ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__verified_nicknames_impl(port, ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__Enrollment_read_block_impl(port, ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__Enrollment_read_message_impl(port, ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__Enrollment_refresh_network_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__Enrollment_relay_impl(port, ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__Enrollment_remember_device_impl(port, ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__Enrollment_saved_peers_impl(port, ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__Enrollment_send_message_impl(port, ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__Enrollment_set_history_impl(port, ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__Enrollment_set_saved_peers_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__Enrollment_start_network_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__Enrollment_stop_network_impl(port, ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__Enrollment_verify_card_impl(port, ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__enroll_impl(port, ptr, rust_vec_len, data_len),
+        39 => wire__crate__api__restore_account_impl(port, ptr, rust_vec_len, data_len),
+        40 => wire__crate__api__resume_device_impl(port, ptr, rust_vec_len, data_len),
+        41 => wire__crate__api__verified_nicknames_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -2424,9 +2482,9 @@ fn pde_ffi_dispatcher_sync_impl(
         1 => wire__crate__api__Enrollment_account_id_impl(ptr, rust_vec_len, data_len),
         5 => wire__crate__api__Enrollment_confirm_impl(ptr, rust_vec_len, data_len),
         15 => wire__crate__api__Enrollment_journal_id_impl(ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__Enrollment_reveal_impl(ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__api_version_impl(ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__preview_nickname_impl(ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__Enrollment_reveal_impl(ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__api_version_impl(ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__preview_nickname_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -2527,6 +2585,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::ChatPeer {
             self.card.into_into_dart().into_dart(),
             self.nickname.into_into_dart().into_dart(),
             self.timestamp.into_into_dart().into_dart(),
+            self.unread.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -2725,6 +2784,7 @@ impl SseEncode for crate::api::ChatPeer {
         <Option<String>>::sse_encode(self.card, serializer);
         <Option<String>>::sse_encode(self.nickname, serializer);
         <Option<u32>>::sse_encode(self.timestamp, serializer);
+        <Option<u32>>::sse_encode(self.unread, serializer);
     }
 }
 

@@ -399,7 +399,9 @@ class _ConversationsState extends State<ConversationsPage>
                             ),
                         ],
                       ),
-                      trailing: const Icon(Icons.chevron_right),
+                      trailing: (peer.unread ?? 0) > 0
+                          ? Badge.count(count: peer.unread!)
+                          : const Icon(Icons.chevron_right),
                     );
                   },
                 );
@@ -660,6 +662,33 @@ class _ThreadState extends State<_Thread> with _LiveArchive<_Thread> {
     _watch(widget.session, _updateThread);
   }
 
+  /// Persist only incoming [items] from a page that reached the foreground.
+  /// Ignore pages covered or disposed before the first frame.
+  void _opened(List<ChatMessage> items) {
+    final session = widget.session;
+    if (session is! ReadingSession) return;
+    final cursors = [
+      for (final item in items)
+        if (!item.outgoing) item.cursor,
+    ];
+    if (cursors.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!_visible) return;
+      try {
+        await (session as ReadingSession).markRead(
+          widget.peer.accountId,
+          cursors,
+        );
+      } on Object {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(Strings.of(context).readProgressFailed)),
+          );
+        }
+      }
+    });
+  }
+
   /// Defer changes while paging, sending or reading above the newest message.
   bool get _following =>
       _visible && !_busy && (!_scroll.hasClients || _scroll.offset <= 0);
@@ -678,6 +707,7 @@ class _ThreadState extends State<_Thread> with _LiveArchive<_Thread> {
       _more = items.length == 20;
       _readFailed = false;
     });
+    _opened(items);
     return true;
   }
 
@@ -709,6 +739,7 @@ class _ThreadState extends State<_Thread> with _LiveArchive<_Thread> {
           _more = items.length == 20;
           _busy = false;
         });
+        _opened(items);
       }
     } on Object {
       if (mounted) {

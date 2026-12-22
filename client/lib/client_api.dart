@@ -93,10 +93,17 @@ typedef ChatPeer = ({
   String? card,
   String? nickname,
   int? timestamp,
+  int? unread,
 });
 
 /// The verified public account and independent, untrusted route suggestions.
 typedef Invitation = ({String card, String accountId, List<String> peers});
+
+/// Device-local acknowledgment of incoming pages without remote read receipts.
+abstract interface class ReadingSession {
+  /// Mark incoming [cursors] from [account] and complete on local persistence.
+  Future<void> markRead(String account, List<String> cursors);
+}
 
 /// Native invitation operations with no storage or connection side effects.
 abstract interface class InvitationSession {

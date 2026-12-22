@@ -6,6 +6,7 @@
 *.profdata
 *.lot
 *.peers
+read-v1-*.local
 .lot-stage-*
 .lot-archive.lock
 history-days

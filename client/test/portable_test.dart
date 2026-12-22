@@ -78,7 +78,13 @@ final class _Portable extends Fake implements Registration, PortableSession {
   @override
   Future<List<ChatPeer>> conversations() async => [
     if (loaded)
-      (accountId: accountId, card: null, nickname: 'Robin', timestamp: 1),
+      (
+        accountId: accountId,
+        card: null,
+        nickname: 'Robin',
+        timestamp: 1,
+        unread: null,
+      ),
   ];
 
   /// Return one row for [account] ignoring the unused [before] and [limit].

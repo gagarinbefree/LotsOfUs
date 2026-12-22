@@ -54,6 +54,7 @@ const METHODS: &[&str] = &[
     "account.getContactCard",
     "contacts.verifyCard",
     "messages.send",
+    "messages.markRead",
     "messages.read",
     "messages.list",
     "conversations.list",
@@ -213,6 +214,21 @@ fn messaging(
     }
     let device = session.as_mut().ok_or(EMPTY)?;
     match method {
+        "messages.markRead" => {
+            let cursors: Vec<String> = serde_json::from_value(
+                params
+                    .as_object_mut()
+                    .ok_or(PARAMS)?
+                    .remove("cursors")
+                    .ok_or(PARAMS)?,
+            )
+            .map_err(|_| PARAMS)?;
+            device
+                .mark_read(&argument(params, "accountId")?, &cursors)
+                .map(|()| Value::Bool(true))
+                .map_err(message_failure)
+        }
+
         "messages.send" => {
             let nickname = optional(&mut params, "nickname")?;
             let text = Zeroizing::new(optional(&mut params, "text")?.ok_or(PARAMS)?);
@@ -266,6 +282,7 @@ fn dispatch(session: &mut Option<Session>, method: &str, params: Value) -> Resul
         "account.getContactCard"
         | "contacts.verifyCard"
         | "messages.send"
+        | "messages.markRead"
         | "messages.read"
         | "messages.list"
         | "conversations.list" => messaging(session, method, params),

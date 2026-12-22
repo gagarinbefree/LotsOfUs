@@ -54,9 +54,27 @@ final class _Account extends Fake
   @override
   Future<List<ChatPeer>> conversations() async => populated
       ? [
-          (accountId: 'aa' * 32, card: 'a', nickname: 'Robin', timestamp: 90),
-          (accountId: 'bb' * 32, card: null, nickname: '雪花', timestamp: 60),
-          (accountId: 'cc' * 32, card: 'c', nickname: null, timestamp: null),
+          (
+            accountId: 'aa' * 32,
+            card: 'a',
+            nickname: 'Robin',
+            timestamp: 90,
+            unread: null,
+          ),
+          (
+            accountId: 'bb' * 32,
+            card: null,
+            nickname: '雪花',
+            timestamp: 60,
+            unread: null,
+          ),
+          (
+            accountId: 'cc' * 32,
+            card: 'c',
+            nickname: null,
+            timestamp: null,
+            unread: null,
+          ),
         ]
       : [];
 }

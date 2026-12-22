@@ -54,7 +54,31 @@ fn conversations_survive_recovery() -> Result<(), E> {
         .ok_or(E::Unavailable)?;
     assert!(!msg.outgoing && msg.text == "one");
     assert!(b.conversations()?[0].card.is_none());
+    assert_eq!(b.conversations()?[0].unread, Some(2));
+    let seen = std::slice::from_ref(&second.cursor);
+    assert_eq!(b.mark_read(&owner, &[]), Err(E::Params));
+    assert_eq!(b.mark_read(&peer, seen), Err(E::Params));
+    assert_eq!(
+        b.mark_read(&owner, &[first.cursor.clone(), "bad".into()]),
+        Err(E::Params)
+    );
+    b.mark_read(&owner, seen)?;
+    b.mark_read(&owner, seen)?;
+    b.close_archive().map_err(|_| E::Unavailable)?;
+    b.open_archive(dir.path()).map_err(|_| E::Unavailable)?;
+    assert_eq!(b.conversations()?[0].unread, Some(1));
+    b.mark_read(&owner, std::slice::from_ref(&first.cursor))?;
+    assert_eq!(b.conversations()?[0].unread, Some(0));
+
     b.send_message(&a.contact_card(), "reply", None)?;
+    let path = dir
+        .path()
+        .join(format!("read-v1-{}.local", hex(b.journal_id())));
+    std::fs::write(&path, b"broken").map_err(|_| E::Unavailable)?;
+    assert_eq!(b.conversations()?[0].unread, None);
+    assert_eq!(b.mark_read(&owner, seen), Err(E::Unavailable));
+    assert_eq!(std::fs::read(path).map_err(|_| E::Unavailable)?, b"broken");
+
     b.close_archive().map_err(|_| E::Unavailable)?;
     c.open_archive(dir.path()).map_err(|_| E::Unavailable)?;
     assert!(c.conversations()?.is_empty());

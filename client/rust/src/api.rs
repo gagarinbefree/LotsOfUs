@@ -249,6 +249,8 @@ pub struct ChatPeer {
     pub nickname: Option<String>,
     /// Latest activity in UTC Unix seconds.
     pub timestamp: Option<u32>,
+    /// Local count or none when reading progress cannot be authenticated.
+    pub unread: Option<u32>,
 }
 
 /// Convert `item` to a Dart-facing record without serializing user content to JSON.
@@ -355,6 +357,13 @@ impl Enrollment {
             .map_err(chat_error)
     }
 
+    /// Persist opened `cursors` from `account`. Return success or a fixed message error.
+    pub fn mark_read(&mut self, account: String, cursors: Vec<String>) -> Result<(), String> {
+        self.session
+            .mark_read(&account, &cursors)
+            .map_err(chat_error)
+    }
+
     /// Return local contacts and conversations or a fixed archive error.
     pub fn conversations(&self) -> Result<Vec<ChatPeer>, String> {
         self.session
@@ -366,6 +375,7 @@ impl Enrollment {
                         card: peer.card,
                         nickname: peer.nickname,
                         timestamp: peer.timestamp,
+                        unread: peer.unread,
                     })
                     .collect()
             })

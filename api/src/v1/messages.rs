@@ -80,6 +80,8 @@ pub struct Conversation {
     pub nickname: Option<String>,
     /// Latest readable UTC message time, if any.
     pub timestamp: Option<u32>,
+    /// Number of unread incoming messages or none when progress is unavailable.
+    pub unread: Option<u32>,
 }
 
 /// Convert public `bytes` to a lowercase text identifier.
@@ -132,7 +134,7 @@ pub(super) fn position(journal: &str, number: &str) -> Result<([u8; 32], u64), M
 }
 
 /// Parse canonical `cursor` from a previous message or reject it without disk access.
-fn boundary(cursor: &str) -> Result<Key, MessageError> {
+pub(super) fn boundary(cursor: &str) -> Result<Key, MessageError> {
     if cursor.len() != 88 || !cursor.as_bytes().iter().all(u8::is_ascii_hexdigit) {
         return Err(MessageError::Params);
     }
@@ -290,7 +292,11 @@ impl Session {
     /// Return distinct local contacts and readable threads in descending activity order.
     /// Never label an outgoing-only thread with the local sender's own nickname.
     pub fn conversations(&self) -> Result<Vec<Conversation>, MessageError> {
-        threads(self)
+        let progress = self.reading().ok();
+        threads(
+            self,
+            progress.as_ref().map(|p| move |id, n| p.contains(id, n)),
+        )
     }
 }
 
@@ -388,7 +394,11 @@ pub(super) fn page(
 
 /// Return readable threads and verified contacts from `source` in activity order.
 /// Propagate access failures instead of displaying an incomplete address book.
-pub(super) fn threads(source: &impl Source) -> Result<Vec<Conversation>, MessageError> {
+/// Apply optional device-local `seen` checks only to readable incoming positions.
+pub(super) fn threads(
+    source: &impl Source,
+    seen: Option<impl Fn([u8; 32], u64) -> bool>,
+) -> Result<Vec<Conversation>, MessageError> {
     let mut rows = BTreeMap::new();
     for (account_id, card) in source.cards()? {
         rows.insert(
@@ -398,6 +408,7 @@ pub(super) fn threads(source: &impl Source) -> Result<Vec<Conversation>, Message
                 card: Some(card),
                 nickname: None,
                 timestamp: None,
+                unread: seen.as_ref().map(|_| 0),
             },
         );
     }
@@ -410,8 +421,16 @@ pub(super) fn threads(source: &impl Source) -> Result<Vec<Conversation>, Message
                     card: None,
                     nickname: None,
                     timestamp: None,
+                    unread: seen.as_ref().map(|_| 0),
                 });
             row.timestamp.get_or_insert(time);
+            if !m.outgoing
+                && let (Some(check), Some(unread)) = (&seen, &mut row.unread)
+                && !check(journal, n)
+            {
+                *unread = unread.saturating_add(1);
+            }
+
             if !m.outgoing && row.nickname.is_none() {
                 row.nickname = Some(m.nickname);
             }

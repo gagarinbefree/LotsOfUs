@@ -126,6 +126,13 @@ abstract class Enrollment implements RustOpaqueInterface {
   /// Retention belongs to the archive and never changes remote preferences.
   Future<HistoryView> maintainHistory();
 
+  /// Persist opened `cursors` from `account`. Return success or a fixed message error.
+  /// Expose participant operations on the same opaque client session.
+  Future<void> markRead({
+    required String account,
+    required List<String> cursors,
+  });
+
   /// Return a consistent diagnostic sample or a fixed archive or worker error.
   /// Network operations use only the public session API.
   Future<ActivityView> networkActivity();
@@ -442,11 +449,15 @@ class ChatPeer {
   /// Latest activity in UTC Unix seconds.
   final int? timestamp;
 
+  /// Local count or none when reading progress cannot be authenticated.
+  final int? unread;
+
   const ChatPeer({
     required this.accountId,
     this.card,
     this.nickname,
     this.timestamp,
+    this.unread,
   });
 
   @override
@@ -454,7 +465,8 @@ class ChatPeer {
       accountId.hashCode ^
       card.hashCode ^
       nickname.hashCode ^
-      timestamp.hashCode;
+      timestamp.hashCode ^
+      unread.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -464,7 +476,8 @@ class ChatPeer {
           accountId == other.accountId &&
           card == other.card &&
           nickname == other.nickname &&
-          timestamp == other.timestamp;
+          timestamp == other.timestamp &&
+          unread == other.unread;
 }
 
 /// Canonical policy and whole-file cleanup counts for Dart.

@@ -98,6 +98,7 @@ final class _NativeSession
         InvitationSession,
         HistorySession,
         NetworkMonitor,
+        ReadingSession,
         RouteSession,
         NetworkRefresh,
         TrustedPeerSession,
@@ -300,6 +301,11 @@ final class _NativeSession
   Future<void> connectRoutes(List<String> peers) =>
       _archive(_session.connectRoutes(peers: peers));
 
+  /// Persist incoming [cursors] from [account] and complete or throw an archive error.
+  @override
+  Future<void> markRead(String account, List<String> cursors) =>
+      _archive(_session.markRead(account: account, cursors: cursors));
+
   /// Complete after queuing a connectivity hint or throw a fixed network error.
   @override
   Future<void> refreshNetwork() async {
@@ -401,6 +407,7 @@ final class _NativeSession
         card: peer.card,
         nickname: peer.nickname,
         timestamp: peer.timestamp,
+        unread: peer.unread,
       ),
   ];
 

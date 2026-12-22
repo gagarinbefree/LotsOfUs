@@ -1,3 +1,7 @@
+/// Protected local preferences restricted to a device journal.
+#[cfg(not(target_arch = "wasm32"))]
+mod local;
+
 /// Local encrypted text commits and interrupted-write recovery.
 mod messages;
 /// Reconcile a local signing journal with verified LOT history.

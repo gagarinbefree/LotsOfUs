@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.38.0. Device-local unread counts
+
+- **Unread conversations.** A badge counts incoming messages you have not opened. Opening a page in the foreground marks its incoming messages as read, including items outside the viewport on that page. Other pages stay unread. Reopening the same saved device keeps your progress. Phrase recovery starts fresh. No read receipts are sent.
+- `conversations.list` adds an optional unread count. Submit incoming cursors to `messages.markRead` only for pages the user opened. [Device-local progress](docs/adr/0032-local-state.md) is encrypted separately and never appears in LOT or network traffic.
+
 ## 0.37.0. Offline message and synchronization status
 
 - **Message status.** Native chats label each outgoing message **Saved locally**. The thread header distinguishes offline, waiting for peers, a history check and a connected listener. Delivery is unconfirmed in every state. You can keep writing offline.

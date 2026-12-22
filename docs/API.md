@@ -1,6 +1,6 @@
-# LotsOfUs Client API 1.14.0
+# LotsOfUs Client API 1.15.0
 
-LotsOfUs 0.37.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
+LotsOfUs 0.38.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
 
 ## Choose an adapter
 
@@ -79,6 +79,7 @@ Both public identifiers encode 32 bytes as 64 lowercase hexadecimal characters. 
 | `messages.send` | `card`, `text`, optional `nickname` | Committed local message. No delivery receipt | `send_message` |
 | `messages.read` | `journalId`, `number` | Participant message or `null` | `read_message` |
 | `messages.list` | `accountId`, optional `before` and `limit` | Array of messages, newest first | `list_messages` |
+| `messages.markRead` | `accountId`, `cursors` | `true` after a local update | `mark_read` |
 | `conversations.list` | None | Local contacts and readable threads in activity order | `conversations` |
 | `network.start` | Optional `listen` | Listener snapshot after binding | `start_network` |
 | `network.relay` | Pinned TCP relay `address`, optional `listen` | Local listener snapshot | `relay` |
@@ -187,6 +188,12 @@ with TemporaryDirectory() as root, Client(Path("target/debug/lotsofus-api")) as 
 ```
 
 On Windows use `target/debug/lotsofus-api.exe`. The [Node.js test](../interop/client-api.test.mjs) also exercises lock contention and transfers a directory between processes.
+
+## Reading progress
+
+Native API 1.15 adds `messages.markRead` (Dart `ReadingSession`). Its only inputs are `accountId` in lowercase hex and `cursors`, an array of 1 to 50 exact incoming cursors for that account from `messages.list`. Require a current session and open archive. A batch with an invalid, outgoing, mismatched or unavailable position returns `INVALID_PARAMS` without changes. Success returns `true`, including for repeated positions. A storage, authentication or capacity failure returns `ARCHIVE_UNAVAILABLE`. Discarding an account does not erase the file.
+
+The additive `unread` field of `conversations.list` is the number of unacknowledged, retained, readable incoming records, capped at 4294967295. Older servers may omit it. A null value means progress is unavailable, including in browser sessions. Listing, searching and importing alone never acknowledge anything. Counts are private to the local device and archive.
 
 ## Local messaging
 

@@ -11,5 +11,5 @@ pub(super) fn message(item: v1::Message) -> Value {
 
 /// Return the public activity fields for a verified conversation or contact `row`.
 pub(super) fn peer(row: v1::Conversation) -> Value {
-    json!({"accountId":row.account_id,"nickname":row.nickname,"card":row.card,"timestamp":row.timestamp})
+    json!({"accountId":row.account_id,"nickname":row.nickname,"card":row.card,"timestamp":row.timestamp,"unread":row.unread})
 }

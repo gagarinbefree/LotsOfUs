@@ -37,8 +37,20 @@ final class _Inbox extends Fake
   /// Return one active contact and one without messages.
   @override
   Future<List<ChatPeer>> conversations() async => [
-    (accountId: 'contact', card: null, nickname: null, timestamp: number),
-    (accountId: 'empty', card: null, nickname: null, timestamp: null),
+    (
+      accountId: 'contact',
+      card: null,
+      nickname: null,
+      timestamp: number,
+      unread: null,
+    ),
+    (
+      accountId: 'empty',
+      card: null,
+      nickname: null,
+      timestamp: null,
+      unread: null,
+    ),
   ];
 
   /// Return one synthetic row for [account], requiring [limit] one and no [before] cursor.

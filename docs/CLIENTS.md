@@ -156,7 +156,7 @@ Run `node --test network.test.mjs` in interop with Cargo installed. With a one-d
 
 ## 10. Scope
 
-For the optional [Client API 1.14.0](API.md#local-messaging) text profile, use one raw UTF-8 message per block. The local composer accepts 1 to 1024 bytes with at least one non-whitespace character. The binary wire limit has not changed. The [independent exchange test](../interop/client-api.test.mjs) imports JavaScript records into the API and reads a new API record with the JavaScript codec. Local address books, recovery reservations and pagination cursors never enter a signed block.
+For the optional [Client API 1.15.0](API.md#local-messaging) text profile, use one raw UTF-8 message per block. The local composer accepts 1 to 1024 bytes with at least one non-whitespace character. The binary wire limit has not changed. The [independent exchange test](../interop/client-api.test.mjs) imports JavaScript records into the API and reads a new API record with the JavaScript codec. Local address books, recovery reservations and pagination cursors never enter a signed block.
 
 The [JavaScript reference](../interop/reference.mjs) uses two public identities, creates the first block and reads individual records. Positive and corruption tests do not constitute an audit or certification.
 
@@ -176,4 +176,6 @@ For a transport change, clients supporting `network.refresh` may send an empty o
 
 For multiple live routes use [alternate routes](API.md#alternate-routes). A valid conformance case pairs an unreachable direct address with a circuit ending at the same identity. Changing the final ID on either must reject the entire request. The [process suite](../interop/client-api.test.mjs) verifies exchange through the circuit and continued direct traffic after relay shutdown.
 
-Version incompatible changes under [ADR 0003](adr/0003-independent-clients.md). Application 0.37.0, Client API 1.14.0, block 0x02, binding 0x01 and segment 0x01 evolve separately. Use test data only. Possession of the phrase gives access to available history.
+For a local reading conformance check, import two incoming messages, mark only the newer cursor twice, reimport the same block and reopen the same device. The unread count must remain one. Recovery onto a new device starts with two. See [reading progress](API.md#reading-progress).
+
+Version incompatible changes under [ADR 0003](adr/0003-independent-clients.md). Application 0.38.0, Client API 1.15.0, block 0x02, binding 0x01 and segment 0x01 evolve separately. Use test data only. Possession of the phrase gives access to available history.
