@@ -78,14 +78,29 @@ enum PeerView {
   contacts,
 }
 
+/// Filter active conversations locally without fetching plaintext or changing read state.
+enum ChatFilter {
+  /// Include all correspondents with visible activity.
+  all,
+
+  /// Only include a confirmed positive unread count.
+  unread,
+
+  /// Show activity from accounts with no saved card.
+  unsaved,
+}
+
 /// Display local peer activity independently from whether a card has been saved.
 class ConversationsPage extends StatefulWidget {
   /// Load [view] through [session]. Call [onNewChat] to choose a saved contact.
   /// Use [scanInvitation] to override the native camera on supported hosts.
   /// Use [key] to scope transient search input to the current destination.
+  /// Apply [filter] and report changes through [onFilter] in the chats view.
   const ConversationsPage({
     required this.session,
     this.view = PeerView.all,
+    this.filter = ChatFilter.all,
+    this.onFilter,
     this.onNewChat,
     this.scanInvitation,
     super.key,
@@ -93,6 +108,12 @@ class ConversationsPage extends StatefulWidget {
 
   /// Optional camera adapter for hosts that provide their own scanner.
   final ScanInvitation? scanInvitation;
+
+  /// Current local selection owned by the account's home page.
+  final ChatFilter filter;
+
+  /// Save the selected filter while switching destinations.
+  final ValueChanged<ChatFilter>? onFilter;
 
   /// Peer subset for this destination.
   final PeerView view;
@@ -120,7 +141,13 @@ class _ConversationsState extends State<ConversationsPage>
   bool _matches(ChatPeer peer) {
     final included = switch (widget.view) {
       PeerView.all => true,
-      PeerView.chats => peer.timestamp != null,
+      PeerView.chats =>
+        peer.timestamp != null &&
+            switch (widget.filter) {
+              ChatFilter.all => true,
+              ChatFilter.unread => (peer.unread ?? 0) > 0,
+              ChatFilter.unsaved => peer.card == null,
+            },
       PeerView.contacts => peer.card != null,
     };
     final query = _query?.trim().toLowerCase() ?? '';
@@ -262,7 +289,6 @@ class _ConversationsState extends State<ConversationsPage>
   @override
   Widget build(BuildContext context) {
     final t = Strings.of(context);
-    final theme = Theme.of(context);
     final contacts = widget.view == PeerView.contacts;
     final chats = widget.view == PeerView.chats;
     final searching = _query != null;
@@ -336,83 +362,133 @@ class _ConversationsState extends State<ConversationsPage>
                 if (peers == null) {
                   return const Center(child: CircularProgressIndicator());
                 }
-                if (peers.isEmpty && (_query?.trim().isNotEmpty ?? false)) {
-                  return Center(child: Text(t.noMatches));
-                }
-                if (peers.isEmpty) {
-                  return Center(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(32, 32, 32, 100),
-                      child: Column(
-                        children: [
-                          Icon(
-                            contacts
-                                ? Icons.people_outline
-                                : Icons.forum_outlined,
-                            color: theme.colorScheme.primary,
-                            size: 64,
+                if (chats && widget.onFilter != null) {
+                  final unread = snapshot.requireData
+                      .where((p) => p.timestamp != null && (p.unread ?? 0) > 0)
+                      .length;
+                  return Column(
+                    children: [
+                      SizedBox(
+                        width: double.infinity,
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Row(
+                            spacing: 8,
+                            children: [
+                              for (final value in ChatFilter.values)
+                                ChoiceChip(
+                                  label: Text(switch (value) {
+                                    ChatFilter.all => t.filterAll,
+                                    ChatFilter.unread => t.filterUnread(unread),
+                                    ChatFilter.unsaved => t.filterUnsaved,
+                                  }),
+                                  selected: value == widget.filter,
+                                  onSelected: (_) => widget.onFilter!(value),
+                                ),
+                            ],
                           ),
-                          const SizedBox(height: 20),
-                          Text(
-                            contacts ? t.noContacts : t.noChats,
-                            style: theme.textTheme.headlineSmall,
-                            textAlign: TextAlign.center,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            widget.session is PortableSession
-                                ? t.webChatHint
-                                : chats
-                                ? t.newChatHint
-                                : t.noChatsBody,
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
+                      Expanded(child: _list(peers)),
+                    ],
                   );
                 }
-                return ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(8, 12, 8, 100),
-                  itemCount: peers.length,
-                  separatorBuilder: (_, _) =>
-                      const Divider(indent: 76, height: 1),
-                  itemBuilder: (context, index) {
-                    final peer = peers[index];
-                    final name = peer.nickname;
-                    final stamp = peer.timestamp;
-                    return ListTile(
-                      onTap: () => _open(peer),
-                      leading: CircleAvatar(
-                        child: Text((name ?? peer.accountId).characters.first),
-                      ),
-                      title: Text(
-                        name ?? _short(peer.accountId),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      subtitle: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (name != null) Text(_short(peer.accountId)),
-                          if (stamp != null)
-                            Text(
-                              _when(context, stamp),
-                              style: theme.textTheme.bodySmall,
-                            ),
-                        ],
-                      ),
-                      trailing: (peer.unread ?? 0) > 0
-                          ? Badge.count(count: peer.unread!)
-                          : const Icon(Icons.chevron_right),
-                    );
-                  },
-                );
+                return _list(peers);
               },
             ),
           ),
         ),
       ),
+    );
+  }
+
+  /// Render [peers] or the appropriate empty state without losing active filters.
+  Widget _list(List<ChatPeer> peers) {
+    final t = Strings.of(context);
+    final theme = Theme.of(context);
+    final contacts = widget.view == PeerView.contacts;
+    final chats = widget.view == PeerView.chats;
+    if (peers.isEmpty && (_query?.trim().isNotEmpty ?? false)) {
+      return Center(child: Text(t.noMatches));
+    }
+    if (peers.isEmpty && chats && widget.filter != ChatFilter.all) {
+      return Center(
+        child: Text(
+          widget.filter == ChatFilter.unread ? t.caughtUp : t.noUnsavedChats,
+        ),
+      );
+    }
+    if (peers.isEmpty) {
+      return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(32, 32, 32, 100),
+          child: Column(
+            children: [
+              Icon(
+                contacts ? Icons.people_outline : Icons.forum_outlined,
+                color: theme.colorScheme.primary,
+                size: 64,
+              ),
+              const SizedBox(height: 20),
+              Text(
+                contacts ? t.noContacts : t.noChats,
+                style: theme.textTheme.headlineSmall,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                widget.session is PortableSession
+                    ? t.webChatHint
+                    : chats
+                    ? t.newChatHint
+                    : t.noChatsBody,
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(8, 12, 8, 100),
+      itemCount: peers.length,
+      separatorBuilder: (_, _) => const Divider(indent: 76, height: 1),
+      itemBuilder: (context, index) {
+        final peer = peers[index];
+        final name = peer.nickname;
+        final stamp = peer.timestamp;
+        final unread = chats && (peer.unread ?? 0) > 0;
+        return ListTile(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          tileColor: unread ? theme.colorScheme.secondaryContainer : null,
+          titleTextStyle: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: unread ? FontWeight.bold : FontWeight.w500,
+          ),
+          onTap: () => _open(peer),
+          leading: CircleAvatar(
+            child: Text((name ?? peer.accountId).characters.first),
+          ),
+          title: Text(
+            name ?? _short(peer.accountId),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (name != null) Text(_short(peer.accountId)),
+              if (stamp != null)
+                Text(_when(context, stamp), style: theme.textTheme.bodySmall),
+            ],
+          ),
+          trailing: (peer.unread ?? 0) > 0
+              ? Badge.count(count: peer.unread!)
+              : const Icon(Icons.chevron_right),
+        );
+      },
     );
   }
 }

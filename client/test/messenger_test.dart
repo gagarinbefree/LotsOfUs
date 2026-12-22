@@ -59,7 +59,7 @@ final class _Account extends Fake
             card: 'a',
             nickname: 'Robin',
             timestamp: 90,
-            unread: null,
+            unread: 2,
           ),
           (
             accountId: 'bb' * 32,
@@ -120,6 +120,51 @@ Future<void> _tap(WidgetTester tester, Finder item) async {
 
 /// Check responsive navigation and local filtering without reopening an archive.
 void main() {
+  // Use tester to filter local history and retain the selection across tab changes.
+  testWidgets('Unread and unsaved filters compose with search on a phone', (
+    tester,
+  ) async {
+    final account = _Account();
+    await _open(tester, account, 340, Brightness.light, 1.4);
+    await _tap(tester, find.text('Unread (1)'));
+    expect(find.text('Robin'), findsOneWidget);
+    expect(find.text('雪花'), findsNothing);
+    expect(find.byType(Badge), findsOneWidget);
+    await _tap(tester, find.text('Contacts'));
+    await _tap(tester, find.text('Chats'));
+    expect(find.text('雪花'), findsNothing);
+    await _tap(tester, find.byTooltip('Search'));
+    await tester.enterText(find.byType(TextField), '雪');
+    await tester.pumpAndSettle();
+    expect(find.text('No matches'), findsOneWidget);
+    await _tap(tester, find.text('Unsaved'));
+    expect(find.text('雪花'), findsOneWidget);
+    await _tap(tester, find.byTooltip('Close search'));
+    expect(find.text('Robin'), findsNothing);
+    await _tap(tester, find.text('All'));
+    expect(find.byType(ListTile), findsNWidgets(2));
+    expect(account.opens, 1);
+  });
+
+  // Exercise the wide desktop with tester while an empty filter remains reversible.
+  testWidgets('Empty unread filter remains accessible on the rail', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      _Account()..populated = false,
+      1120,
+      Brightness.dark,
+      1.0,
+    );
+    await _tap(tester, find.text('Unread (0)'));
+    expect(find.text('All caught up'), findsOneWidget);
+    await _tap(tester, find.text('Unsaved'));
+    expect(find.text('No unsaved chats'), findsOneWidget);
+    await _tap(tester, find.text('All'));
+    expect(find.text('Start a conversation'), findsOneWidget);
+  });
+
   // Exercise a narrow device with tester, including search and a saved card without history.
   testWidgets('Chats and contacts are distinct on a phone', (tester) async {
     final session = _Account();

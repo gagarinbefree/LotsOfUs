@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.45.0. Material 3 chat filters
+
+- **Finding chats.** Choose All, Unread or Unsaved above Chats. Search narrows the selected list. Switching to Contacts or Settings keeps the filter. Wide windows show navigation labels alongside icons.
+- The Unread chip counts threads with a positive unread value. The list uses conversation metadata only. An unavailable read count does not classify a thread as unread.
+
 ## 0.44.0. Android message alerts
 
 - **Android notifications.** With background sync enabled, an incoming message can trigger a single private alert even if you immediately send a reply. Returning to the app clears the alert and keeps the service indicator.

@@ -33,6 +33,9 @@ class MessengerHome extends StatefulWidget {
 class _MessengerHomeState extends State<MessengerHome> {
   int _index = 0;
 
+  /// Keep the chats filter while visiting contacts or settings in this account.
+  ChatFilter _filter = ChatFilter.all;
+
   /// Select [index] and refresh counters when returning to the device.
   void _select(int index) {
     if (index == _index) return;
@@ -67,6 +70,8 @@ class _MessengerHomeState extends State<MessengerHome> {
             session: widget.session,
             view: _index == 0 ? PeerView.chats : PeerView.contacts,
             onNewChat: () => _select(1),
+            filter: _filter,
+            onFilter: (value) => setState(() => _filter = value),
           );
     return Scaffold(
       resizeToAvoidBottomInset: false,
@@ -74,9 +79,12 @@ class _MessengerHomeState extends State<MessengerHome> {
           ? Row(
               children: [
                 NavigationRail(
+                  extended: size.width >= 1100,
                   selectedIndex: _index,
                   onDestinationSelected: _select,
-                  labelType: NavigationRailLabelType.all,
+                  labelType: size.width >= 1100
+                      ? NavigationRailLabelType.none
+                      : NavigationRailLabelType.all,
                   scrollable: true,
                   destinations: [
                     for (final item in items)
