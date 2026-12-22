@@ -77,13 +77,18 @@ enum PeerView {
 /// Display local peer activity independently from whether a card has been saved.
 class ConversationsPage extends StatefulWidget {
   /// Load [view] through [session]. Call [onNewChat] to choose a saved contact.
+  /// Use [scanInvitation] to override the native camera on supported hosts.
   /// Use [key] to scope transient search input to the current destination.
   const ConversationsPage({
     required this.session,
     this.view = PeerView.all,
     this.onNewChat,
+    this.scanInvitation,
     super.key,
   });
+
+  /// Optional camera adapter for hosts that provide their own scanner.
+  final ScanInvitation? scanInvitation;
 
   /// Peer subset for this destination.
   final PeerView view;
@@ -235,7 +240,8 @@ class _ConversationsState extends State<ConversationsPage>
   Future<void> _add() async {
     final saved = await showDialog<bool>(
       context: context,
-      builder: (_) => _AddCard(widget.session),
+      builder: (_) =>
+          _AddCard(widget.session, widget.scanInvitation ?? cameraScanner),
     );
     if (mounted && saved == true) _reload();
   }
@@ -407,8 +413,11 @@ class _ConversationsState extends State<ConversationsPage>
 
 /// Explicit two-step consent prevents saving a card before checking the ID.
 class _AddCard extends StatefulWidget {
-  /// Use [session] to check and store a public card.
-  const _AddCard(this.session);
+  /// Use [session] to check and store a public card with an optional [scanner].
+  const _AddCard(this.session, this.scanner);
+
+  /// Optional camera, never started without a user action.
+  final ScanInvitation? scanner;
 
   /// Verification port for the active account.
   final MessagingSession session;
@@ -440,6 +449,15 @@ class _AddCardState extends State<_AddCard> {
   void dispose() {
     _card.dispose();
     super.dispose();
+  }
+
+  /// Ask [scan] for a candidate and await the same preview used by pasted text.
+  /// Keep an unfinished input intact on cancellation or camera failure.
+  Future<void> _scan(ScanInvitation scan) async {
+    final candidate = await scan(context);
+    if (!mounted || candidate == null || _busy) return;
+    _card.text = candidate;
+    await _accept();
   }
 
   /// Verify input on the first press and finish saving only after explicit confirmation.
@@ -545,6 +563,15 @@ class _AddCardState extends State<_AddCard> {
           onPressed: _busy ? null : () => Navigator.pop(context),
           child: Text(t.cancel),
         ),
+        if (_id == null &&
+            widget.session is InvitationSession &&
+            widget.scanner != null)
+          TextButton.icon(
+            onPressed: _busy ? null : () => _scan(widget.scanner!),
+            icon: const Icon(Icons.qr_code_scanner),
+            label: Text(t.scanQr),
+          ),
+
         FilledButton(
           onPressed: _busy ? null : _accept,
           child: Text(_id == null ? t.verify : t.saveContact),

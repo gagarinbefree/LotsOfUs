@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.32.0. QR invitations
+
+- **Share by QR.** On Android or Windows, open My card, Create invitation and Show QR code. On Android choose Add contact and Scan QR code. If the camera is unavailable, choose Paste instead. Always compare the account ID before saving.
+- QR codes carry the original Invitation v1 text. Native Android scans locally with a bundled model. Windows supports display and paste. The temporary web client still uses bare cards.
+
 ## 0.31.0. Offline contact invitations
 
 - **Native invitations.** Open My card and choose Create invitation. Share a public card alone or include up to three network addresses. In Add contact, paste the invitation, verify the account ID and save the card. Check addresses separately before copying them into Startup peers.

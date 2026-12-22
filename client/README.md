@@ -1,4 +1,4 @@
-# LotsOfUs client 0.31.0
+# LotsOfUs client 0.32.0
 
 ## Large archives
 
@@ -66,7 +66,7 @@ npm --prefix interop ci --ignore-scripts
 (cd client && flutter pub get --enforce-lockfile && flutter gen-l10n)
 node --test interop/web-assets.test.mjs
 (cd client && flutter test --platform chrome test/portable_test.dart)
-bash tools/web/build.sh 0.31.0 1.12.0
+bash tools/web/build.sh 0.32.0 1.12.0
 ```
 
 The [build script](../tools/web/build.sh) runs `flutter build web --release` for `/LotsOfUs/` with local web resources, adds the public WebAssembly bindings and checks the output in Chrome. Use a fresh build directory for each release. Serve `client/build/pages` at that path on HTTPS or localhost. See [ADR 0023](../docs/adr/0023-browser.md). Android release builds remain unsigned until the isolated signing job runs.
@@ -128,6 +128,10 @@ python -B examples/python/check_peer.py target/debug/lotsofus-api DEVICE ADB_PAT
 ```
 
 Append .exe on Windows. The harness grants notification permission to the fresh test installation, sends the emulator to Home, exchanges signed messages, checks for a generic notification and brings the app back. It never prints Android notification contents. Keep test credentials isolated. Rebuild the ordinary APK after the test.
+
+### QR invitation smoke test
+
+Show a disposable card as a QR code. On Android first deny camera permission, choose Paste instead and confirm that the original field is intact. Allow the camera only for the next scan. Compare the preview with the pasted invitation and confirm that no saved route or connection appears. Test an unrelated code and dismiss without saving. Use public synthetic cards only.
 
 ### Device smoke test
 

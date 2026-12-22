@@ -1,4 +1,8 @@
 import 'package:flutter/services.dart';
+import 'package:lotsofus/invitation.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lotsofus/chat.dart';
 import 'package:lotsofus/client_api.dart';
@@ -146,6 +150,60 @@ final class _Inviting extends _Chat implements InvitationSession {
 
 /// Register widget scenarios for consent, retry, paging and composing.
 void main() {
+  // Reject ambiguous frames, empty input, unrelated links and oversized data.
+  test('Only a single invitation QR can reach the preview', () {
+    const valid = Barcode(
+      format: BarcodeFormat.qrCode,
+      rawValue: 'lots:1:sample',
+    );
+    expect(
+      invitationCandidate(const BarcodeCapture(barcodes: [valid])),
+      'lots:1:sample',
+    );
+    for (final codes in <List<Barcode>>[
+      [],
+      [valid, valid],
+      [const Barcode(rawValue: 'lots:1:sample')],
+      [const Barcode(format: BarcodeFormat.qrCode)],
+      [const Barcode(format: BarcodeFormat.qrCode, rawValue: 'other')],
+      [Barcode(format: BarcodeFormat.qrCode, rawValue: 'lots:1:${'x' * 1100}')],
+    ]) {
+      expect(invitationCandidate(BarcodeCapture(barcodes: codes)), isNull);
+    }
+  });
+  // A camera cancellation preserves pasted input. A successful scan takes the same consent path.
+  testWidgets('QR preview is offline and requires confirmation', (
+    tester,
+  ) async {
+    final chat = _Inviting();
+    var calls = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [Strings.delegate],
+        home: ConversationsPage(
+          session: chat,
+          scanInvitation: (_) async => ++calls == 1 ? null : 'lots:1:sample',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('My card'));
+    await tester.pumpAndSettle();
+    await _press(tester, 'Create invitation');
+    await _press(tester, 'Show QR code');
+    expect(find.byType(QrImageView), findsOneWidget);
+    await _press(tester, 'Close');
+    await _press(tester, 'Cancel');
+    await _press(tester, 'Add contact');
+    await tester.enterText(find.byType(TextField), 'partial input');
+    await _press(tester, 'Scan QR code');
+    expect(find.text('partial input'), findsOneWidget);
+    await _press(tester, 'Scan QR code');
+    expect(find.text('test address'), findsOneWidget);
+    expect(chat.saved, isFalse);
+    await _press(tester, 'Save contact');
+    expect(chat.saved, isTrue);
+  });
   // Preview an untrusted address separately from explicit contact consent.
   testWidgets('Invite previews never save an endpoint', (tester) async {
     final messenger = tester.binding.defaultBinaryMessenger;

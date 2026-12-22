@@ -1,7 +1,7 @@
 name: lotsofus
 description: LotsOfUs messenger for Windows, Android and the web.
 publish_to: none
-version: 0.31.0+33
+version: 0.32.0+34
 
 environment:
   sdk: ^3.14.0
@@ -19,6 +19,8 @@ dependencies:
   # Keep the Windows CMake fallback usable without the Apple objective_c build hook.
   path_provider_foundation: 2.5.1
   material_ui: ^1.1.0
+  mobile_scanner: 7.5.0
+  qr_flutter: 4.1.0
 
 dev_dependencies:
   integration_test:

@@ -166,8 +166,10 @@ Full `npm test` in interop requires Cargo. It passes a JavaScript record to Rust
 
 The ASCII string begins with the literal `lots:1:` and the signed 161-byte contact card encoded as 322 lowercase hexadecimal digits. Append zero to three distinct canonical direct [P2P addresses](P2P.md), each preceded by a single `|`. Each address is at most 256 bytes. Maximum total length is 1100 bytes. Reject other versions, uppercase hex, whitespace, empty fields, invalid bindings and invalid or repeated addresses. Do not perform URL decoding. No network request is part of parsing.
 
+For QR exchange encode the same unmodified ASCII bytes in a single QR Code symbol. Scan one code at a time. Reject unrelated schemes, ambiguous frames and oversized content. Use the same offline preview and consent flow as for pasted input.
+
 The card signature covers the device binding only. The optional peer addresses are independent hints and can be altered in transit. Confirm them separately. A nickname, password or recovery phrase has no field here. For clients without this capability share the existing bare card.
 
 For the reference vector in [vectors.json](../interop/vectors.json), concatenate `lots:1:` and `bobCardHex` literally. The result is 329 ASCII bytes. Expect `bobId`, the unchanged card and an empty array of peers. Appending a trailing pipe must fail. The [independent process tests](../interop/client-api.test.mjs) also cover a fresh journal and one ephemeral pinned endpoint.
 
-Version incompatible changes under [ADR 0003](adr/0003-independent-clients.md). Application 0.31.0, Client API 1.12.0, block 0x02, binding 0x01 and segment 0x01 evolve separately. Use test data only. Possession of the phrase gives access to available history.
+Version incompatible changes under [ADR 0003](adr/0003-independent-clients.md). Application 0.32.0, Client API 1.12.0, block 0x02, binding 0x01 and segment 0x01 evolve separately. Use test data only. Possession of the phrase gives access to available history.
