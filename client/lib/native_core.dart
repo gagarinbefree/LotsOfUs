@@ -98,6 +98,8 @@ final class _NativeSession
         InvitationSession,
         HistorySession,
         NetworkMonitor,
+        DraftSession,
+        SearchSession,
         ReadingSession,
         RouteSession,
         NetworkRefresh,
@@ -300,6 +302,32 @@ final class _NativeSession
   @override
   Future<void> connectRoutes(List<String> peers) =>
       _archive(_session.connectRoutes(peers: peers));
+
+  /// Return the saved draft for [account] or throw a fixed local error.
+  @override
+  Future<String> draft(String account) =>
+      _archive(_session.draft(account: account));
+
+  /// Store [text] for [account] and complete on persistence or throw a local error.
+  @override
+  Future<void> setDraft(String account, String text) =>
+      _archive(_session.setDraft(account: account, text: text));
+
+  /// Return up to [limit] retained matches for [query] with [account] before [before].
+  @override
+  Future<List<ChatMessage>> searchMessages(
+    String account,
+    String query, {
+    String? before,
+    int limit = 20,
+  }) async => (await _archive(
+    _session.searchMessages(
+      account: account,
+      query: query,
+      before: before,
+      limit: limit,
+    ),
+  )).map(_chat).toList();
 
   /// Persist incoming [cursors] from [account] and complete or throw an archive error.
   @override

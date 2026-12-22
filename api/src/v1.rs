@@ -7,9 +7,13 @@ mod archive;
 mod history;
 #[cfg(not(target_arch = "wasm32"))]
 pub use history::{HistoryError, HistoryReport};
+/// Device-local encrypted composer drafts.
+#[cfg(not(target_arch = "wasm32"))]
+mod drafts;
 /// Authenticated per-device settings in the locked archive.
 #[cfg(not(target_arch = "wasm32"))]
 mod preferences;
+
 /// Reading progress for incoming pages.
 #[cfg(not(target_arch = "wasm32"))]
 mod reading;

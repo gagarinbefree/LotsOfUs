@@ -55,6 +55,9 @@ const METHODS: &[&str] = &[
     "contacts.verifyCard",
     "messages.send",
     "messages.markRead",
+    "messages.search",
+    "drafts.get",
+    "drafts.set",
     "messages.read",
     "messages.list",
     "conversations.list",
@@ -214,6 +217,18 @@ fn messaging(
     }
     let device = session.as_mut().ok_or(EMPTY)?;
     match method {
+        "drafts.get" => device
+            .draft(&argument(params, "accountId")?)
+            .map(|text| json!({"text":text}))
+            .map_err(message_failure),
+        "drafts.set" => {
+            let text = Zeroizing::new(optional(&mut params, "text")?.ok_or(PARAMS)?);
+            device
+                .set_draft(&argument(params, "accountId")?, &text)
+                .map(|()| Value::Bool(true))
+                .map_err(message_failure)
+        }
+
         "messages.markRead" => {
             let cursors: Vec<String> = serde_json::from_value(
                 params
@@ -246,7 +261,14 @@ fn messaging(
                 .map_err(message_failure)?
                 .map_or(Value::Null, message))
         }
-        "messages.list" => {
+        "messages.list" | "messages.search" => {
+            let query = if method == "messages.search" {
+                Some(Zeroizing::new(
+                    optional(&mut params, "query")?.ok_or(PARAMS)?,
+                ))
+            } else {
+                None
+            };
             let before = optional(&mut params, "before")?;
             let size = optional(&mut params, "limit")?.unwrap_or_else(|| "20".into());
             let limit = size.parse::<u32>().map_err(|_| PARAMS)?;
@@ -254,9 +276,11 @@ fn messaging(
                 return Err(PARAMS);
             }
             let id = argument(params, "accountId")?;
-            let rows = device
-                .list_messages(&id, before.as_deref(), limit)
-                .map_err(message_failure)?;
+            let rows = match query {
+                Some(q) => device.search_messages(&id, &q, before.as_deref(), limit),
+                None => device.list_messages(&id, before.as_deref(), limit),
+            }
+            .map_err(message_failure)?;
             Ok(Value::Array(rows.into_iter().map(message).collect()))
         }
         _ if !params.as_object().is_some_and(|p| p.is_empty()) => Err(PARAMS),
@@ -283,6 +307,9 @@ fn dispatch(session: &mut Option<Session>, method: &str, params: Value) -> Resul
         | "contacts.verifyCard"
         | "messages.send"
         | "messages.markRead"
+        | "messages.search"
+        | "drafts.get"
+        | "drafts.set"
         | "messages.read"
         | "messages.list"
         | "conversations.list" => messaging(session, method, params),

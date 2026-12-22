@@ -364,6 +364,31 @@ impl Enrollment {
             .map_err(chat_error)
     }
 
+    /// Return the local draft for `account` or a fixed storage or parameter failure.
+    pub fn draft(&self, account: String) -> Result<String, String> {
+        self.session.draft(&account).map_err(chat_error)
+    }
+
+    /// Save `text` for `account`. Return success after persistence or a fixed error.
+    pub fn set_draft(&mut self, account: String, text: String) -> Result<(), String> {
+        self.session.set_draft(&account, &text).map_err(chat_error)
+    }
+
+    /// Find `query` in the thread with `account` older than `before`.
+    /// Return up to `limit` readable matches or a fixed error.
+    pub fn search_messages(
+        &self,
+        account: String,
+        query: String,
+        before: Option<String>,
+        limit: u32,
+    ) -> Result<Vec<ChatItem>, String> {
+        self.session
+            .search_messages(&account, &query, before.as_deref(), limit)
+            .map(|items| items.into_iter().map(chat_item).collect())
+            .map_err(chat_error)
+    }
+
     /// Return local contacts and conversations or a fixed archive error.
     pub fn conversations(&self) -> Result<Vec<ChatPeer>, String> {
         self.session

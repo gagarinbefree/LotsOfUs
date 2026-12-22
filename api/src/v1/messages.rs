@@ -95,7 +95,7 @@ pub fn hex(bytes: impl AsRef<[u8]>) -> String {
 }
 
 /// Return exactly N decoded bytes from `value` or a fixed argument error.
-fn decode<const N: usize>(value: &str) -> Result<[u8; N], MessageError> {
+pub(super) fn decode<const N: usize>(value: &str) -> Result<[u8; N], MessageError> {
     if value.len() != 2 * N || !value.is_ascii() {
         return Err(MessageError::Params);
     }
@@ -286,7 +286,23 @@ impl Session {
         before: Option<&str>,
         limit: u32,
     ) -> Result<Vec<Message>, MessageError> {
-        page(self, account, before, limit)
+        page(self, account, before, limit, None)
+    }
+
+    /// Search readable messages with `account` for `query` before the optional cursor
+    /// `before`. Return up to `limit` matches or a fixed parameter or storage error.
+    pub fn search_messages(
+        &self,
+        account: &str,
+        query: &str,
+        before: Option<&str>,
+        limit: u32,
+    ) -> Result<Vec<Message>, MessageError> {
+        if query.trim().is_empty() || query.len() > 1024 {
+            return Err(MessageError::Params);
+        }
+        let needle = zeroize::Zeroizing::new(query.to_lowercase());
+        page(self, account, before, limit, Some(needle.as_str()))
     }
 
     /// Return distinct local contacts and readable threads in descending activity order.
@@ -363,12 +379,13 @@ impl Source for Session {
 }
 
 /// Read up to `limit` messages with `account` from `source` before an exclusive `before` cursor.
-/// Return a newest-first page or reject invalid IDs, cursors, page sizes or archive failures.
+/// Apply optional lowercase substring `query`. Return a newest-first page or reject invalid IDs, cursors, page sizes or archive failures.
 pub(super) fn page(
     source: &impl Source,
     account: &str,
     before: Option<&str>,
     limit: u32,
+    query: Option<&str>,
 ) -> Result<Vec<Message>, MessageError> {
     let id = hex(decode::<32>(account)?);
     if !(1..=50).contains(&limit) {
@@ -382,6 +399,7 @@ pub(super) fn page(
         }
         if let Some(message) = source.message(key.2, key.1)?
             && message.account_id == id
+            && query.is_none_or(|needle| message.text.to_lowercase().contains(needle))
         {
             result.push(message);
             if result.len() == limit as usize {

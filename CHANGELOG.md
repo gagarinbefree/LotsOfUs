@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.39.0. Encrypted drafts and local message search
+
+- **Drafts and search.** Native Messenger saves drafts of up to 1,024 UTF-8 bytes separately for each contact. Reopen the same saved device and archive to continue. Drafts never travel with messages. Use **Search messages** inside a conversation to find older retained messages. Restoring from the phrase starts without drafts.
+- `drafts.get` and `drafts.set` manage local text. `messages.search` reads retained messages on demand with the same ordering and cursor as `messages.list`. No search index or database is created.
+
 ## 0.38.0. Device-local unread counts
 
 - **Unread conversations.** A badge counts incoming messages you have not opened. Opening a page in the foreground marks its incoming messages as read, including items outside the viewport on that page. Other pages stay unread. Reopening the same saved device keeps your progress. Phrase recovery starts fresh. No read receipts are sent.

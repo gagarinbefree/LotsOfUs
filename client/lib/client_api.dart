@@ -99,6 +99,26 @@ typedef ChatPeer = ({
 /// The verified public account and independent, untrusted route suggestions.
 typedef Invitation = ({String card, String accountId, List<String> peers});
 
+/// Optional private draft persistence for native devices.
+abstract interface class DraftSession {
+  /// Return the saved text for [account], empty if absent, or throw a local error.
+  Future<String> draft(String account);
+
+  /// Replace [text] for [account] or clear it if empty. Complete after persistence.
+  Future<void> setDraft(String account, String text);
+}
+
+/// Optional retained-history search using the current local archive.
+abstract interface class SearchSession {
+  /// Return up to [limit] local matches for [query] with [account] older than [before].
+  Future<List<ChatMessage>> searchMessages(
+    String account,
+    String query, {
+    String? before,
+    int limit = 20,
+  });
+}
+
 /// Device-local acknowledgment of incoming pages without remote read receipts.
 abstract interface class ReadingSession {
   /// Mark incoming [cursors] from [account] and complete on local persistence.

@@ -25,7 +25,7 @@ fn process_contract() -> Result<(), Box<dyn std::error::Error>> {
     };
     assert_eq!(
         call("core.getVersion", json!({}))?["result"]["apiVersion"],
-        "1.15.0"
+        "1.16.0"
     );
     assert!(call("core.getCapabilities", json!({}))?["result"]["methods"].is_array());
     assert_eq!(call("invalid", json!({}))?["error"]["code"], -32601);
@@ -233,6 +233,23 @@ fn process_contract() -> Result<(), Box<dyn std::error::Error>> {
     }
     let sent = call("messages.send", json!({"card":card,"text":"fixture"}))?;
     assert_eq!(sent["result"]["number"], "1");
+    // Drafts must stay out of both the journal and the message search results.
+    assert_eq!(
+        call("drafts.set", json!({"accountId":id,"text":"pending"}))?["result"],
+        true
+    );
+    let local = call("drafts.get", json!({"accountId":id}))?;
+    assert!(local["result"]["text"] == "pending");
+    assert_eq!(call("archive.status", json!({}))?["result"]["indexed"], "2");
+    let hidden = call("messages.search", json!({"accountId":id,"query":"pending"}))?;
+    assert!(hidden["result"] == json!([]));
+    let found = call("messages.search", json!({"accountId":id,"query":"FIX"}))?;
+    assert_eq!(found["result"][0]["cursor"], sent["result"]["cursor"]);
+    assert_eq!(
+        call("drafts.set", json!({"accountId":id,"text":""}))?["result"],
+        true
+    );
+    assert!(call("drafts.get", json!({"accountId":id}))?["result"]["text"] == "");
     // A real outgoing cursor cannot acknowledge a message on the recipient's behalf.
     assert_eq!(
         call(

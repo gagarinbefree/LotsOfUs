@@ -31,6 +31,23 @@ fn conversations_survive_recovery() -> Result<(), E> {
         a.send_message(&card, "x", Some(" ")),
         Err(E::Nickname)
     ));
+    assert_eq!(a.draft(&peer)?.as_str(), "");
+    a.set_draft(&peer, "  Пример 🌐 ")?;
+    assert_eq!(a.set_draft(&peer, &"x".repeat(1025)), Err(E::Text));
+    a.close_archive().map_err(|_| E::Unavailable)?;
+    a.open_archive(dir.path()).map_err(|_| E::Unavailable)?;
+    assert_eq!(a.draft(&peer)?.as_str(), "  Пример 🌐 ");
+    let file = dir
+        .path()
+        .join(format!("drafts-v1-{}.local", hex(a.journal_id())));
+    let raw = std::fs::read(&file).map_err(|_| E::Unavailable)?;
+    assert!(
+        !raw.windows("Пример".len())
+            .any(|w| w == "Пример".as_bytes())
+    );
+    a.set_draft(&peer, "")?;
+    assert_eq!(a.draft(&peer)?.as_str(), "");
+
     let first = a.send_message(&card, "one", None)?;
     let second = a.send_message(&card, "two", None)?;
     assert!(second.outgoing && second.number == "2");
@@ -38,6 +55,20 @@ fn conversations_survive_recovery() -> Result<(), E> {
     let next = a.list_messages(&peer, Some(&second.cursor), 1)?;
     assert!(next.len() == 1 && next[0].text == "one");
     assert!(a.list_messages(&peer, Some(&first.cursor), 20)?.is_empty());
+    assert_eq!(
+        a.search_messages(&peer, "O", None, 1)?[0].cursor,
+        second.cursor
+    );
+    assert_eq!(
+        a.search_messages(&peer, "ON", Some(&second.cursor), 1)?[0].cursor,
+        first.cursor
+    );
+    assert!(a.search_messages(&peer, " ", None, 20).is_err());
+    assert!(a.search_messages(&owner, "one", None, 20)?.is_empty());
+    assert!(a.search_messages(&peer, "absent", None, 20)?.is_empty());
+    std::fs::write(&file, b"broken").map_err(|_| E::Unavailable)?;
+    assert_eq!(a.set_draft(&peer, "new"), Err(E::Unavailable));
+
     assert!(a.list_messages(&owner, None, 1)?.is_empty());
     for bad in ["no", &"0".repeat(88)] {
         assert!(matches!(

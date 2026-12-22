@@ -169,7 +169,7 @@ impl PortableSession {
         limit: u32,
     ) -> Result<Vec<Message>, &'static str> {
         self.ready()?;
-        messages::page(self, account, before, limit).map_err(MessageError::code)
+        messages::page(self, account, before, limit, None).map_err(MessageError::code)
     }
 
     /// Return readable threads and explicitly saved cards, newest first, after backup.

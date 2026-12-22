@@ -1,6 +1,14 @@
 # ADR 0032. Local reading progress
 
-Accepted in 0.38.0.
+Accepted in 0.38.0. Extended in 0.39.0.
+
+## Composer drafts
+
+Use the separate purpose `drafts-v1` and a separate device-local file. Store up to 4,096 entries sorted by 32-byte recipient ID. Each ID precedes a little-endian u16 length and 1 to 1,024 UTF-8 bytes. Empty text removes that entry. A local save never signs or sends a record. Only clear a submitted draft after the append succeeds. A crash between append and cleanup can leave an older draft, so a client must never submit a restored draft automatically.
+
+Use the same file protection and failure rules as reading progress. Search only retained, readable messages on demand. Do not retain search terms, disk offsets or search results in the preferences.
+
+## Reading progress
 
 A device can receive older messages after the newest page has already been opened. A single high-water mark would silently mark those messages read. Store acknowledged sequence ranges for each incoming journal. Merge adjacent ranges and preserve holes. Count only currently retained, readable incoming records. Repeated imports do not change progress. Keep the ranges across local expiry in case the user later expands the window.
 

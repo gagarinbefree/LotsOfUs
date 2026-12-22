@@ -220,7 +220,7 @@ test('Client API v1 rejects malformed input and authenticates a published record
   assert.equal((await raw('{')).error.code, -32700);
   assert.equal((await raw('x'.repeat(140000))).error.code, -32600);
   assert.equal((await raw('{"jsonrpc":"1.0","id":0,"method":"account.logout"}')).error.code, -32600);
-  assert.equal((await call('core.getVersion')).apiVersion, '1.15.0');
+  assert.equal((await call('core.getVersion')).apiVersion, '1.16.0');
   assert.ok((await call('core.getCapabilities')).methods.includes('account.restore'));
   assert.equal(await call('invalid.method'), 'METHOD_NOT_FOUND');
   assert.equal(await call('account.register', { name: 'wrong field' }), 'INVALID_PARAMS');
@@ -361,6 +361,12 @@ test('Private messages survive restart and move between independent archives', {
   const reply = await b.call('messages.send', { card: (await a.call('account.getContactCard')).card, text: 'reply' });
   await a.call('archive.importBlock', await b.call('archive.readBlock', { journalId: reply.journalId, number: reply.number }));
   const args = { accountId: bob.accountId, limit: '1' };
+  const who = {accountId: bob.accountId};
+  assert.equal(await a.call('drafts.set', {...who,text:'Привет'}),true);
+  assert.equal(await a.call('drafts.set', {...who,text:'a'.repeat(1025)}),'INVALID_TEXT');
+  assert.equal((await a.call('messages.search', {...args,query:'SAMPLE'}))[0].number,'1');
+  assert.equal(await a.call('messages.search', {...args,query:''}),'INVALID_PARAMS');
+
   const page = await a.call('messages.list', args);
   assert.equal(page.length, 1);
   const older = await a.call('messages.list', { ...args, before: page[0].cursor });
@@ -384,6 +390,10 @@ test('Private messages survive restart and move between independent archives', {
   await a.call('archive.close');
   await a.call('archive.open', {root: join(root,'a')});
   assert.equal((await a.call('conversations.list'))[0].unread, 0);
+
+  assert.ok((await a.call('drafts.get',who)).text === 'Привет');
+  assert.equal(await a.call('drafts.set',{...who,text:''}),true);
+  assert.ok((await a.call('drafts.get',who)).text === '');
 
   await a.call('account.logout');
   await c.call('account.restore', { words });

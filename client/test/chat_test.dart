@@ -157,6 +157,34 @@ final class _ReadingChat extends _Chat implements ReadingSession {
   }
 }
 
+/// Simulate a single saved device that retains a private composer.
+final class _DraftChat extends _Chat implements DraftSession, SearchSession {
+  /// Current local draft for the test contact.
+  String stored = '';
+
+  /// Return the saved text for [account].
+  @override
+  Future<String> draft(String account) async => stored;
+
+  /// Save [text] for [account] and complete without remote activity.
+  @override
+  Future<void> setDraft(String account, String text) async {
+    stored = text;
+  }
+
+  /// Return up to [limit] local matches for [query] in [account] before [before].
+  @override
+  Future<List<ChatMessage>> searchMessages(
+    String account,
+    String query, {
+    String? before,
+    int limit = 20,
+  }) async {
+    if (query == 'first' && before == null) return [_row(0, 'first')];
+    return [];
+  }
+}
+
 /// Provide archive changes only to live-update scenarios.
 final class _WatchingChat extends _Chat implements ArchiveSession {
   /// Return a cheap snapshot for the foreground refresh timer.
@@ -195,6 +223,35 @@ final class _Inviting extends _Chat implements InvitationSession {
 
 /// Register widget scenarios for consent, retry, paging and composing.
 void main() {
+  // Use tester to reopen the same draft, find an older entry and confirm clearing after send.
+  testWidgets('Saved drafts survive navigation and local search', (
+    tester,
+  ) async {
+    final session = _DraftChat()
+      ..saved = true
+      ..restored = false;
+    await _start(tester, session);
+    await _press(tester, 'Robin');
+    await tester.enterText(find.byType(TextField), 'example');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(session.stored, 'example');
+    await _press(tester, 'Robin');
+    expect(find.text('example'), findsOneWidget);
+    await tester.tap(find.byTooltip('Search messages'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'first');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(find.text('first'), findsNWidgets(2));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('example'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.pumpAndSettle();
+    expect(session.stored, isEmpty);
+    expect(session.writes, 1);
+  });
   // Use tester to open an unread thread and verify the loaded page boundary.
   testWidgets('Unread badges only clear loaded incoming rows', (tester) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);

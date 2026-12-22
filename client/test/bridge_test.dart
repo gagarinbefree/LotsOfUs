@@ -34,7 +34,7 @@ void main() {
     final loaded = await openNativeCore(libraryPath: path);
     if (loaded == null) throw StateError('Cannot load the public API');
     core = loaded;
-    expect(core.version, '1.15.0');
+    expect(core.version, '1.16.0');
   });
 
   // Exercise all chat calls on a real library using a disposable signed conversation.
@@ -80,6 +80,15 @@ void main() {
     await expectLater(
       (a as ReadingSession).markRead('bad', ['bad']),
       throwsA(isA<ArchiveException>()),
+    );
+
+    final drafts = a as DraftSession;
+    expect(await drafts.draft(preview.accountId), isEmpty);
+    await drafts.setDraft(preview.accountId, 'example');
+    expect(await drafts.draft(preview.accountId), 'example');
+    expect(
+      await (a as SearchSession).searchMessages(preview.accountId, 'example'),
+      isEmpty,
     );
 
     final monitor = a as NetworkMonitor;

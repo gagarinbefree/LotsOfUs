@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'client_api.dart';
+import 'composer.dart';
+import 'message_search.dart';
 import 'foreground_timer.dart';
 import 'invitation.dart';
 import 'network_activity.dart';
@@ -633,6 +635,10 @@ class _ThreadState extends State<_Thread> with _LiveArchive<_Thread> {
   /// Preserve unsent text on error.
   final _draft = TextEditingController();
 
+  /// Optional private storage, scoped to this recipient.
+  DraftWriter? _writer;
+  bool _draftFailed = false;
+
   /// A restored account needs a display name for the new journal.
   final _name = TextEditingController();
 
@@ -658,6 +664,20 @@ class _ThreadState extends State<_Thread> with _LiveArchive<_Thread> {
   @override
   void initState() {
     super.initState();
+    final session = widget.session;
+    if (session is DraftSession && widget.peer.card != null) {
+      final writer = DraftWriter(
+        session as DraftSession,
+        widget.peer.accountId,
+        (failed) {
+          if (mounted && _draftFailed != failed) {
+            setState(() => _draftFailed = failed);
+          }
+        },
+      );
+      _writer = writer;
+      unawaited(writer.restore(_draft));
+    }
     unawaited(_older());
     _watch(widget.session, _updateThread);
   }
@@ -714,6 +734,7 @@ class _ThreadState extends State<_Thread> with _LiveArchive<_Thread> {
   /// Release draft, nickname and scroll controllers with this route.
   @override
   void dispose() {
+    _writer?.dispose();
     _draft.dispose();
     _name.dispose();
     _scroll.dispose();
@@ -766,6 +787,7 @@ class _ThreadState extends State<_Thread> with _LiveArchive<_Thread> {
         _draft.text,
         nickname: _needsName ? _name.text : null,
       );
+      await _writer?.clear();
       if (!mounted) return;
       _draft.clear();
       setState(() {
@@ -803,6 +825,17 @@ class _ThreadState extends State<_Thread> with _LiveArchive<_Thread> {
       appBar: AppBar(
         title: Text(peer.nickname ?? _short(peer.accountId)),
         actions: [
+          if (widget.session case final SearchSession search)
+            IconButton(
+              tooltip: t.searchMessages,
+              icon: const Icon(Icons.search),
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) =>
+                      MessageSearch(session: search, account: peer.accountId),
+                ),
+              ),
+            ),
           IconButton(
             tooltip: t.refresh,
             onPressed: _busy ? null : () => _older(refresh: true),
@@ -868,6 +901,11 @@ class _ThreadState extends State<_Thread> with _LiveArchive<_Thread> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        if (_draftFailed)
+                          Text(
+                            t.draftWarning,
+                            style: TextStyle(color: theme.colorScheme.error),
+                          ),
                         if (_error case final String error)
                           Text(
                             error,
@@ -888,6 +926,8 @@ class _ThreadState extends State<_Thread> with _LiveArchive<_Thread> {
                               Expanded(
                                 child: TextField(
                                   controller: _draft,
+                                  onChanged: _writer?.changed,
+                                  enableIMEPersonalizedLearning: false,
                                   readOnly: _busy || _blocked,
                                   minLines: 1,
                                   maxLines: 4,

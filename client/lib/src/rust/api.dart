@@ -98,6 +98,10 @@ abstract class Enrollment implements RustOpaqueInterface {
   /// Network operations use only the public session API.
   Future<void> dial({required String address});
 
+  /// Return the local draft for `account` or a fixed storage or parameter failure.
+  /// Expose participant operations on the same opaque client session.
+  Future<String> draft({required String account});
+
   /// Remove only this device from `slot` and return whether the operation succeeded.
   /// Expose public identifiers and restrict backup access to the review step.
   Future<bool> forgetDevice({required String slot});
@@ -186,6 +190,16 @@ abstract class Enrollment implements RustOpaqueInterface {
   /// Network operations use only the public session API.
   Future<List<String>> savedPeers();
 
+  /// Find `query` in the thread with `account` older than `before`.
+  /// Return up to `limit` readable matches or a fixed error.
+  /// Expose participant operations on the same opaque client session.
+  Future<List<ChatItem>> searchMessages({
+    required String account,
+    required String query,
+    String? before,
+    required int limit,
+  });
+
   /// Commit `text` addressed to `card` with optional `nickname`. Return the local record
   /// after durable storage or a stable failure without any plaintext.
   /// Expose participant operations on the same opaque client session.
@@ -194,6 +208,10 @@ abstract class Enrollment implements RustOpaqueInterface {
     required String text,
     String? nickname,
   });
+
+  /// Save `text` for `account`. Return success after persistence or a fixed error.
+  /// Expose participant operations on the same opaque client session.
+  Future<void> setDraft({required String account, required String text});
 
   /// Apply confirmed `days` locally. Return cleanup counts or a fixed validation or storage error.
   /// Retention belongs to the archive and never changes remote preferences.

@@ -1,6 +1,6 @@
 # LotsOfUs roadmap
 
-LotsOfUs 0.38.0 uses [Client API 1.15.0](docs/API.md). Browser sessions remain temporary.
+LotsOfUs 0.39.0 uses [Client API 1.16.0](docs/API.md). Browser sessions remain temporary.
 
 ## Priorities after 0.30.0
 
@@ -18,7 +18,7 @@ The table tracks delivery against the agreed plan. Rows without an implementatio
 | 0.36.0, implemented | Recover when a direct route fails. | Show the active route and try approved alternatives. Test a blocked direct path, a separately authorized relay and rejection of an unexpected peer identity. |
 | 0.37.0, implemented | Know what happened to an offline message. | Distinguish local saving, waiting for a peer and synchronization activity. Never infer recipient delivery from a connection or a comparison. |
 | 0.38.0, implemented | Find unread conversations after reconnecting. | Count newly readable incoming messages once. Preserve local reading progress across restart and duplicate imports. |
-| 0.39.0 | Resume a conversation after an interruption. | Restore drafts safely after a restart and find earlier messages within retained history. Keep private state local and avoid a disk index. |
+| 0.39.0, implemented | Resume a conversation after an interruption. | Restore drafts safely after a restart and find earlier messages within retained history. Keep private state local and avoid a disk index. |
 | 0.40.0 | Validate the full journey on real devices. | Test two phones and a separate archive with staggered availability. Record reconnection time, duplicates, traffic and battery use. Report emulator and physical results separately. |
 
 Keep contact verification, transport identity and [discovery consent](docs/adr/0019-discovery.md) separate. Explain address exposure before sharing routes. A contact alone must work for offline composition. Preserve [local peer preferences](docs/adr/0028-trusted-peers.md) and [alternate route rules](docs/adr/0031-routes.md).

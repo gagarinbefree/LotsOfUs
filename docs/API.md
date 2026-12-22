@@ -1,6 +1,6 @@
-# LotsOfUs Client API 1.15.0
+# LotsOfUs Client API 1.16.0
 
-LotsOfUs 0.38.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
+LotsOfUs 0.39.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
 
 ## Choose an adapter
 
@@ -79,6 +79,9 @@ Both public identifiers encode 32 bytes as 64 lowercase hexadecimal characters. 
 | `messages.send` | `card`, `text`, optional `nickname` | Committed local message. No delivery receipt | `send_message` |
 | `messages.read` | `journalId`, `number` | Participant message or `null` | `read_message` |
 | `messages.list` | `accountId`, optional `before` and `limit` | Array of messages, newest first | `list_messages` |
+| `drafts.get` | `accountId` | Object with `text` | `draft` |
+| `drafts.set` | `accountId`, `text` | `true` after a local update | `set_draft` |
+| `messages.search` | `accountId`, `query`, optional `before` and `limit` | Matching messages, newest first | `search_messages` |
 | `messages.markRead` | `accountId`, `cursors` | `true` after a local update | `mark_read` |
 | `conversations.list` | None | Local contacts and readable threads in activity order | `conversations` |
 | `network.start` | Optional `listen` | Listener snapshot after binding | `start_network` |
@@ -188,6 +191,14 @@ with TemporaryDirectory() as root, Client(Path("target/debug/lotsofus-api")) as 
 ```
 
 On Windows use `target/debug/lotsofus-api.exe`. The [Node.js test](../interop/client-api.test.mjs) also exercises lock contention and transfers a directory between processes.
+
+## Drafts and retained search
+
+Native API 1.16 exposes two optional capabilities, Dart `DraftSession` and `SearchSession`. All three methods require a session and open archive. Use the same hex account identifiers as `messages.list`. Invalid arguments return `INVALID_PARAMS`. Storage, authentication and capacity errors return `ARCHIVE_UNAVAILABLE`. Browser sessions have no persistent drafts or message search.
+
+- `drafts.get` returns `{"text":""}` if absent. `drafts.set` replaces one value, preserving whitespace and Unicode. Empty text clears it. Text over 1,024 UTF-8 bytes returns `INVALID_TEXT`. Up to 4,096 draft recipients are supported. A successful write returns `true`. Reading and saving are local operations. Never automatically send restored text.
+- `messages.search` requires a nonblank `query` of at most 1,024 UTF-8 bytes. Compare literal substrings after Unicode lowercase conversion of both strings. Do not normalize. Return the same records as `messages.list` with the same page size, ordering, cursor, participant and retention rules. Use the final matching cursor for the next page. Searching never marks messages read. A scan may visit the entire retained history.
+- Messenger coalesces edits for 300 ms and requests a flush on losing focus or leaving a thread. Forced termination can lose a pending edit. After a successful local append it requests a separate clear. If interrupted, check recent messages before resending. See [local state](adr/0032-local-state.md).
 
 ## Reading progress
 
