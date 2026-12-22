@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.27.0. Bound repeated inventory traffic
+
+- Continue probing the newest page every ten seconds. Defer at most five unchanged tails before a full comparison.
+- A changed page, a missing recent record, a new connection after disconnection or a history window change triggers normal comparison. No migration or wire change.
+
 ## 0.26.0. Local trusted peer lists
 
 - Save up to 32 direct endpoints per account and archive after confirmation. Loading the list fills the startup form without starting the listener.

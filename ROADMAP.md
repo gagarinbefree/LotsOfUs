@@ -1,6 +1,6 @@
 # LotsOfUs roadmap
 
-LotsOfUs 0.26.0 supports local address lists with separate consent to connect. The temporary Flutter Web client continues to use [Client API 1.10.0](docs/API.md#browser-sessions).
+LotsOfUs 0.27.0 reduces repeated inventory traffic while keeping periodic backfill. The temporary Flutter Web client continues to use [Client API 1.10.0](docs/API.md#browser-sessions).
 
 ## First checkpoint
 
@@ -37,7 +37,7 @@ Synthetic tests cover registration, identity recovery and reading recent incomin
 | 0.24.0, implemented | [Stalled peer recovery](docs/adr/0026-stalled-peers.md) with an unavailable bootstrap peer, a silent interruption during history transfer and two-way catch-up across independent processes. |
 | 0.25.0, implemented | Listener statistics and sync progress. |
 | 0.26.0, implemented | Local trusted peer lists. |
-| 0.27.0, planned | Reduce traffic during repeated comparisons. |
+| 0.27.0, implemented | Bound repeated inventory traffic. |
 | 0.28.0, planned | Reduce Android power use. |
 | 0.29.0, planned | Improve recovery across blocked routes. |
 | 0.30.0, planned | Integrated load tests. |

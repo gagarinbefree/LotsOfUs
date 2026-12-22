@@ -148,6 +148,8 @@ To compare versions, build the node with identical profiles on one machine. Use 
 
 ## P2P v1
 
+Test idle comparisons with `cargo test --locked -p lotsofus-node --lib bounded_idle_comparisons`. Check first-page changes, later arrivals below the first cursor and reset on history changes. Measure both directions with the same inventory and interval.
+
 Verify [trusted addresses](api/tests/trusted.rs) with two accounts, duplicate IDs, invalid replacement, oversized files and a stopped listener after reopening. Test confirmation and cancellation in Flutter.
 
 Verify [activity reporting](docs/adr/0027-observability.md) against the stalled transfer, disconnected startup and stop. Check that offline sends do not count as remote imports. Compare public diagnostics with an independent JSON-RPC caller.

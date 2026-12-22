@@ -301,6 +301,7 @@ async fn run(
         },
         console: false,
         nearby: HashMap::new(),
+        heads: HashMap::new(),
         active: HashMap::new(),
         metrics: super::activity::Activity::default(),
     };
@@ -361,6 +362,7 @@ async fn run(
                 if window.replace(current).is_some_and(|previous| previous != current) {
                     // Ignore replies for the old window. Restart all connected cursors.
                     server.active.clear();
+                    server.heads.clear();
                     server.tick(&[]);
                 }
                 server.event(&mut disk,event,&pins)?;
@@ -383,6 +385,7 @@ async fn concurrent_pins() -> Result<(), Failure> {
         swarm: build(false)?,
         console: false,
         nearby: HashMap::new(),
+        heads: HashMap::new(),
         active: HashMap::new(),
         metrics: super::activity::Activity::default(),
     };

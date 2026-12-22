@@ -1,6 +1,6 @@
 # LotsOfUs Client API 1.10.0
 
-LotsOfUs 0.26.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
+LotsOfUs 0.27.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
 
 ## Choose an adapter
 
@@ -261,7 +261,7 @@ The following stopped-state vectors are exact JSON results. Stop, close or logou
 
 - `network.statistics` counts distinct connected identities and disconnected explicit retry targets. Decimal strings count newly stored remote blocks, submitted block replies and successful local gossip publications, incoming and submitted application payload bytes and scheduled maintenance dials for retry targets. Byte counts include inventory packets and received duplicates. They exclude transport overhead and per-recipient gossip fanout. Submission cannot confirm delivery. The most recent failure persists until stop. Its category is null, dial, request, timeout or sync.
 - `network.peers` returns the union of connected identities and explicit retry targets. Each item has a base58 transport `id`, a boolean `connected` and a boolean `pinned`. No address or message identity is included. A transport identifier is linkable. Avoid diagnostic logging.
-- `sync.status` reports a boolean listener flag, the number of peers with outstanding pulls and nullable decimal Unix seconds in UTC for the last completed peer inventory. A zero active count does not guarantee current history.
+- `sync.status` reports a boolean listener flag, the number of peers with outstanding pulls and nullable decimal Unix seconds in UTC for the last completed peer inventory. A zero active count does not guarantee current history. Since application 0.27.0 a [short probe](adr/0029-inventory.md) does not update lastSuccess.
 
 Separate calls may observe different instants. Rust and the typed Messenger bridge can read all three at once with `network_activity`. See the [independent process checks](../interop/client-api.test.mjs).
 

@@ -192,6 +192,8 @@ struct Server {
     swarm: Swarm<Behaviour>,
     /// Lifetime counters without archived identities or addresses.
     metrics: activity::Activity,
+    /// First-page digest and consecutive skipped tails per live peer.
+    heads: HashMap<PeerId, (blake3::Hash, u8)>,
     active: HashMap<PeerId, (rr::OutboundRequestId, Pull)>,
     console: bool,
 }
@@ -210,6 +212,7 @@ impl Server {
     /// For `replica` publish the cleanup counters in `stats` and reset comparison state in place.
     fn history_changed(&mut self, stats: Cleanup, replica: &Replica) {
         self.active.clear();
+        self.heads.clear();
         println!(
             "history={} removed={} preserved={}",
             replica.history(),
@@ -258,12 +261,29 @@ impl Server {
         if self.take(peer, id).is_none() {
             return false;
         }
+        self.heads.remove(&peer);
         let timeout = matches!(error, rr::OutboundFailure::Timeout);
         self.metrics.statistics.last_error = Some(if timeout { "timeout" } else { "request" });
         timeout
             && pins
                 .iter()
                 .any(|addr| addr.iter().last() == Some(Protocol::P2p(peer)))
+    }
+
+    /// Remember the verified first `page` from `peer`. Return true only if
+    /// `next` continues an unchanged inventory and fewer than five tails were skipped.
+    fn defer_tail(&mut self, peer: PeerId, page: &[u8], next: &[u8]) -> bool {
+        let digest = blake3::hash(page);
+        if next.first() == Some(&0)
+            && let Some((previous, skipped)) = self.heads.get_mut(&peer)
+            && *previous == digest
+            && *skipped < 5
+        {
+            *skipped += 1;
+            return true;
+        }
+        self.heads.insert(peer, (digest, 0));
+        false
     }
 
     /// Serve requests and progress each inbound page independently.
@@ -303,15 +323,27 @@ impl Server {
                     self.metrics.statistics.received_bytes += response.len() as u64;
                     if let Some(mut pull) = self.take(peer, request_id) {
                         let before = replica.count();
+                        let initial = response.first() == Some(&2) && pull.request() == [0];
+                        if response == [4] {
+                            self.heads.remove(&peer);
+                        }
                         match pull.advance(&response, replica, now()) {
-                            Ok(Some(bytes)) => self.send(peer, bytes, pull),
+                            Ok(Some(bytes)) => {
+                                if !initial || !self.defer_tail(peer, &response, &bytes) {
+                                    self.send(peer, bytes, pull);
+                                }
+                            }
                             Ok(None) => {
+                                if initial {
+                                    self.heads.remove(&peer);
+                                }
                                 self.metrics.sync.last_success = Some(now());
                                 if self.console {
                                     println!("synced");
                                 }
                             }
                             Err(_) => {
+                                self.heads.remove(&peer);
                                 self.metrics.statistics.last_error = Some("sync");
                                 if self.console {
                                     eprintln!("sync rejected");
@@ -400,6 +432,7 @@ impl Server {
                 ..
             } => {
                 self.active.remove(&peer_id);
+                self.heads.remove(&peer_id);
             }
             SwarmEvent::Behaviour(BehaviourEvent::Identify(event)) => drop(event),
             SwarmEvent::Behaviour(BehaviourEvent::Routes(event)) => {
@@ -554,6 +587,7 @@ pub async fn serve(root: &Path, args: &[OsString]) -> Result<(), Failure> {
         console: true,
         swarm,
         nearby: HashMap::new(),
+        heads: HashMap::new(),
         active: HashMap::new(),
         metrics: activity::Activity::default(),
     };
@@ -597,6 +631,78 @@ pub async fn serve(root: &Path, args: &[OsString]) -> Result<(), Failure> {
 mod tests {
     use super::*;
 
+    /// Feed an authenticated peer's response into the live adapter for each
+    /// outstanding request from `server` to `peer`, reading `source` into `local`.
+    /// Return the number of exchanges or a fixture failure.
+    fn compare(
+        server: &mut Server,
+        peer: PeerId,
+        source: &Replica,
+        local: &mut Replica,
+    ) -> Result<usize, Failure> {
+        server.refresh(peer);
+        let mut count = 0;
+        while let Some((request_id, pull)) = server.active.get(&peer) {
+            let response = source.answer(&pull.request())?;
+            let request_id = *request_id;
+            server.exchange(
+                local,
+                rr::Event::Message {
+                    peer,
+                    connection_id: libp2p::swarm::ConnectionId::new_unchecked(1),
+                    message: rr::Message::Response {
+                        request_id,
+                        response,
+                    },
+                },
+                &[],
+            );
+            count += 1;
+            assert!(count < 50);
+        }
+        Ok(count)
+    }
+
+    /// Check that five short probes cannot hide an older arrival indefinitely.
+    /// Return any fixture error after checking new heads and late backfill.
+    #[tokio::test]
+    async fn bounded_idle_comparisons() -> Result<(), Failure> {
+        use lotsofus_core::Device;
+        let left = tempfile::tempdir()?;
+        let right = tempfile::tempdir()?;
+        let mut source = Replica::new(DiskArchive::open(left.path())?);
+        let mut local = Replica::new(DiskArchive::open(right.path())?);
+        let (mut owner, _) = Device::register("A")?;
+        let (mut second, _) = Device::register("B")?;
+        for n in 2..=18 {
+            source.accept(&owner.send(&second.contact(), n, b"test")?, 100)?;
+        }
+        let peer = PeerId::random();
+        let mut server = Server {
+            swarm: build(false)?,
+            console: false,
+            nearby: HashMap::new(),
+            heads: HashMap::new(),
+            active: HashMap::new(),
+            metrics: activity::Activity::default(),
+        };
+        assert_eq!(compare(&mut server, peer, &source, &mut local)?, 19);
+        source.accept(&second.send(&owner.contact(), 1, b"old")?, 100)?;
+        for _ in 0..5 {
+            assert_eq!(compare(&mut server, peer, &source, &mut local)?, 1);
+            assert_eq!(local.count(), 17);
+        }
+        assert_eq!(compare(&mut server, peer, &source, &mut local)?, 3);
+        assert_eq!(local.count(), 18);
+        source.accept(&owner.send(&second.contact(), 19, b"new")?, 100)?;
+        assert_eq!(compare(&mut server, peer, &source, &mut local)?, 3);
+        assert_eq!(local.count(), 19);
+        assert_eq!(compare(&mut server, peer, &source, &mut local)?, 1);
+        server.history_changed(Cleanup::default(), &local);
+        assert_eq!(compare(&mut server, peer, &source, &mut local)?, 2);
+        Ok(())
+    }
+
     /// Check that only a current timeout for a pinned peer can retire its path.
     /// Return setup errors or success after checking stale failures and one-shot dials.
     #[tokio::test]
@@ -605,6 +711,7 @@ mod tests {
             swarm: build(false)?,
             console: false,
             nearby: HashMap::new(),
+            heads: HashMap::new(),
             active: HashMap::new(),
             metrics: activity::Activity::default(),
         };
@@ -643,6 +750,7 @@ mod tests {
             swarm: build(false)?,
             console: true,
             nearby: HashMap::new(),
+            heads: HashMap::new(),
             active: HashMap::new(),
             metrics: activity::Activity::default(),
         };
