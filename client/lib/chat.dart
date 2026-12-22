@@ -9,6 +9,7 @@ import 'message_search.dart';
 import 'foreground_timer.dart';
 import 'invitation.dart';
 import 'network_activity.dart';
+import 'peer_exchange.dart';
 import 'l10n/generated/strings.dart';
 
 /// Return a short visual reference to [id]. Verification always uses the complete account ID.
@@ -814,6 +815,32 @@ class _ThreadState extends State<_Thread> with _LiveArchive<_Thread> {
     }
   }
 
+  /// Insert a reviewed route invitation from [book] using [session] into an empty
+  /// draft. Complete without sending or overwriting any draft restored during review.
+  Future<void> _shareRoutes(
+    TrustedPeerSession book,
+    InvitationSession session,
+  ) async {
+    if (_draft.text.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Finish your draft before inserting an invitation.'),
+        ),
+      );
+      return;
+    }
+    final text = await composeRoutes(context, book, session);
+    if (!mounted ||
+        text == null ||
+        _draft.text.isNotEmpty ||
+        _busy ||
+        _blocked) {
+      return;
+    }
+    _draft.text = text;
+    _writer?.changed(text);
+  }
+
   /// Build a reversed list, delivery status and keyboard-aware composer in [context].
   @override
   Widget build(BuildContext context) {
@@ -825,6 +852,19 @@ class _ThreadState extends State<_Thread> with _LiveArchive<_Thread> {
       appBar: AppBar(
         title: Text(peer.nickname ?? _short(peer.accountId)),
         actions: [
+          if (card != null &&
+              widget.session is TrustedPeerSession &&
+              widget.session is InvitationSession)
+            IconButton(
+              tooltip: 'Share peer addresses',
+              onPressed: _busy || _blocked
+                  ? null
+                  : () => _shareRoutes(
+                      widget.session as TrustedPeerSession,
+                      widget.session as InvitationSession,
+                    ),
+              icon: const Icon(Icons.share_outlined),
+            ),
           if (widget.session case final SearchSession search)
             IconButton(
               tooltip: t.searchMessages,
@@ -1029,6 +1069,19 @@ class _Bubble extends StatelessWidget {
                   : _when(context, item.timestamp),
               style: theme.textTheme.labelSmall?.copyWith(color: ink),
             ),
+            if (!out &&
+                item.text.startsWith('lots:1:') &&
+                session is InvitationSession &&
+                session is TrustedPeerSession)
+              TextButton(
+                onPressed: () => reviewRoutes(
+                  context,
+                  item,
+                  session as TrustedPeerSession,
+                  session as InvitationSession,
+                ),
+                child: const Text('Review addresses'),
+              ),
             if (session case final PortableSession active)
               TextButton.icon(
                 onPressed: () => _download(context, active),

@@ -170,6 +170,8 @@ For QR exchange encode the same unmodified ASCII bytes in a single QR Code symbo
 
 The card signature covers the device binding only. The optional peer addresses are independent hints and can be altered in transit. Confirm them separately. A nickname, password or recovery phrase has no field here. For clients without this capability share the existing bare card.
 
+In a direct conversation a sender may share an entire invitation as ordinary encrypted text. Use only a reviewed subset of saved addresses. Limit this representation to 1024 ASCII bytes for text senders. An older client can display the text as usual. On receipt, validate the entire invitation and require its account ID to equal the authenticated incoming sender before offering to import any routes. Display distinct new suggestions unselected, explain the exposure and require a second decision before dialing. Never treat a transport pin as proof of the contact identity.
+
 For the reference vector in [vectors.json](../interop/vectors.json), concatenate `lots:1:` and `bobCardHex` literally. The result is 329 ASCII bytes. Expect `bobId`, the unchanged card and an empty array of peers. Appending a trailing pipe must fail. The [independent process tests](../interop/client-api.test.mjs) also cover a fresh journal and one ephemeral pinned endpoint.
 
 For a transport change, clients supporting `network.refresh` may send an empty object to a running native session. No network identifiers enter the request or the wire protocol. See the [API](API.md) for scheduling and failure handling.
@@ -180,4 +182,4 @@ For a local reading conformance check, import two incoming messages, mark only t
 
 For [drafts and local search](API.md#drafts-and-retained-search), round-trip a Unicode draft, reopen the same device, then clear it with an empty string. Searching for `SAMPLE` should return a retained message containing `sample` without changing the unread count. These operations have no wire representation.
 
-Version incompatible changes under [ADR 0003](adr/0003-independent-clients.md). Application 0.41.0, Client API 1.17.0, block 0x02, binding 0x01 and segment 0x01 evolve separately. Use test data only. Possession of the phrase gives access to available history.
+Version incompatible changes under [ADR 0003](adr/0003-independent-clients.md). Application 0.42.0, Client API 1.17.0, block 0x02, binding 0x01 and segment 0x01 evolve separately. Use test data only. Possession of the phrase gives access to available history.

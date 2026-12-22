@@ -8,7 +8,7 @@ For a peer configured with `--peer` or `peer=ADDRESS`, a timed-out inventory or 
 
 Repeat `--peer` or `peer=ADDRESS` with different routes ending in the same transport ID to enable [fallback](../docs/adr/0031-routes.md). No public address directory is consulted.
 
-The 0.41.0 node streams LOT frames when rebuilding its index and checking old parts before removal. Run `lotsofus-node --archive-check DIR` with the node stopped to verify a local archive. Peak memory depends on record count, journal count and the active workload. See [memory checks](../QUALITY.md#archive-memory-checks).
+The 0.42.0 node streams LOT frames when rebuilding its index and checking old parts before removal. Run `lotsofus-node --archive-check DIR` with the node stopped to verify a local archive. Peak memory depends on record count, journal count and the active workload. See [memory checks](../QUALITY.md#archive-memory-checks).
 
 After a storage failure, stop the node, free space outside the archive and restart it. Inventory requests fail while a write is uncertain. Keep suspect files for diagnosis. See [LOT recovery](../docs/LOT.md#verification-and-recovery).
 

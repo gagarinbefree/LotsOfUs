@@ -594,6 +594,14 @@ test('Network exchanges offline and live records between API processes', {timeou
     assert.equal(await b.call('network.dial', {address}), true);
     await eventually(async () => (await b.call('messages.list', {accountId:alice.accountId}))[0]?.text === 'offline');
     assert.equal((await a.call('network.status')).peers, 1);
+    const offer = await b.call('contacts.createInvitation',{peers:[address]});
+    const note = await b.call('messages.send',{...await a.call('account.getContactCard'), text:offer.text});
+    await eventually(async () => (await a.call('messages.list',{accountId:bob.accountId})).some(row => row.cursor === note.cursor));
+    const received = await a.call('messages.read',{journalId:note.journalId,number:note.number});
+    const inspected = await a.call('contacts.previewInvitation',{text:received.text});
+    assert.ok(inspected.accountId === received.accountId && inspected.accountId === bob.accountId);
+    assert.deepEqual(inspected.peers,[address]);
+    assert.deepEqual(await a.call('network.savedPeers'),[]);
     const reply = await b.call('messages.send', {...await a.call('account.getContactCard'), text:'reply'});
     // Equal timestamps and sequence numbers are ordered by journal, not arrival.
     await eventually(async () => (await a.call('messages.list', {accountId:bob.accountId})).some(
@@ -609,11 +617,13 @@ test('Network exchanges offline and live records between API processes', {timeou
     assert.equal(await b.call('network.bootstrap', {...request,peers:Array(33).fill(address)}), 'INVALID_ADDRESS');
     assert.equal((await b.call('network.status')).running, false);
     assert.equal((await b.call('network.bootstrap', request)).running, true);
-    await eventually(async () => (await b.call('messages.list', {accountId:alice.accountId}))[0]?.text === 'catch up');
+    // The reply and catch-up can share both the timestamp and sequence number.
+    await eventually(async () => (await b.call('messages.list', {accountId:alice.accountId})).some(row => row.text === 'catch up'));
+    assert.equal((await b.call('messages.list',{accountId:alice.accountId})).length,4);
     await b.call('archive.close');
     assert.equal(await b.call('network.status'), 'ARCHIVE_CLOSED');
     await a.call('account.logout');
-    assert.equal((await b.call('archive.open', {root:join(root,'a')})).indexed, '3');
+    assert.equal((await b.call('archive.open', {root:join(root,'a')})).indexed, '4');
   } finally {
     await a.call('account.logout');
     await b.call('account.logout');

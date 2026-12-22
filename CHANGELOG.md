@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.42.0. Peer address exchange in encrypted conversations
+
+- **Share peer addresses.** In a native chat, start with an empty draft. Choose up to three saved addresses and tap Insert invitation. Check the draft before sending. The recipient can select Review addresses and save verified suggestions while offline. Saving resets automatic startup. An address can reveal a private network location.
+- Use `contacts.createInvitation` with selected pins and `messages.send` for [in-chat exchange](docs/CLIENTS.md). Compare `contacts.previewInvitation` with the authenticated sender before offering `network.setSavedPeers`. No network or format change is required.
+
 ## 0.41.0. Optional connection on launch
 
 - **Connect on launch.** In Peer network, stop the listener, save verified addresses and select Connect on launch. Review the list and choose Allow. Peers can observe subsequent launches. Stop ends the current session. Choose Disable automatic startup while stopped to revoke permission. Saving a new list also disables it.

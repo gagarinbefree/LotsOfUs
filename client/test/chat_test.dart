@@ -206,10 +206,39 @@ final class _WatchingChat extends _Chat implements ArchiveSession {
 }
 
 /// Provide an offline invitation with one untrusted route for widget checks.
-final class _Inviting extends _Chat implements InvitationSession {
+final class _Inviting extends _Chat
+    implements InvitationSession, TrustedPeerSession {
+  /// Only explicitly reviewed endpoints enter this test book.
+  List<String> book = ['first address', 'second address'];
+
+  /// Return the current saved addresses without starting a network.
+  @override
+  Future<List<String>> savedPeers() async => book;
+
+  /// Replace test addresses with [peers] and return the new book.
+  @override
+  Future<List<String>> setSavedPeers(List<String> peers) async => book = peers;
+
+  /// Simulate a forwarded invitation belonging to another sender.
+  bool foreign = false;
+
+  /// Record the routes placed in an invitation.
+  List<String> shared = [];
+
+  /// Return a synthetic invitation for [account] below [before] and within [limit].
+  @override
+  Future<List<ChatMessage>> listMessages(
+    String account, {
+    String? before,
+    int limit = 20,
+  }) async => [_row(1, 'lots:1:sample')];
+
   /// Return a fixture for [peers] without starting networking.
   @override
-  Future<String> createInvitation(List<String> peers) async => 'lots:1:sample';
+  Future<String> createInvitation(List<String> peers) async {
+    shared = peers;
+    return 'lots:1:sample';
+  }
 
   /// Reject unknown [text] and return the validated public preview.
   @override
@@ -217,12 +246,61 @@ final class _Inviting extends _Chat implements InvitationSession {
     if (text != 'lots:1:sample') {
       throw const ArchiveException('INVALID_ADDRESS');
     }
-    return (card: 'sample', accountId: id, peers: ['test address']);
+    return (
+      card: 'sample',
+      accountId: foreign ? 'other' : id,
+      peers: ['test address'],
+    );
   }
 }
 
 /// Register widget scenarios for consent, retry, paging and composing.
 void main() {
+  // Use tester to require a choice on each side before any address leaves the device or enters the book.
+  testWidgets('Share reviewed addresses and inspect suggestions in chat', (
+    tester,
+  ) async {
+    final session = _Inviting()
+      ..saved = true
+      ..restored = false;
+    await _start(tester, session);
+    await _press(tester, 'Robin');
+    await tester.tap(find.byTooltip('Share peer addresses'));
+    await tester.pumpAndSettle();
+    await _press(tester, 'second address');
+    await _press(tester, 'Insert invitation');
+    expect(session.shared, ['second address']);
+    expect(session.writes, 0);
+    expect(find.text('lots:1:sample'), findsNWidgets(2));
+    await _press(tester, 'Review addresses');
+    await _press(tester, 'Cancel');
+    expect(session.book, hasLength(2));
+    await _press(tester, 'Review addresses');
+    await _press(tester, 'test address');
+    await _press(tester, 'Save selected');
+    expect(session.book, ['first address', 'second address', 'test address']);
+    expect(session.writes, 0);
+  });
+
+  // Protect existing drafts and reject invitations whose signed owner differs from the author.
+  testWidgets('Forwarded cards and existing drafts need manual action', (
+    tester,
+  ) async {
+    final session = _Inviting()
+      ..saved = true
+      ..foreign = true;
+    await _start(tester, session);
+    await _press(tester, 'Robin');
+    await tester.enterText(find.byType(TextField), 'pending');
+    await tester.tap(find.byTooltip('Share peer addresses'));
+    await tester.pumpAndSettle();
+    expect(find.text('pending'), findsOneWidget);
+    expect(session.shared, isEmpty);
+    await _press(tester, 'Review addresses');
+    expect(find.text('Save selected'), findsNothing);
+    expect(session.book, hasLength(2));
+  });
+
   // Use tester to reopen the same draft, find an older entry and confirm clearing after send.
   testWidgets('Saved drafts survive navigation and local search', (
     tester,
