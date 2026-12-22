@@ -4,6 +4,8 @@ import android.Manifest
 import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.Network
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
@@ -11,10 +13,40 @@ import android.view.WindowManager
 import io.crates.keyring.Keyring
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 
 /** Protect account setup and expose only local service controls to Flutter. */
 class MainActivity : FlutterActivity() {
+    private var observer: ConnectivityManager.NetworkCallback? = null
+
+    /** Stop listening for changes, including callbacks already queued on the UI thread. */
+    private fun stopWatching() {
+        val active = observer ?: return
+        observer = null
+        runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(active) }
+    }
+
+    /** Observe the default network for [events] without forwarding its identity or type. */
+    private fun watch(events: EventChannel.EventSink) {
+        stopWatching()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return
+        val manager = getSystemService(ConnectivityManager::class.java) ?: return
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            /** Forward a hint when [network] becomes the new default route. */
+            override fun onAvailable(network: Network) {
+                runOnUiThread { if (observer === this) events.success(true) }
+            }
+        }
+        observer = callback
+        try {
+            manager.registerDefaultNetworkCallback(callback)
+        } catch (_: RuntimeException) {
+            observer = null
+            events.endOfStream()
+        }
+    }
+
     /** Activity-local multicast reception for an active discovery listener. */
     private var multicast: WifiManager.MulticastLock? = null
 
@@ -49,6 +81,15 @@ class MainActivity : FlutterActivity() {
     /** Register privacy-preserving background controls on [flutterEngine]. */
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, "org.lotsofus/connectivity")
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                /** Start [events] for an account subscription. Ignore unused [arguments]. */
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink) = watch(events)
+
+                /** Release the callback on logout. Ignore unused [arguments]. */
+                override fun onCancel(arguments: Any?) = stopWatching()
+            })
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "org.lotsofus/sync")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -113,6 +154,7 @@ class MainActivity : FlutterActivity() {
 
     /** Stop the service when the Flutter activity and its account session go away. */
     override fun onDestroy() {
+        stopWatching()
         stopSync()
         multicastEnabled(false)
         super.onDestroy()

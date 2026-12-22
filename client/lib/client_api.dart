@@ -196,6 +196,12 @@ abstract interface class NetworkMonitor {
   Future<NetworkActivity> networkActivity();
 }
 
+/// Optional early retry for an existing network session.
+abstract interface class NetworkRefresh {
+  /// Complete when the listener accepts the hint or throw a fixed network error.
+  Future<void> refreshNetwork();
+}
+
 /// Optional Client API 1.5 capability for explicit session-scoped retries.
 abstract interface class ReconnectSession implements NetworkSession {
   /// Schedule [address] and retry this transport ID until the listener stops.

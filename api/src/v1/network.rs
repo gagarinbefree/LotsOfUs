@@ -85,6 +85,18 @@ impl Session {
         Ok(self.network_activity()?.sync)
     }
 
+    /// Request an early comparison and retry of existing routes after a network change.
+    /// Return success when queued or a closed, stopped or unavailable error.
+    pub fn refresh_network(&self) -> Result<(), NetworkError> {
+        self.archive
+            .as_ref()
+            .ok_or(NetworkError::Closed)?
+            .network
+            .as_ref()
+            .ok_or(NetworkError::Stopped)?
+            .refresh()
+    }
+
     /// Queue a dial to pinned `address`. Return success on scheduling or a fixed failure.
     pub fn dial(&self, address: &str) -> Result<(), NetworkError> {
         self.schedule(address, false)

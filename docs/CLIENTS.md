@@ -156,7 +156,7 @@ Run `node --test network.test.mjs` in interop with Cargo installed. With a one-d
 
 ## 10. Scope
 
-For the optional [Client API 1.12.0](API.md#local-messaging) text profile, use one raw UTF-8 message per block. The local composer accepts 1 to 1024 bytes with at least one non-whitespace character. The binary wire limit has not changed. The [independent exchange test](../interop/client-api.test.mjs) imports JavaScript records into the API and reads a new API record with the JavaScript codec. Local address books, recovery reservations and pagination cursors never enter a signed block.
+For the optional [Client API 1.13.0](API.md#local-messaging) text profile, use one raw UTF-8 message per block. The local composer accepts 1 to 1024 bytes with at least one non-whitespace character. The binary wire limit has not changed. The [independent exchange test](../interop/client-api.test.mjs) imports JavaScript records into the API and reads a new API record with the JavaScript codec. Local address books, recovery reservations and pagination cursors never enter a signed block.
 
 The [JavaScript reference](../interop/reference.mjs) uses two public identities, creates the first block and reads individual records. Positive and corruption tests do not constitute an audit or certification.
 
@@ -172,4 +172,6 @@ The card signature covers the device binding only. The optional peer addresses a
 
 For the reference vector in [vectors.json](../interop/vectors.json), concatenate `lots:1:` and `bobCardHex` literally. The result is 329 ASCII bytes. Expect `bobId`, the unchanged card and an empty array of peers. Appending a trailing pipe must fail. The [independent process tests](../interop/client-api.test.mjs) also cover a fresh journal and one ephemeral pinned endpoint.
 
-Version incompatible changes under [ADR 0003](adr/0003-independent-clients.md). Application 0.34.0, Client API 1.12.0, block 0x02, binding 0x01 and segment 0x01 evolve separately. Use test data only. Possession of the phrase gives access to available history.
+For a transport change, clients supporting `network.refresh` may send an empty object to a running native session. No network identifiers enter the request or the wire protocol. See the [API](API.md) for scheduling and failure handling.
+
+Version incompatible changes under [ADR 0003](adr/0003-independent-clients.md). Application 0.35.0, Client API 1.13.0, block 0x02, binding 0x01 and segment 0x01 evolve separately. Use test data only. Possession of the phrase gives access to available history.

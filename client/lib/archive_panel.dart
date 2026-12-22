@@ -9,6 +9,7 @@ import 'background.dart';
 import 'client_api.dart';
 import 'chat.dart';
 import 'network.dart';
+import 'network_changes.dart';
 import 'messenger.dart';
 import 'history.dart';
 import 'retrieve.dart';
@@ -55,10 +56,12 @@ class _ArchivePanelState extends State<ArchivePanel> {
 
   /// Optional service belongs to the archive, not the network settings route.
   BackgroundSync? _background;
+  NetworkChanges? _changes;
 
   /// Cancel the Android service before releasing the owning panel.
   @override
   void dispose() {
+    _changes?.dispose();
     _background?.dispose();
     super.dispose();
   }
@@ -71,6 +74,10 @@ class _ArchivePanelState extends State<ArchivePanel> {
     if (defaultTargetPlatform == TargetPlatform.android &&
         session is MessagingSession &&
         session is NetworkSession) {
+      if (session is NetworkRefresh) {
+        _changes = NetworkChanges.android(session as NetworkRefresh);
+      }
+
       _background = BackgroundSync(
         session,
         session as MessagingSession,

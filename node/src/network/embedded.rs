@@ -34,6 +34,7 @@ pub struct NetworkStatus {
 
 /// Only complete signed messages and control requests enter the background task.
 enum Command {
+    Refresh,
     Status(reply::Sender<NetworkStatus>),
     Activity(reply::Sender<super::activity::Activity>),
     Dial(Multiaddr, bool, reply::Sender<bool>),
@@ -218,6 +219,11 @@ impl Network {
             .map_err(|_| NetworkError::Unavailable)
     }
 
+    /// Queue a network change hint. Return success on acceptance or a fixed queue error.
+    pub fn refresh(&self) -> Result<(), NetworkError> {
+        self.send(Command::Refresh)
+    }
+
     /// Return a fresh snapshot or a bounded failure if the listener has stopped responding.
     pub fn status(&self) -> Result<NetworkStatus, NetworkError> {
         let (tx, rx) = reply::channel();
@@ -306,6 +312,7 @@ async fn run(
     let mut retry_reservation = false;
     let mut window = None;
     let mut pins = seeds;
+    let mut next_hint = tokio::time::Instant::now();
     if pins
         .iter()
         .any(|a| a.iter().last() == Some(Protocol::P2p(*server.swarm.local_peer_id())))
@@ -320,6 +327,14 @@ async fn run(
         tokio::select! {
             command=commands.recv()=>match command {
                 None=>return Ok(()),
+                Some(Command::Refresh)=>{
+                    let now = tokio::time::Instant::now();
+                    if now >= next_hint {
+                        next_hint = now + Duration::from_secs(2);
+                        server.tick(&pins);
+                    }
+                }
+
                 Some(Command::Activity(tx))=>{let _=tx.send(server.activity(&pins));}
                 Some(Command::Status(tx))=>{
                     let swarm=&server.swarm;

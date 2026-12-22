@@ -10,11 +10,13 @@ fn two_peers() -> Result<(), E> {
     let mut b = Session::register("B").map_err(|_| E::Unavailable)?;
     assert_eq!(a.start_network(None), Err(E::Closed));
     assert_eq!(a.stop_network(), Err(E::Closed));
+    assert_eq!(a.refresh_network(), Err(E::Closed));
     for (peer, name) in [(&mut a, "a"), (&mut b, "b")] {
         peer.confirm().map_err(|_| E::Unavailable)?;
         peer.open_archive(&dir.path().join(name))
             .map_err(|_| E::Unavailable)?;
         assert!(!peer.network_status()?.running);
+        assert_eq!(peer.refresh_network(), Err(E::Stopped));
         assert_eq!(peer.dial("unknown"), Err(E::Stopped));
     }
     for bad in [
@@ -45,6 +47,8 @@ fn two_peers() -> Result<(), E> {
     b.connect(addr)?;
     b.connect(addr)?;
     for expected in [1, 2] {
+        b.refresh_network()?;
+        b.refresh_network()?;
         if expected == 2 {
             a.send_message(&card, "online", None)
                 .map_err(|_| E::Unavailable)?;

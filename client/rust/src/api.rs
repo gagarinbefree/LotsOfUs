@@ -518,6 +518,11 @@ impl Enrollment {
         })
     }
 
+    /// Queue a change hint for the active listener. Return success or a fixed failure.
+    pub fn refresh_network(&self) -> Result<(), String> {
+        self.session.refresh_network().map_err(network_error)
+    }
+
     /// Return listener state and connected count, or a fixed failure.
     pub fn network_status(&self) -> Result<NetworkView, String> {
         self.session

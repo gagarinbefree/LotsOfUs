@@ -1,6 +1,6 @@
 # LotsOfUs roadmap
 
-LotsOfUs 0.34.0 uses [Client API 1.12.0](docs/API.md). Browser sessions remain temporary.
+LotsOfUs 0.35.0 uses [Client API 1.13.0](docs/API.md). Browser sessions remain temporary.
 
 ## Priorities after 0.30.0
 
@@ -14,7 +14,7 @@ The table tracks delivery against the agreed plan. Rows without an implementatio
 | 0.32.0, implemented | Scan the same invitation as a QR code. | Scanning and pasting yield identical previews. Denying camera access leaves paste available. Exclude credentials and recovery words. |
 | 0.33.0, implemented | Start a conversation on shared Wi-Fi without Internet access. | With consent on both devices, exchange messages on an isolated LAN without a public server. Explain when local discovery is unavailable and offer manual connection. |
 | 0.34.0, implemented | Reconnect to approved peers without retyping addresses. | Offer a reviewed startup list and a single start action. Retry unavailable peers during the session. Stop cancels retries and reopening stays offline by default. |
-| 0.35.0 | Keep chatting through a network change. | Switch between Wi-Fi, offline mode and mobile data. Preserve drafts and reading position, resume authorized connections and verify each signed record appears once. |
+| 0.35.0, implemented | Keep chatting through a network change. | Switch between Wi-Fi, offline mode and mobile data. Preserve drafts and reading position, resume authorized connections and verify each signed record appears once. |
 | 0.36.0 | Recover when a direct route fails. | Show the active route and try approved alternatives. Test a blocked direct path, a separately authorized relay and rejection of an unexpected peer identity. |
 | 0.37.0 | Know what happened to an offline message. | Distinguish local saving, waiting for a peer and synchronization activity. Never infer recipient delivery from a connection or a comparison. |
 | 0.38.0 | Find unread conversations after reconnecting. | Count newly readable incoming messages once. Preserve local reading progress across restart and duplicate imports. |

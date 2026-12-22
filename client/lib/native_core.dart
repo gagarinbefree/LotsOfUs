@@ -98,6 +98,7 @@ final class _NativeSession
         InvitationSession,
         HistorySession,
         NetworkMonitor,
+        NetworkRefresh,
         TrustedPeerSession,
         RelaySession {
   /// Take ownership of the native [_session] until this route is disposed.
@@ -284,6 +285,12 @@ final class _NativeSession
           .map((p) => (id: p.id, connected: p.connected, pinned: p.pinned))
           .toList(),
     );
+  }
+
+  /// Complete after queuing a connectivity hint or throw a fixed network error.
+  @override
+  Future<void> refreshNetwork() async {
+    await _archive(_session.refreshNetwork());
   }
 
   /// Return the latest listener and transport state.

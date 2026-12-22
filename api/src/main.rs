@@ -32,6 +32,7 @@ const METHODS: &[&str] = &[
     "network.dial",
     "network.connect",
     "network.status",
+    "network.refresh",
     "contacts.createInvitation",
     "contacts.previewInvitation",
     "network.savedPeers",
@@ -278,6 +279,7 @@ fn dispatch(session: &mut Option<Session>, method: &str, params: Value) -> Resul
         | "network.connect"
         | "network.dial"
         | "network.status"
+        | "network.refresh"
         | "network.stop"
         | "network.statistics"
         | "network.peers"
@@ -482,6 +484,8 @@ fn networking(session: &mut Session, method: &str, mut params: Value) -> Result<
         "network.dial" => session
             .dial(&argument(params, "address")?)
             .map(|()| Value::Bool(true)),
+        "network.refresh" if params == json!({}) => session.refresh_network().map(|()| Value::Bool(true)),
+
         "network.stop" if params == json!({}) => session.stop_network().map(|()| Value::Bool(true)),
         "network.relay" => {
             let listen = optional(&mut params, "listen")?;

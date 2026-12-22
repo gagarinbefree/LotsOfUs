@@ -153,6 +153,10 @@ abstract class Enrollment implements RustOpaqueInterface {
     required String number,
   });
 
+  /// Queue a change hint for the active listener. Return success or a fixed failure.
+  /// Network operations use only the public session API.
+  Future<void> refreshNetwork();
+
   /// Bind `listen` and request relay service at pinned `address`.
   /// Return the local snapshot or a fixed failure without secret diagnostics.
   /// Network operations use only the public session API.

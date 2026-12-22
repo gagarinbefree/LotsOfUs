@@ -1,6 +1,6 @@
-# LotsOfUs Client API 1.12.0
+# LotsOfUs Client API 1.13.0
 
-LotsOfUs 0.34.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
+LotsOfUs 0.35.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
 
 ## Choose an adapter
 
@@ -90,6 +90,7 @@ Both public identifiers encode 32 bytes as 64 lowercase hexadecimal characters. 
 | `sync.status` | None | Current comparison progress | `sync_status` |
 | `network.status` | None | `running`, `addresses` and `peers` | `network_status` |
 | `network.dial` | `address` with peer ID | `true` when scheduled | `dial` |
+| `network.refresh` | None | `true` when a change hint is queued | `refresh_network` |
 | `network.stop` | None | `true` after shutdown. Archive remains open | `stop_network` |
 | `network.connect` | `address` with peer ID | `true` when scheduled with retry until stop | `connect` |
 | `history.get` | None | Local `days` as a string | `history` |
@@ -108,6 +109,8 @@ Version lookup, discovery, preview and record inspection work with or without a 
 ### Retrieval on a clean device
 
 Call `account.restore` locally and check the returned account ID. Open a new directory with `archive.open`. Apply the chosen `history.set` window before networking. After explicit consent call `network.bootstrap` with `discover: false` and a pinned endpoint in `peers`, or use `network.connect` on a running listener. Never send the words to the remote peer.
+
+Native API 1.13 adds optional `network.refresh` (Dart `NetworkRefresh`). Send an empty object after a network becomes available. Reject extra parameters. Return `true` for queue acceptance only. A missing archive, stopped listener or busy worker returns the same errors as `network.connect`. Within two seconds of an accepted tick the worker may ignore further hints. This does not start a listener, introduce a route, retry a one-shot dial or replace an in-flight comparison. Check capabilities before use. Clients without hints retain periodic retries.
 
 Poll `archive.status` for the total block count. Count entries with a non-null timestamp in `conversations.list` to report readable threads. Use `messages.list` to page through each thread. Do not treat an unchanged count or an empty result as proof of completion. Closing the progress view need not stop replication. Expose `network.stop` to disconnect.
 

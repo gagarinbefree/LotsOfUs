@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.35.0. Retry on network changes
+
+- **Changing networks on Android.** When a default network becomes available or Messenger returns to the foreground, an active listener checks its existing routes again. Keep typing or reading while offline. A stopped listener stays stopped. Reconnection depends on a reachable peer with the same transport identity.
+- Native clients can send `network.refresh` with `{}` after a connectivity change. The worker coalesces hints, keeps active pulls and leaves the ten-second retry timer in place.
+
 ## 0.34.0. Reviewed startup peers
 
 - **Reconnect to saved peers.** Choose Review saved peers in Peer network. Deselect any addresses you want to skip, then choose Start selected. The saved list stays intact. Stop network ends retries. Reopening the app leaves networking off.
