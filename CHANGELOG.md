@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.50.0. Public alpha test preparation
+
+- **Testing the alpha.** Use disposable accounts only. Read the [alpha guide](docs/ALPHA.md) before installing or upgrading. It explains how to check the packages, test recovery and report failures without sharing private data.
+- With Python 3.11 or later, run `python -B tools/verify_packages.py DOWNLOAD_DIRECTORY` on all four downloads. Integrity checks cover the release manifest and platform packages. Group screens have a 95% line coverage gate.
+
 ## 0.49.0. Targeted archive reads and quiet peer checks
 
 - **Quiet connections.** Repeated checks of an unchanged small archive use fewer requests. If a live announcement is lost, the next check can take up to 20 seconds on a healthy idle connection. Direct chats skip unrelated records when loading history.

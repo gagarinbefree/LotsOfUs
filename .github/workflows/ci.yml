@@ -44,6 +44,9 @@ jobs:
       - name: Test build reports and coverage thresholds
         shell: pwsh
         run: ./tools/ci/test.ps1
+      - name: Test release package verifier
+        run: python3 -B tools/test_verify_packages.py
+
       - name: Verify release documents and versions
         id: versions
         shell: pwsh
@@ -470,9 +473,11 @@ jobs:
             exit 0
           fi
           assets=(LotsOfUs-Android.apk LotsOfUs-Windows-x64.zip LotsOfUs-Linux-x64.tar.gz)
+          unzip -tq LotsOfUs-Android.apk
           unzip -tq LotsOfUs-Windows-x64.zip
-          tar -tzf LotsOfUs-Linux-x64.tar.gz
+          test "$(tar -tzf LotsOfUs-Linux-x64.tar.gz | LC_ALL=C sort)" = "$(printf '%s\n' lotsofus-api lotsofus-node)"
           sha256sum "${assets[@]}" > SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
           notes="Try [Flutter Web](https://gagarinbefree.github.io/LotsOfUs/) or download a package below. Use disposable test accounts. See the [release notes](https://github.com/$GH_REPO/blob/$tag/CHANGELOG.md) for changes and limitations."
           gh release create "$tag" "${assets[@]}" SHA256SUMS.txt --draft --target "$GITHUB_SHA" --title "LotsOfUs $tag" --notes "$notes" --generate-notes
           gh release edit "$tag" --draft=false --latest

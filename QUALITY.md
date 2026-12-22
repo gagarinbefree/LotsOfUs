@@ -1,5 +1,7 @@
 # LotsOfUs quality standards
 
+Use the [alpha acceptance checklist](docs/ALPHA.md) for release qualification. Run `python -B tools/test_verify_packages.py` to validate rejection of broken or incomplete distributions. Flutter group coverage must reach 95%.
+
 TDD, SOLID, Material 3 and static analysis for Dart and Rust are required. These rules cover protocol 0.2, LOT v1, P2P v1 and Client API v1. The [CI workflow](.github/workflows/ci.yml) defines automated checks for implemented components. See [README](README.md) for local setup. Add separate checks as new components arrive.
 
 ## GitHub Actions

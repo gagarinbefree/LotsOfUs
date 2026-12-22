@@ -46,6 +46,7 @@ $limits = if ($Suite -eq 'Rust') {
         'lib/device.dart' = 95
         'lib/archive_panel.dart' = 95
         'lib/chat.dart' = 95
+        'lib/groups.dart' = 95
         'lib/portable_home.dart' = 95
         'lib/network.dart' = 95
         'lib/background.dart' = 95

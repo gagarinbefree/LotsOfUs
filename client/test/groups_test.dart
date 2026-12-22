@@ -13,6 +13,7 @@ final class _Session extends Fake implements GroupSession {
   final saved = <ChatGroup>[];
   int sends = 0;
   bool uncertain = false;
+  bool restored = false;
 
   /// Return the local roster list.
   @override
@@ -60,6 +61,9 @@ final class _Session extends Fake implements GroupSession {
     String? nickname,
   }) async {
     sends++;
+    if (restored && nickname == null) {
+      throw const ArchiveException('INVALID_NICKNAME');
+    }
     if (uncertain) throw const ArchiveException('ARCHIVE_UNAVAILABLE');
     if (text.isEmpty) throw const ArchiveException('INVALID_TEXT');
     saved.add(group);
@@ -75,6 +79,36 @@ Future<void> _tap(WidgetTester tester, String label) async {
 
 /// Exercise explicit membership, separate sending and failure handling.
 void main() {
+  // Use tester to exercise a recovered group that needs a fresh public nickname.
+  testWidgets(
+    'Restored group checks recipients and keeps the message until commit',
+    (tester) async {
+      final session = _Session()..restored = true;
+      session.saved.add((
+        name: 'Trip',
+        members: ['a' * 64, 'b' * 64, 'c' * 64],
+      ));
+      await tester.pumpWidget(MaterialApp(home: GroupsPage(session: session)));
+      await tester.pumpAndSettle();
+      await _tap(tester, 'Trip');
+      await _tap(tester, 'Members (3)');
+      await _tap(tester, 'Close');
+      expect(
+        tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        isNull,
+      );
+      await _tap(tester, 'Members (3)');
+      await _tap(tester, 'Confirm recipients');
+      await tester.enterText(find.byType(TextField), 'example');
+      await _tap(tester, 'Send');
+      expect(find.text('example'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).first, '雪');
+      await _tap(tester, 'Send');
+      expect(find.text('example'), findsNothing);
+      expect(session.sends, 2);
+    },
+  );
+
   // Use tester to create a named group and verify the full sorted roster before sending.
   testWidgets('Only saved contacts may enter a group', (tester) async {
     final session = _Session();
@@ -88,6 +122,8 @@ void main() {
       tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
       isNull,
     );
+    await _tap(tester, 'a');
+    await _tap(tester, 'a');
     await _tap(tester, 'b');
     await _tap(tester, 'Review group');
     expect(session.sends, 0);
