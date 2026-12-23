@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.60.0. Public beta preparation
+
+- **Testing the beta candidate.** Follow the [beta checklist](docs/BETA.md) with disposable accounts. Confirm the package hashes, test recovery into an empty archive and check which data stays local. Avoid sensitive conversations. Physical power consumption and public NAT reachability need separate evaluation.
+- The release verifier now checks for unsafe archive paths, links, duplicate targets and common private files. A separate recovery test checks that signed confirmations and groups survive replication while drafts and saved routes stay local.
+
 ## 0.59.0. Lower idle polling and bounded cached pages
 
 - **Android idle mode.** With background sync enabled, an unchanged archive can take up to a minute between notification checks. Activity and returning to the app restore five-second checks. At the newest position, pausing or memory pressure releases older chat pages. Load them again from local history. Drafts and retained LOT files stay intact.

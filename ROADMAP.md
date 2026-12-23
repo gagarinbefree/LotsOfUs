@@ -1,6 +1,6 @@
 # LotsOfUs roadmap
 
-LotsOfUs 0.59.0 uses [Client API 1.23.0](docs/API.md). Browser sessions remain temporary.
+LotsOfUs 0.60.0 uses [Client API 1.23.0](docs/API.md). Browser sessions remain temporary.
 
 ## From alpha to beta
 
@@ -15,7 +15,7 @@ LotsOfUs 0.59.0 uses [Client API 1.23.0](docs/API.md). Browser sessions remain t
 | 0.57.0, implemented | Group activity | Refresh history, notify privately, preserve drafts and track unread messages. |
 | 0.58.0, implemented | Delivery receipts | Distinguish local writes from authenticated recipient acknowledgement. |
 | 0.59.0, implemented | Android resource use | Measure idle work and bound retained data while preserving catch-up. |
-| 0.60.0 | Public beta preparation | Repeat recovery, interoperability, fault, load and release checks. Document limitations. |
+| 0.60.0, implemented | Public beta preparation | Repeat recovery, interoperability, fault, load and release checks. Document limitations. |
 
 ## Network autonomy and everyday messaging
 

@@ -666,6 +666,55 @@ test('Relay transports authenticated messages and upgrades the path', {timeout: 
   }
 });
 
+/** Recover direct receipts and group history in test context t without copying local state. */
+test('Beta recovery separates replicated activity from device-only settings',{timeout:90000},async t=>{
+  const root=await mkdtemp(join(tmpdir(),'lots-beta-'));
+  const owner=await connect(t), other=await connect(t), third=await connect(t), fresh=await connect(t);
+  try{
+    const members=[],cards=[];
+    let words,originalJournal;
+    for(const [client,name] of [[owner,'A'],[other,'B'],[third,'C']]){
+      const identity=await client.call('account.register',{nickname:name});
+      members.push(identity.accountId);
+      if(client===owner)originalJournal=identity.journalId;
+      if(client===owner)({words}=await client.call('account.getRecoveryPhrase'));
+      await client.call('account.confirmRecoveryPhrase');
+      await client.call('archive.open',{root:join(root,name)});
+      cards.push((await client.call('account.getContactCard')).card);
+    }
+    const [accountId,remoteId]=members;
+    for(const card of cards.slice(1))await owner.call('contacts.verifyCard',{card,save:'true'});
+    await other.call('contacts.verifyCard',{card:cards[0],save:'true'});
+    const {addresses:[endpoint]}=await other.call('network.start');
+    assert.ok((await owner.call('network.setSavedPeers',{peers:[endpoint]}))[0]===endpoint);
+    await owner.call('network.bootstrap',{discover:false,peers:[endpoint]});
+    const direct=await owner.call('messages.send',{card:cards[1],text:'sample'});
+    await eventually(async()=>(await other.call('archive.status')).indexed==='1');
+    assert.equal(await other.call('messages.acknowledge',{cursor:direct.cursor}),true);
+    const group={name:'Trial',members:members.sort()};
+    assert.equal(await owner.call('groups.send',{...group,text:'group'}),2);
+    await eventually(async()=>(await other.call('archive.status')).indexed==='4');
+    const [copy]=await other.call('groups.messages',group);
+    assert.equal(await other.call('messages.acknowledge',{cursor:copy.cursor}),'INVALID_PARAMS');
+    const [activity]=await owner.call('groups.activity');
+    const slot={accountId:activity.localId};
+    assert.equal(await owner.call('drafts.set',{...slot,text:'private'}),true);
+    await owner.call('account.logout');
+    const restored=await fresh.call('account.restore',{words});
+    assert.ok(restored.accountId===accountId && restored.journalId!==originalJournal);
+    assert.equal((await fresh.call('archive.open',{root:join(root,'new')})).indexed,'0');
+    await fresh.call('network.bootstrap',{discover:false,peers:[endpoint]});
+    await eventually(async()=>(await fresh.call('archive.status')).indexed==='4');
+    assert.deepEqual(await fresh.call('messages.receipts',{accountId:remoteId,cursors:[direct.cursor]}),[direct.cursor]);
+    assert.equal((await fresh.call('groups.messages',group)).length,1);
+    assert.ok((await fresh.call('drafts.get',slot)).text==='');
+    assert.deepEqual(await fresh.call('network.savedPeers'),[]);
+  }finally{
+    for(const client of [owner,other,third,fresh])await client.call('account.logout');
+    await rm(root,{force:true,recursive:true});
+  }
+});
+
 /** Restore a phrase in a clean process for test context t. No old files or keys cross the network. */
 test('Fresh recovery reads both directions after original logout', {timeout:90000}, async t=>{
   const root=await mkdtemp(join(tmpdir(),'lots-restore-'));

@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+import stat
 from pathlib import Path
 import tarfile
 import zipfile
@@ -11,11 +12,39 @@ DESKTOP = "LotsOfUs-Windows-x64.zip"
 LINUX = "LotsOfUs-Linux-x64.tar.gz"
 
 
+def check_names(archive: zipfile.ZipFile, windows: bool) -> None:
+    """Reject unsafe paths in archive. Use case-insensitive targets when windows is true."""
+    seen = set()
+    files = set()
+    directories = set()
+    devices = {"aux", "con", "nul", "prn"}
+    devices.update(f"{port}{i}" for port in ("com", "lpt") for i in range(1, 10))
+    for entry in archive.infolist():
+        path = entry.filename.removesuffix("/")
+        target = path.casefold() if windows else path
+        parts = target.split("/")
+        parents = {"/".join(parts[:i]) for i in range(1, len(parts))}
+        if (entry.orig_filename != entry.filename or target in seen
+                or files.intersection(parents) or (not entry.is_dir() and target in directories)
+                or any(part.endswith((" ", ".")) or (windows and part.partition(".")[0] in devices)
+                       for part in parts)
+                or "\\" in path or ":" in path
+                or any(part.casefold() in {"", ".", "..", ".env", ".git"} for part in parts)
+                or parts[-1].casefold().endswith((".lot", ".key", ".pem", ".jks", ".keystore"))
+                or stat.S_ISLNK(entry.external_attr >> 16)):
+            raise ValueError("Unsafe release entry")
+        seen.add(target)
+        directories.update(parents)
+        if not entry.is_dir():
+            files.add(target)
+
+
 def check_zip(path: Path, required: set[str]) -> None:
     """Read the ZIP at path and reject missing or empty required files and CRC failures."""
     with zipfile.ZipFile(path) as archive:
+        check_names(archive, windows=path.name == DESKTOP)
         names = archive.namelist()
-        if len(set(names)) != len(names) or not required.issubset(names):
+        if not required.issubset(names):
             raise ValueError("Missing or repeated ZIP entry")
         if any(archive.getinfo(name).file_size == 0 for name in required) or archive.testzip():
             raise ValueError("Empty or damaged package component")

@@ -1,4 +1,4 @@
-# LotsOfUs 0.59.0
+# LotsOfUs 0.60.0
 
 [![Test and build LotsOfUs](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml)
 
@@ -20,7 +20,7 @@ Use a disposable test account. Open the link online, wait for the first download
 
 ### Native Messenger
 
-Messenger 0.59.0 opens saved accounts in **Chats**. Use **Contacts** for public cards and **Settings** for network and archive controls. **Launch is offline by default. History recovery requires a separate action.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
+Messenger 0.60.0 opens saved accounts in **Chats**. Use **Contacts** for public cards and **Settings** for network and archive controls. **Launch is offline by default. History recovery requires a separate action.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
 
 **Network statistics.** Open Peer network after starting a listener, or use the recovery screen. Choose Network statistics to inspect waiting peers, retries, traffic and the last completed comparison. Counters reset on stop. One successful comparison cannot establish global completeness or delivery.
 
@@ -48,9 +48,9 @@ Messenger 0.59.0 opens saved accounts in **Chats**. Use **Contacts** for public 
 
 **Message status.** Native chats label each outgoing message **Saved locally**. The thread header distinguishes offline, waiting for peers, a history check and a connected listener. Connectivity alone cannot confirm delivery. You can keep writing offline.
 
-**Unread conversations.** A badge counts incoming messages you have not opened. Opening a page in the foreground marks its incoming messages as read, including items outside the viewport on that page. Other pages stay unread. Reopening the same saved device keeps your progress. Phrase recovery starts fresh. No read receipts are sent.
+**Unread conversations.** A badge counts incoming messages you have not opened. Opening a page in the foreground marks its incoming messages as read, including items outside the viewport on that page. Other pages stay unread. Reopening the same saved device keeps your progress. Phrase recovery starts fresh. Marking a page as read sends nothing.
 
-**Drafts and search.** Native Messenger saves drafts of up to 1,024 UTF-8 bytes separately for each contact. Reopen the same saved device and archive to continue. Drafts never travel with messages. Use **Search messages** inside a conversation to find older retained messages. Restoring from the phrase starts without drafts.
+**Drafts and search.** Native Messenger saves drafts of up to 1,024 UTF-8 bytes separately for each contact and established group. Reopen the same saved device and archive to continue. Drafts never travel with messages. Use **Search messages** inside a conversation to find older retained messages. Restoring from the phrase starts without drafts.
 
 **Reconnecting after an outage.** Keep Messenger open while an approved route comes back. An archive can reject a second connection while an earlier one is closing. This release fixes a case where that rejection blocked synchronization. There is no need to send the same message again.
 
@@ -70,7 +70,7 @@ Messenger 0.59.0 opens saved accounts in **Chats**. Use **Contacts** for public 
 
 **Quiet connections.** Repeated checks of an unchanged small archive use fewer requests. If a live announcement is lost, the next check can take up to 20 seconds on a healthy idle connection. Direct chats skip unrelated records when loading history.
 
-**Testing the alpha.** Use disposable accounts only. Read the [alpha guide](docs/ALPHA.md) before installing or upgrading. It explains how to check the packages, test recovery and report failures without sharing private data.
+**Upgrading for testing.** Keep recovery words offline, finish pending writes and compare the Android certificate with a trusted build. Follow the [installation precautions](docs/ALPHA.md#before-testing).
 
 **Setting up your account.** Check your public nickname on Review. Edit nickname returns to the original input without creating keys. Back up all 24 words privately. After confirmation, Ready offers device storage on supported platforms before the public identifiers.
 
@@ -90,9 +90,11 @@ Messenger 0.59.0 opens saved accounts in **Chats**. Use **Contacts** for public 
 
 **Android idle mode.** With background sync enabled, an unchanged archive can take up to a minute between notification checks. Activity and returning to the app restore five-second checks. At the newest position, pausing or memory pressure releases older chat pages. Load them again from local history. Drafts and retained LOT files stay intact.
 
+**Testing the beta candidate.** Follow the [beta checklist](docs/BETA.md) with disposable accounts. Confirm the package hashes, test recovery into an empty archive and check which data stays local. Avoid sensitive conversations. Physical power consumption and public NAT reachability need separate evaluation.
+
 **Large archives.** On Android and Windows, opening a local archive checks one record at a time. This reduces temporary memory use, especially with large files from older versions. The first scan still verifies every signature. Larger histories take more time and memory to index. Your history setting stays the same.
 
-**Upgrading.** You can reopen saved devices from 0.9.0 through 0.58.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
+**Upgrading.** You can reopen saved devices from 0.9.0 through 0.59.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
 
 ### When a connection stalls
 
@@ -187,7 +189,7 @@ Open **Settings** and find **Local archive** under **Saved device**. Messenger u
 
 ### After a crash or a full disk
 
-Messenger 0.59.0 prepares each native archive update in a temporary file before replacing the active part. A failure during preparation leaves the previous part available. A successful write means the message was saved locally. Delivery still requires a network path.
+Messenger 0.60.0 prepares each native archive update in a temporary file before replacing the active part. A failure during preparation leaves the previous part available. A successful write means the message was saved locally. Delivery still requires a network path.
 
 1. Free space outside the archive. Keep the saved device, encrypted files and recovery backup. Avoid reinstalling or choosing **Forget this device** while a send is pending.
 2. Restart Messenger or reopen the archive. A saved device can replay the exact encrypted message it reserved before the interruption. Check the conversation before sending again.
@@ -210,9 +212,9 @@ If a write is uncertain, reopen the archive and check history before trying agai
 3. Select and copy the full reachable address, including the final `/p2p/` and peer ID. A `127.0.0.1` address only works on the same device. Share the address privately. It changes on restart.
 4. On the other device choose **Peer network** and **Start network**. Paste the complete address. Select **Reconnect until stopped** for retries after a break or leave it unchecked for one attempt. Choose **Connect**. Use **Refresh** to check the peer count.
 5. Return to **Chats** or select a contact in **Contacts** and send a test message. The active conversation list and open thread check for updates every two seconds. New activity waits while you read above the latest message. Return to the bottom or choose **Refresh**. Your unsent draft stays in place. Peers exchange available signed records from **every journal** within the chosen period.
-6. To cancel all retries and disconnect, open **Network active** and choose **Stop network**. While enabled, retries run about every ten seconds for the same peer ID. If the other listener restarts, ask for a new address. Messenger forgets addresses on stop or exit.
+6. To cancel all retries and disconnect, open **Network active** and choose **Stop network**. While enabled, retries run about every ten seconds for the same peer ID. If the other listener restarts, ask for a new address. Stopping clears session routes. Explicitly saved peer addresses remain on the device.
 
-There is no public discovery service or delivery receipt. A firewall or a network that isolates devices may prevent a connection. A reachable peer may have only part of the history.
+There is no default discovery service. Optional directory searches require approved seeds. A peer transfer does not confirm delivery. The recipient can acknowledge a direct message explicitly. A firewall or a network that isolates devices may prevent a connection. A reachable peer may have only part of the history.
 
 ### Control local history
 
@@ -269,6 +271,8 @@ cd LotsOfUs
 ```
 
 ### Client API 1.23.0
+
+The release verifier now checks for unsafe archive paths, links, duplicate targets and common private files. A separate recovery test checks that signed confirmations and groups survive replication while drafts and saved routes stay local.
 
 A simulated ten-minute idle test counts fourteen service checks and verifies catch-up. Memory-pressure tests exercise scrolling and reloading from the same cursor. These measurements do not establish physical battery consumption.
 
