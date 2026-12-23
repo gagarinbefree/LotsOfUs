@@ -1,13 +1,13 @@
 # LotsOfUs roadmap
 
-LotsOfUs 0.61.0 uses [Client API 1.23.0](docs/API.md). Browser sessions remain temporary.
+LotsOfUs 0.62.0 uses [Client API 1.23.0](docs/API.md). Browser sessions remain temporary.
 
 ## Reliable connections and device privacy
 
 | Version | Scope | Acceptance check |
 |---|---|---|
 | 0.61.0, implemented | Automatic connections | Retry temporary startup errors without bypassing consent or restarting a stopped listener. |
-| 0.62.0 | Available peer exchange | Distinguish connected routes from untested saved addresses. Share only reviewed choices. |
+| 0.62.0, implemented | Available peer exchange | Distinguish connected routes from untested saved addresses. Share only reviewed choices. |
 | 0.63.0 | Route selection | Prefer a working approved path on reconnect while keeping all approved alternatives. |
 | 0.64.0 | Offline outbox | Keep pending direct messages across restart without signing a second copy. |
 | 0.65.0 | Recovery | Start history retrieval on a healthy new archive with explicit route consent. |

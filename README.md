@@ -1,4 +1,4 @@
-# LotsOfUs 0.61.0
+# LotsOfUs 0.62.0
 
 [![Test and build LotsOfUs](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml)
 
@@ -20,7 +20,7 @@ Use a disposable test account. Open the link online, wait for the first download
 
 ### Native Messenger
 
-Messenger 0.61.0 opens saved accounts in **Chats**. Use **Contacts** for public cards and **Settings** for network and archive controls. **Launch is offline by default. History recovery requires a separate action.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
+Messenger 0.62.0 opens saved accounts in **Chats**. Use **Contacts** for public cards and **Settings** for network and archive controls. **Launch is offline by default. History recovery requires a separate action.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
 
 **Network statistics.** Open Peer network after starting a listener, or use the recovery screen. Choose Network statistics to inspect waiting peers, retries, traffic and the last completed comparison. Counters reset on stop. One successful comparison cannot establish global completeness or delivery.
 
@@ -94,9 +94,11 @@ Messenger 0.61.0 opens saved accounts in **Chats**. Use **Contacts** for public 
 
 **When a launch starts offline.** If the approved listener cannot start temporarily, Messenger retries after two seconds and again four seconds later. Open Peer network to take manual control. No listener starts by default.
 
+**Sharing live addresses.** In an empty direct chat draft choose Share peer addresses to see your direct listeners and saved routes. Connected identities appear first among saved peers. A listed address can still be unreachable. Only selected addresses enter the draft.
+
 **Large archives.** On Android and Windows, opening a local archive checks one record at a time. This reduces temporary memory use, especially with large files from older versions. The first scan still verifies every signature. Larger histories take more time and memory to index. Your history setting stays the same.
 
-**Upgrading.** You can reopen saved devices from 0.9.0 through 0.60.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
+**Upgrading.** You can reopen saved devices from 0.9.0 through 0.61.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
 
 ### When a connection stalls
 
@@ -191,7 +193,7 @@ Open **Settings** and find **Local archive** under **Saved device**. Messenger u
 
 ### After a crash or a full disk
 
-Messenger 0.61.0 prepares each native archive update in a temporary file before replacing the active part. A failure during preparation leaves the previous part available. A successful write means the message was saved locally. Delivery still requires a network path.
+Messenger 0.62.0 prepares each native archive update in a temporary file before replacing the active part. A failure during preparation leaves the previous part available. A successful write means the message was saved locally. Delivery still requires a network path.
 
 1. Free space outside the archive. Keep the saved device, encrypted files and recovery backup. Avoid reinstalling or choosing **Forget this device** while a send is pending.
 2. Restart Messenger or reopen the archive. A saved device can replay the exact encrypted message it reserved before the interruption. Check the conversation before sending again.
@@ -273,6 +275,8 @@ cd LotsOfUs
 ```
 
 ### Client API 1.23.0
+
+Use network.status and network.peers to annotate saved addresses before contacts.createInvitation. A connected transport identity does not prove a specific address works. No automatically learned endpoint leaves the device.
 
 On a transient NETWORK_UNAVAILABLE during approved startup, recheck archive health, listener state and network.startupPeers before network.bootstrap. Rescan, manual network control, recovery and logout cancel pending attempts.
 

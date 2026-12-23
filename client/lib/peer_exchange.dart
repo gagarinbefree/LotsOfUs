@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'client_api.dart';
+import 'invitation.dart';
 
 /// Show candidate [routes] in [context]. When [sending], limit selection to three.
 /// Return the reviewed subset or null after dismissal. Nothing is selected initially.
@@ -8,6 +9,8 @@ Future<List<String>?> _choose(
   BuildContext context,
   List<String> routes, {
   required bool sending,
+  Set<String> listeners = const {},
+  Set<String> connected = const {},
 }) {
   final selected = <String>{};
   return showDialog<List<String>>(
@@ -29,6 +32,15 @@ Future<List<String>?> _choose(
                 contentPadding: EdgeInsets.zero,
                 value: selected.contains(route),
                 title: Text(route),
+                subtitle: !sending
+                    ? null
+                    : Text(
+                        listeners.contains(route)
+                            ? 'This listener'
+                            : connected.contains(route)
+                            ? 'Peer connected · address untested'
+                            : 'Saved address',
+                      ),
                 onChanged:
                     sending && selected.length >= 3 && !selected.contains(route)
                     ? null
@@ -75,13 +87,41 @@ Future<String?> composeRoutes(
   InvitationSession session,
 ) async {
   try {
-    final routes = await book.savedPeers();
+    final saved = await book.savedPeers();
+    var listeners = <String>{};
+    final connected = <String>{};
+    if (session is NetworkSession) {
+      try {
+        listeners = shareableListeners(
+          await (session as NetworkSession).networkStatus(),
+        );
+        if (session is NetworkMonitor) {
+          final status = await (session as NetworkMonitor).networkActivity();
+          if (status.running) {
+            for (final peer in status.peers.where((p) => p.connected)) {
+              connected.addAll(
+                saved.where((route) => route.endsWith('/p2p/${peer.id}')),
+              );
+            }
+          }
+        }
+      } on Object {
+        // A stopped or unavailable listener never blocks sharing saved addresses.
+      }
+    }
+    final routes = <String>{...listeners, ...connected, ...saved}.toList();
     if (!context.mounted) return null;
     if (routes.isEmpty) {
       _notice(context, 'Save verified addresses in Peer network first.');
       return null;
     }
-    final chosen = await _choose(context, routes, sending: true);
+    final chosen = await _choose(
+      context,
+      routes,
+      sending: true,
+      listeners: listeners,
+      connected: connected,
+    );
     if (chosen == null) return null;
     final text = await session.createInvitation(chosen);
     // Canonical invitations contain ASCII only.

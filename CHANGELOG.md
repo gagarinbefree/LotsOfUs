@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.62.0. Sharing available peer addresses
+
+- **Sharing live addresses.** In an empty direct chat draft choose Share peer addresses to see your direct listeners and saved routes. Connected identities appear first among saved peers. A listed address can still be unreachable. Only selected addresses enter the draft.
+- Use network.status and network.peers to annotate saved addresses before contacts.createInvitation. A connected transport identity does not prove a specific address works. No automatically learned endpoint leaves the device.
+
 ## 0.61.0. Resilient automatic connections
 
 - **When a launch starts offline.** If the approved listener cannot start temporarily, Messenger retries after two seconds and again four seconds later. Open Peer network to take manual control. No listener starts by default.

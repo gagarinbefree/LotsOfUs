@@ -69,6 +69,20 @@ Future<String?> _scan(BuildContext context) {
   );
 }
 
+/// Return unique, direct IPv4 listener suggestions from a running [status].
+/// The API still validates selected routes before encoding them.
+Set<String> shareableListeners(NetworkSnapshot status) => !status.running
+    ? <String>{}
+    : status.addresses
+          .where(
+            (a) =>
+                a.startsWith('/ip4/') &&
+                !a.startsWith('/ip4/127.') &&
+                !a.startsWith('/ip4/0.0.0.0/') &&
+                !a.contains('/p2p-circuit'),
+          )
+          .toSet();
+
 /// Let the owner choose optional public endpoints before sharing an invitation.
 class InvitationComposer extends StatefulWidget {
   /// Use [session] to encode the public contact and optionally review bound addresses.
@@ -107,15 +121,7 @@ class _InvitationComposerState extends State<InvitationComposer> {
     try {
       final status = await network.networkStatus();
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
-      final options = status.addresses
-          .where(
-            (a) =>
-                a.startsWith('/ip4/') &&
-                !a.startsWith('/ip4/127.') &&
-                !a.startsWith('/ip4/0.0.0.0/') &&
-                !a.contains('/p2p-circuit'),
-          )
-          .toSet();
+      final options = shareableListeners(status);
       if (!status.running || options.isEmpty) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(t.noListener)));

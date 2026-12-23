@@ -255,7 +255,31 @@ final class _Inviting extends _Chat
 }
 
 /// Keep invitation connections separate from saved pins and inject a dial failure.
-final class _Quick extends _Inviting implements NetworkSession {
+final class _Quick extends _Inviting implements NetworkSession, NetworkMonitor {
+  /// Return a snapshot with one connected peer, a disconnected pin and a private unsaved peer.
+  @override
+  Future<NetworkActivity> networkActivity() async {
+    if (fail) throw const ArchiveException('NETWORK_UNAVAILABLE');
+    return (
+      running: running,
+      connected: 2,
+      waiting: 1,
+      active: 0,
+      lastSuccess: null,
+      lastError: null,
+      receivedBlocks: '0',
+      sentBlocks: '0',
+      receivedBytes: '0',
+      sentBytes: '0',
+      retries: '0',
+      peers: [
+        (id: 'here', connected: true, pinned: true, routes: ['tcp']),
+        (id: 'elsewhere', connected: false, pinned: true, routes: <String>[]),
+        (id: 'unlisted', connected: true, pinned: false, routes: ['tcp']),
+      ],
+    );
+  }
+
   bool running = false;
   bool fail = false;
   final dials = <String>[];
@@ -541,6 +565,38 @@ void main() {
       {'text': 'entry 20'},
     ]);
     expect(find.text('Copied to clipboard'), findsOneWidget);
+  });
+
+  // Use tester to separate local listeners from online identities and unverified routes.
+  testWidgets('Share available routes without exposing discovered peers', (
+    tester,
+  ) async {
+    const current = '/ip4/192.0.2.1/tcp/9000/p2p/example';
+    const connected = '/ip4/192.0.2.2/tcp/9001/p2p/here';
+    const other = '/ip4/192.0.2.3/tcp/9001/p2p/elsewhere';
+    final session = _Quick()
+      ..saved = true
+      ..running = true
+      ..restored = false
+      ..book = [other, connected];
+    await _start(tester, session);
+    await _press(tester, 'Robin');
+    await tester.tap(find.byTooltip('Share peer addresses'));
+    await tester.pumpAndSettle();
+    expect(find.text('This listener'), findsOneWidget);
+    expect(find.text('Peer connected · address untested'), findsOneWidget);
+    expect(find.textContaining('unlisted'), findsNothing);
+    expect(find.textContaining('127.0.0.1'), findsNothing);
+    expect(
+      tester.getTopLeft(find.text(connected)).dy,
+      lessThan(tester.getTopLeft(find.text(other)).dy),
+    );
+    await _press(tester, current);
+    await _press(tester, 'Insert invitation');
+    expect(session.shared, [current]);
+    expect(session.book, [other, connected]);
+    expect(session.dials, isEmpty);
+    expect(session.writes, 0);
   });
 
   // Use tester to require a choice on each side before any address leaves the device or enters the book.
