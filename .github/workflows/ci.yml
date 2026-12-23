@@ -275,6 +275,8 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
+      - name: Install locked dependencies for the release workload
+        run: npm --prefix interop ci --ignore-scripts
       - name: Check 256 messages across three release API processes
         env:
           LOTSOFUS_API_PROFILE: release
