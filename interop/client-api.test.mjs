@@ -965,6 +965,47 @@ test('An alternate cannot change the pinned identity', {timeout: 55000}, async t
   }
 });
 
+/** Use two approved routes in context t. A healthy route should survive a transient disconnect. */
+test('Prefer a synchronized path once and fall back after failure', {timeout: 95000}, async t=>{
+  const root=await mkdtemp(join(tmpdir(),'lots-prefer-'));
+  const a=await connect(t), b=await connect(t);
+  const routes=[];
+  try {
+    for(const [client,name] of [[a,'a'],[b,'b']]){
+      await client.call('account.register',{nickname:name});
+      await client.call('account.confirmRecoveryPhrase');
+      await client.call('archive.open',{root:join(root,name)});
+    }
+    const {addresses:[original]}=await a.call('network.start');
+    const port=Number(original.split('/')[4]);
+    const peers=[];
+    for(let i=0;i<2;i++){
+      const route=linkTo(port);
+      routes.push(route);
+      route.proxy.listen(0,'127.0.0.1');
+      await once(route.proxy,'listening');
+      route.link.available=true;
+      peers.push(original.replace('/tcp/'+port+'/','/tcp/'+route.proxy.address().port+'/'));
+    }
+    await b.call('network.bootstrap',{discover:false,peers});
+    await eventually(async()=> (await b.call('sync.status')).lastSuccess!=null);
+    assert.equal(routes[0].link.connections,1);
+    routes[0].drop();
+    await eventually(async()=>routes[0].link.connections+routes[1].link.connections>=2);
+    assert.equal(routes[1].link.attempts,0);
+    await eventually(async()=> (await b.call('network.status')).peers===1);
+    routes[0].link.available=false;
+    routes[0].drop();
+    await a.call('messages.send',{...await b.call('account.getContactCard'),text:'fallback'});
+    await eventually(async()=> (await b.call('archive.status')).indexed==='1',600);
+    assert.ok(routes[1].link.connections>0);
+  } finally{
+    for(const route of routes)route.close();
+    for(const client of [a,b])await client.call('account.logout');
+    await rm(root,{recursive:true,force:true});
+  }
+});
+
 /** Use context t to validate two addresses for one identity across alternating outages.
  * Complete after both routes carry authenticated history and the first works again.
  */

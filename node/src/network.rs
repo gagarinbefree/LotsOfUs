@@ -247,11 +247,38 @@ pub fn now() -> u64 {
 struct RouteOrder {
     /// Offset to use for the next ordered dial.
     next: usize,
+    /// Approved route index of the last outbound connection. Never store a learned address.
+    candidate: Option<(libp2p::swarm::ConnectionId, usize)>,
     /// First expedited attempt in this ten-second window and attempts already used.
     window: Option<(std::time::Instant, usize)>,
 }
 
 impl RouteOrder {
+    /// Remember the position of authenticated outbound `address` for `peer` on
+    /// `connection` only if it matches one of the approved `pins` exactly.
+    fn established(
+        &mut self,
+        peer: PeerId,
+        connection: libp2p::swarm::ConnectionId,
+        address: &Multiaddr,
+        pins: &[Multiaddr],
+    ) {
+        self.candidate = pins
+            .iter()
+            .filter(|pin| pin.iter().last() == Some(Protocol::P2p(peer)))
+            .position(|pin| pin == address)
+            .map(|index| (connection, index));
+    }
+
+    /// Prefer the route after a successful sync on `connection`. Skip it after a timeout.
+    fn outcome(&mut self, connection: libp2p::swarm::ConnectionId, success: bool) {
+        if let Some((id, index)) = self.candidate
+            && id == connection
+        {
+            self.next = index + usize::from(!success);
+        }
+    }
+
     /// Spend one extra dial for `count` candidate routes at `now`. Return false
     /// for single paths and after at most two quick retries in ten seconds.
     fn allow_search(&mut self, count: usize, now: std::time::Instant) -> bool {
@@ -395,7 +422,11 @@ impl Server {
         pins: &[Multiaddr],
     ) {
         match event {
-            rr::Event::Message { peer, message, .. } => match message {
+            rr::Event::Message {
+                peer,
+                message,
+                connection_id,
+            } => match message {
                 rr::Message::Request {
                     request, channel, ..
                 } => {
@@ -439,6 +470,9 @@ impl Server {
                                     self.heads
                                         .insert(peer, InventoryCheck::Complete(digest, same));
                                 }
+                                if let Some(order) = self.rotation.get_mut(&peer) {
+                                    order.outcome(connection_id, true);
+                                }
                                 self.metrics.sync.last_success = Some(now());
                                 if self.console {
                                     println!("synced");
@@ -465,6 +499,9 @@ impl Server {
                 connection_id,
                 error,
             } if self.failed_request(peer, request_id, &error, pins) => {
+                if let Some(order) = self.rotation.get_mut(&peer) {
+                    order.outcome(connection_id, false);
+                }
                 // A silent path can remain established and block the next pinned dial.
                 self.swarm.close_connection(connection_id);
             }
@@ -539,6 +576,11 @@ impl Server {
                 } else {
                     "tcp"
                 };
+                if endpoint.is_dialer()
+                    && let Some(order) = self.rotation.get_mut(&peer_id)
+                {
+                    order.established(peer_id, connection_id, endpoint.get_remote_address(), pins);
+                }
                 self.paths.insert(connection_id, (peer_id, route));
                 if self.console {
                     println!("connected");
@@ -934,6 +976,35 @@ mod tests {
                 .is_err()
         );
         assert!(!behaviour.sync.is_connected(&peer));
+        Ok(())
+    }
+
+    /// Verify that sync success applies only to the same authenticated pinned
+    /// connection. Return setup errors or success after checking timeout rotation.
+    #[test]
+    fn prefer_exact_approved_connection() -> Result<(), Failure> {
+        use libp2p::swarm::ConnectionId;
+        let peer = PeerId::random();
+        let other = PeerId::random();
+        let addr: Multiaddr = "/ip4/127.0.0.1/tcp/1".parse()?;
+        let backup: Multiaddr = "/ip4/127.0.0.1/tcp/2".parse()?;
+        let pins = [
+            addr.clone().with(Protocol::P2p(other)),
+            addr.clone().with(Protocol::P2p(peer)),
+            backup.with(Protocol::P2p(peer)),
+        ];
+        let id = ConnectionId::new_unchecked(1);
+        let mut order = RouteOrder::default();
+        order.established(peer, id, &pins[2], &pins);
+        order.outcome(ConnectionId::new_unchecked(2), true);
+        assert_eq!(order.next, 0);
+        order.outcome(id, true);
+        assert_eq!(order.next, 1);
+        order.outcome(id, false);
+        assert_eq!(order.next, 2);
+        order.established(peer, id, &addr, &pins);
+        order.outcome(id, true);
+        assert_eq!(order.next, 2);
         Ok(())
     }
 

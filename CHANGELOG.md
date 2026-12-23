@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.63.0. Prefer synchronized routes
+
+- **Reconnecting.** When several approved routes lead to the same identity, the next connection tries the last route that completed synchronization first. A timeout moves the next attempt to an alternative. No performance history is stored on disk.
+- The transport uses the exact outbound connection that answered the sync request. A connection alone does not promote a route. Existing rotation and burst limits still apply. See [route selection](docs/adr/0031-routes.md).
+
 ## 0.62.0. Sharing available peer addresses
 
 - **Sharing live addresses.** In an empty direct chat draft choose Share peer addresses to see your direct listeners and saved routes. Connected identities appear first among saved peers. A listed address can still be unreachable. Only selected addresses enter the draft.
