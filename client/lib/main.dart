@@ -7,6 +7,8 @@ import 'l10n/generated/strings.dart';
 import 'native_core.dart' if (dart.library.js_interop) 'web_core.dart';
 import 'client_api.dart';
 import 'device.dart';
+import 'app_lock.dart';
+import 'system_lock.dart';
 import 'recovery.dart';
 import 'registration.dart';
 
@@ -14,7 +16,13 @@ import 'registration.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final validator = await openNativeCore();
-  runApp(MainApp(validator: validator, storage: kIsWeb ? null : validator));
+  runApp(
+    MainApp(
+      validator: validator,
+      storage: kIsWeb ? null : validator,
+      lock: kIsWeb || validator == null ? null : SystemLock(),
+    ),
+  );
 }
 
 /// Application root for the localized Material interface.
@@ -23,14 +31,19 @@ class MainApp extends StatelessWidget {
   /// The optional [key] identifies this root across widget rebuilds.
   /// Use [slot] to isolate native integration tests from real accounts.
   /// Supply [storage] only on a host with a protected device store.
+  /// Supply [lock] on native installations to gate all routes before accessing a device.
   /// Use [archiveRoot] to isolate archive replay in integration tests.
   const MainApp({
     this.archiveRoot,
+    this.lock,
     required this.validator,
     this.storage,
     this.slot = 'messenger',
     super.key,
   });
+
+  /// Native app-level prompt. Browser and synthetic tests omit this adapter.
+  final LockPort? lock;
 
   /// Optional absolute host directory for isolated archive tests.
   final String? archiveRoot;
@@ -49,6 +62,9 @@ class MainApp extends StatelessWidget {
   Widget build(BuildContext context) => ProviderScope(
     child: MaterialApp(
       title: 'LotsOfUs',
+      builder: lock == null
+          ? null
+          : (_, child) => AppLock(port: lock!, child: child!),
       debugShowCheckedModeBanner: false,
       localizationsDelegates: const [
         Strings.delegate,

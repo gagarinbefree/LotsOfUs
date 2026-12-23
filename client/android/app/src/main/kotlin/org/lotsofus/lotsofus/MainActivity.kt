@@ -12,13 +12,13 @@ import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import io.crates.keyring.Keyring
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 
 /** Protect account setup and expose only local service controls to Flutter. */
-class MainActivity : FlutterActivity() {
+class MainActivity : FlutterFragmentActivity() {
     private var observer: ConnectivityManager.NetworkCallback? = null
 
     /** Stop listening for changes, including callbacks already queued on the UI thread. */

@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.68.0. Optional system app lock
+
+- **App lock.** In Settings enable App lock with your device PIN or biometrics where available. Lock now covers all routes. A cold start or return after hiding or pausing the app requires local verification. Optional background synchronization continues. Keep recovery words offline before enabling.
+- The host uses local_auth on Android and Windows. This UI lock stores a nonsecret preference, adds no API password and does not change archive encryption, key storage or recovery. It cannot stop someone with access to app data or the same OS credentials. Browser sessions have no app lock.
+
 ## 0.67.0. Contact fingerprint comparison
 
 - **Verify contact.** Tap the shield in a native direct chat to compare the entire account fingerprint. Scan the other person's invitation on Android or paste it on desktop. Use an independent trusted channel. A matching account cannot prove who controls the device.

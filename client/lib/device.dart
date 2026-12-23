@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'archive_panel.dart';
+import 'app_lock.dart';
 import 'client_api.dart';
 import 'l10n/generated/strings.dart';
 import 'session.dart';
@@ -219,6 +220,7 @@ class _DeviceHomeState extends State<DeviceHome> {
                     ),
                   ] else ...[
                     Text(text.rememberedInfo),
+                    const LockControls(),
                     const SizedBox(height: 24),
                     if (panel != null) ...[panel, const SizedBox(height: 20)],
                     PublicIdentifiers(
