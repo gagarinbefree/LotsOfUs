@@ -9,6 +9,7 @@ import 'composer.dart';
 import 'message_search.dart';
 import 'live_archive.dart';
 import 'invitation.dart';
+import 'verification.dart';
 import 'groups.dart';
 import 'network_activity.dart';
 import 'peer_exchange.dart';
@@ -266,7 +267,13 @@ class _ConversationsState extends State<ConversationsPage>
   /// Show the thread for [peer] and refresh activity when the user returns.
   Future<void> _open(ChatPeer peer) async {
     await Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => _Thread(widget.session, peer)),
+      MaterialPageRoute(
+        builder: (_) => _Thread(
+          widget.session,
+          peer,
+          widget.scanInvitation ?? cameraScanner,
+        ),
+      ),
     );
     if (mounted) _reload();
   }
@@ -733,7 +740,11 @@ class _Retry extends StatelessWidget {
 /// One local conversation with an exclusive cursor for earlier messages.
 class _Thread extends StatefulWidget {
   /// Request readable history for [peer] through [session].
-  const _Thread(this.session, this.peer);
+  /// Use optional [scanner] only for deliberate contact comparison.
+  const _Thread(this.session, this.peer, this.scanner);
+
+  /// Local QR reader for account matching.
+  final ScanInvitation? scanner;
 
   /// Active client port without raw storage access.
   final MessagingSession session;
@@ -1071,7 +1082,33 @@ class _ThreadState extends State<_Thread> with LiveArchive<_Thread> {
     final card = peer.card;
     return Scaffold(
       appBar: AppBar(
-        title: Text(peer.nickname ?? _short(peer.accountId)),
+        title: widget.session is InvitationSession
+            ? Tooltip(
+                message: 'Verify contact',
+                child: InkWell(
+                  onTap: () => showDialog<void>(
+                    context: context,
+                    builder: (_) => Verification(
+                      session: widget.session as InvitationSession,
+                      expected: peer.accountId,
+                      scanner: widget.scanner,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          peer.nickname ?? _short(peer.accountId),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const Icon(Icons.shield_outlined, size: 18),
+                    ],
+                  ),
+                ),
+              )
+            : Text(peer.nickname ?? _short(peer.accountId)),
         actions: [
           if (widget.session is ReceiptSession)
             IconButton(

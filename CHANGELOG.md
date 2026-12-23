@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.67.0. Contact fingerprint comparison
+
+- **Verify contact.** Tap the shield in a native direct chat to compare the entire account fingerprint. Scan the other person's invitation on Android or paste it on desktop. Use an independent trusted channel. A matching account cannot prove who controls the device.
+- Display the existing 32-byte account ID as eight groups of eight hexadecimal digits. Compare the full authenticated contacts.previewInvitation result with the expected conversation ID. Ignore routes and avoid changing contact or network settings.
+
 ## 0.66.0. Independent chat and contact navigation
 
 - **Switching between lists.** Chats and Contacts keep separate search text and scroll positions during navigation on phones and larger screens. Use Ctrl+1 for Chats, Ctrl+2 for Contacts and Ctrl+3 for Settings. Close search to clear the current query. Search text stays in memory.

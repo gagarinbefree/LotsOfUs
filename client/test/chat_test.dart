@@ -483,6 +483,52 @@ void main() {
     },
   );
 
+  // Use tester to verify the complete account fingerprint without saving or dialing.
+  testWidgets('Verify contact uses the expected identity and ignores routes', (
+    tester,
+  ) async {
+    final chat = _Quick()..saved = true;
+    String? scan = 'lots:1:sample';
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [Strings.delegate],
+        home: ConversationsPage(
+          session: chat,
+          scanInvitation: (_) async => scan,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _press(tester, 'Robin');
+    await tester.tap(find.byTooltip('Verify contact'));
+    await tester.pumpAndSettle();
+    expect(find.text(List.filled(8, 'abababab').join(' ')), findsOneWidget);
+    await _press(tester, 'Scan QR code');
+    expect(find.text('Account matches'), findsOneWidget);
+    chat.foreign = true;
+    await _press(tester, 'Scan QR code');
+    expect(
+      find.text('Different account. Do not trust this code.'),
+      findsOneWidget,
+    );
+    scan = null;
+    await _press(tester, 'Scan QR code');
+    expect(find.text('Account matches'), findsNothing);
+    await tester.enterText(find.byType(TextField).last, 'invalid');
+    await tester.pumpAndSettle();
+    await _press(tester, 'Compare');
+    expect(find.text('Invalid invitation'), findsOneWidget);
+    chat.foreign = false;
+    await tester.enterText(find.byType(TextField).last, 'lots:1:sample');
+    await tester.pumpAndSettle();
+    expect(find.text('Invalid invitation'), findsNothing);
+    await _press(tester, 'Compare');
+    expect(find.text('Account matches'), findsOneWidget);
+    expect(chat.dials, isEmpty);
+    expect(chat.book, hasLength(2));
+    expect(chat.saved, isTrue);
+  });
+
   // Use tester to select one endpoint and verify a single, explicit dial.
   testWidgets('One QR invitation can save and connect without saving routes', (
     tester,
