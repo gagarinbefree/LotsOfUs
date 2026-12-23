@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.69.0. Private network diagnostics
+
+- **Export diagnostics.** In Network statistics select Export diagnostics. Review the frozen report before copying. It omits addresses, IDs, timestamps, keys and message text. Counts can still reveal activity patterns. The clipboard may be visible to other apps.
+- The lotsofus-network-v1 JSON report uses only aggregate values from network.statistics and sync.status. Unsupported error categories and malformed counters become null. No telemetry service or upload is involved.
+
 ## 0.68.0. Optional system app lock
 
 - **App lock.** In Settings enable App lock with your device PIN or biometrics where available. Lock now covers all routes. A cold start or return after hiding or pausing the app requires local verification. Optional background synchronization continues. Keep recovery words offline before enabling.

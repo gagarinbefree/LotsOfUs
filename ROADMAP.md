@@ -1,6 +1,6 @@
 # LotsOfUs roadmap
 
-LotsOfUs 0.68.0 uses [Client API 1.23.0](docs/API.md). Browser sessions remain temporary.
+LotsOfUs 0.69.0 uses [Client API 1.23.0](docs/API.md). Browser sessions remain temporary.
 
 ## Reliable connections and device privacy
 
@@ -14,7 +14,7 @@ LotsOfUs 0.68.0 uses [Client API 1.23.0](docs/API.md). Browser sessions remain t
 | 0.66.0, implemented | Navigation | Improve chat and contact navigation on small and wide displays. |
 | 0.67.0, implemented | Contact verification | Compare account fingerprints and check a scanned card against the expected contact. |
 | 0.68.0, implemented | App lock | Require local authentication on supported devices before opening or resuming Messenger. |
-| 0.69.0 | Diagnostics | Export a reviewed report without account identifiers, addresses, text or keys. |
+| 0.69.0, implemented | Diagnostics | Export a reviewed report without account identifiers, addresses, text or keys. |
 | 0.70.0 | Beta qualification | Repeat full checks including Linux Docker and physical device tests. |
 
 ## From alpha to beta

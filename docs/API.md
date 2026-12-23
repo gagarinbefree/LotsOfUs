@@ -1,6 +1,6 @@
 # LotsOfUs Client API 1.23.0
 
-LotsOfUs 0.68.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
+LotsOfUs 0.69.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
 
 ## Choose an adapter
 
@@ -329,6 +329,20 @@ The following stopped-state vectors are exact JSON results. Stop, close or logou
 
 Separate calls may observe different instants. Rust and the typed Messenger bridge can read all three at once with `network_activity`. See the [independent process checks](../interop/client-api.test.mjs).
 
+### Messenger diagnostic export
+
+Messenger 0.69.0 can copy one reviewed listener snapshot as JSON. This is a local presentation format. It adds no method, message or upload to Client API 1.23.0. Other clients can construct the same report from `network.statistics` and `sync.status`.
+
+| Field | Value |
+|---|---|
+| `format` | Literal string `lotsofus-network-v1` |
+| `running`, `completedComparison` | Listener flag and whether `lastSuccess` is present, both booleans |
+| `connected`, `waiting`, `active` | Integer peer counts from the snapshot |
+| `lastError` | `dial`, `request`, `timeout`, `sync` or null |
+| `receivedBlocks`, `sentBlocks`, `receivedBytes`, `sentBytes`, `retries` | Unsigned decimal strings of up to 20 digits without leading zeros except zero itself, or null if malformed |
+
+Build a fresh object with only these fields. Never include a peer list, account, address, timestamp, message, exception or key. Present the exact report before copying and discard it on cancellation. Counts can still reveal activity patterns. Clipboard data may be accessible to other applications.
+
 ## Launch consent
 
 Native API 1.17 adds a device-local launch grant. Read `network.savedPeers`, display the exact list, explain that peers can observe launches and call `network.setStartupPeers` only after approval. An empty array revokes the grant. Example request body `{"peers":[]}` returns `[]`. Require a stopped network for writes. Any other nonempty list must match the saved endpoints in order or the call returns INVALID_ADDRESS. Replacing the saved list revokes the grant first, even if the subsequent write fails.
@@ -343,7 +357,7 @@ Native API 1.14 adds `network.connectRoutes` (Dart `RouteSession`). Pass only `p
 
 Each `network.peers` item now also includes `routes`, the distinct active transport labels in lexical order. The labels are `quic`, `relay` and `tcp`. A disconnected peer has an empty list. A direct upgrade may briefly show both paths. A direct connection to a relay service is distinct from a circuit to the final peer. Clients should tolerate missing or unfamiliar labels.
 
-Application 0.68.0 also searches approved alternatives promptly after the last active connection closes or a handshake returns the wrong identity. The same retry counter includes these bounded attempts. No new user permission is implied.
+Application 0.69.0 also searches approved alternatives promptly after the last active connection closes or a handshake returns the wrong identity. The same retry counter includes these bounded attempts. No new user permission is implied.
 
 For a two-route test, use one live transport ID P in `/ip4/127.0.0.1/tcp/4101/p2p/P` and `/ip4/127.0.0.1/tcp/4102/p2p/P`. Expect one peer in `network.peers`. Alternate path availability and expect both to carry verified history. An unrelated node on either address must receive no history. The [independent process tests](../interop/client-api.test.mjs) allocate temporary ports.
 

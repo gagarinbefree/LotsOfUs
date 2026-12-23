@@ -1,4 +1,8 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lotsofus/network_activity.dart';
 import 'package:lotsofus/discovery.dart';
 import 'package:lotsofus/client_api.dart';
 import 'package:lotsofus/l10n/generated/strings.dart';
@@ -197,6 +201,64 @@ Future<void> _press(WidgetTester tester, String label) async {
 
 /// Register listener consent, error handling and lifecycle checks.
 void main() {
+  // Verify with tester that the export is a frozen allowlisted sample and copy is explicit.
+  testWidgets('Diagnostics export never includes peer data or arbitrary text', (
+    tester,
+  ) async {
+    final network = _Session();
+    final activity = await network.networkActivity();
+    final report = diagnosticReport(activity);
+    expect(report, isNot(contains('example')));
+    expect(report, isNot(contains('1000')));
+    expect(
+      (jsonDecode(report) as Map<String, dynamic>)['lastError'],
+      'timeout',
+    );
+    final bad = diagnosticReport((
+      running: true,
+      connected: 0,
+      waiting: 0,
+      active: 0,
+      lastSuccess: 'private timestamp',
+      lastError: 'private path',
+      retries: '12\nprivate',
+      receivedBlocks: 'private',
+      sentBlocks: '0',
+      receivedBytes: '0',
+      sentBytes: '0',
+      peers: <PeerState>[],
+    ));
+    expect(bad, isNot(contains('private')));
+    String? copied;
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = (call.arguments as Map<dynamic, dynamic>)['text'] as String;
+      }
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: NetworkActivityPanel(monitor: network, details: true),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _press(tester, 'Export diagnostics');
+    await _press(tester, 'Cancel');
+    expect(copied, isNull);
+    await _press(tester, 'Export diagnostics');
+    network.connected = !network.connected;
+    await tester.pump(const Duration(seconds: 4));
+    await _press(tester, 'Copy report');
+    expect(copied, report);
+  });
   // Use tester to confirm and revoke startup consent without connecting.
   testWidgets('Startup consent is separate from saving addresses', (
     tester,

@@ -19,6 +19,13 @@ Follow the [installation and upgrade checklist](ALPHA.md#before-testing). Check 
 | Receipts | Cancel first. Confirm explicitly, verify the authenticated response and repeat. Another sender or an unrelated digest must not change the original status. |
 | Recovery | Close the original account and restore into a fresh archive. Replicated messages, confirmations and groups can return. Device-only drafts, saved addresses and read state must stay local. |
 | Idle use | Record service checks with the virtual clock. Exercise memory pressure while reading older pages and again after returning to the newest. Record power measurements separately on real phones. |
+| Startup and routes | Interrupt startup with approved peers. Stop during retry, then reopen. Check route suggestions before sharing. After synchronization interrupt the preferred path and check failover to an approved alternative. |
+| Outbox | Send offline. Reopen, reconnect and check that the same signed record survives until an authenticated acknowledgement. |
+| Recovery connection | Restore a disposable account with and without a separate approved address. Check that the address is absent from saved and startup peers. |
+| Navigation | Search separately in chats and contacts. Switch tabs and check both queries and scroll positions. |
+| Contact verification | Try a matching QR, an unrelated QR and a cancelled scan. Compare the full account fingerprint separately. |
+| App lock | Enable system verification, cancel a challenge and test resume and cold start. Confirm that settings cannot be disabled without verification. Record the OS and authentication method separately. |
+| Diagnostics | Review, cancel, then copy. Compare with the preview. Check that the report excludes user input, raw errors, addresses and IDs. |
 | Browser | Verify the deployed version, offline reload and manual LOT exchange. Browser sessions are temporary. Native discovery, groups, notifications and receipts are unavailable. |
 
 ## Reproduce and record

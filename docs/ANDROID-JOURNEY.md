@@ -12,7 +12,7 @@ Run the signed native Messenger on two disposable Android emulators. A separate 
 
 ```sh
 python3 -B examples/python/test_android_journey.py
-python3 -B examples/python/android_journey.py --api target/debug/lotsofus-api --adb /path/to/adb --version 0.60.0 --disposable emulator-5554 emulator-5556
+python3 -B examples/python/android_journey.py --api target/debug/lotsofus-api --adb /path/to/adb --version 0.69.0 --disposable emulator-5554 emulator-5556
 ```
 
 With limited memory add `--staggered` and start with only the first emulator running. At each prompt stop the previous emulator, boot the requested one with its original data and serial, unlock it and press Enter. Keep the host process open. The sequence is first, second, first.

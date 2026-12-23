@@ -1,9 +1,38 @@
 import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
 
 import 'package:material_ui/material_ui.dart';
 
 import 'client_api.dart';
 import 'foreground_timer.dart';
+
+/// Return a bounded decimal [value] or null for malformed counter data.
+String? _count(String value) =>
+    RegExp(r'^(0|[1-9][0-9]{0,19})$').hasMatch(value) ? value : null;
+
+/// Serialize a fixed set of aggregate fields from [sample]. Exclude identities,
+/// routes, exact timestamps, raw errors and free text even on malformed input.
+String diagnosticReport(NetworkActivity sample) {
+  const categories = {'dial', 'request', 'timeout', 'sync'};
+  return const JsonEncoder.withIndent('  ').convert({
+    'format': 'lotsofus-network-v1',
+    'running': sample.running,
+    'connected': sample.connected,
+    'waiting': sample.waiting,
+    'active': sample.active,
+    'completedComparison': sample.lastSuccess != null,
+    'lastError': categories.contains(sample.lastError)
+        ? sample.lastError
+        : null,
+    'receivedBlocks': _count(sample.receivedBlocks),
+    'sentBlocks': _count(sample.sentBlocks),
+    'receivedBytes': _count(sample.receivedBytes),
+    'sentBytes': _count(sample.sentBytes),
+    'retries': _count(sample.retries),
+  });
+}
 
 /// Show an observable network state without inferring global completion.
 class NetworkActivityPanel extends StatefulWidget {
@@ -95,6 +124,53 @@ class _PanelState extends State<NetworkActivityPanel> {
     if (mounted) await _read();
   }
 
+  /// Freeze [sample] before review and copy that exact text only after consent.
+  /// Complete on dismissal or after reporting the clipboard result.
+  Future<void> _export(NetworkActivity sample) async {
+    final report = diagnosticReport(sample);
+    final copy = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Review diagnostics'),
+        scrollable: true,
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Traffic counts may reveal usage patterns. Other apps may read the clipboard. Nothing is sent automatically.',
+            ),
+            const SizedBox(height: 12),
+            Text(
+              report,
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Copy report'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || copy != true) return;
+    var notice = 'Report copied';
+    try {
+      await Clipboard.setData(ClipboardData(text: report));
+    } on Object {
+      notice = 'Could not copy the report';
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(notice)));
+    }
+  }
+
   /// Return a responsive label for [name] and the measured [value].
   Widget _counter(String name, String value) => ListTile(
     contentPadding: EdgeInsets.zero,
@@ -137,6 +213,11 @@ class _PanelState extends State<NetworkActivityPanel> {
             label: const Text('Network statistics'),
           )
         else if (v != null) ...[
+          OutlinedButton.icon(
+            onPressed: () => _export(v),
+            icon: const Icon(Icons.copy),
+            label: const Text('Export diagnostics'),
+          ),
           _counter('Connected / waiting', '${v.connected} / ${v.waiting}'),
           _counter('Active comparisons', '${v.active}'),
           _counter(
