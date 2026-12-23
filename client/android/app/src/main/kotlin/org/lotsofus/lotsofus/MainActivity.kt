@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
+import android.net.LinkProperties
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
@@ -36,6 +37,16 @@ class MainActivity : FlutterActivity() {
             /** Forward a hint when [network] becomes the new default route. */
             override fun onAvailable(network: Network) {
                 runOnUiThread { if (observer === this) events.success(true) }
+            }
+
+            /** Signal updated routes on [network] without sending [linkProperties] to Flutter. */
+            override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
+                runOnUiThread { if (observer === this) events.success(true) }
+            }
+
+            /** Cancel deferred hints while [network] is no longer available. */
+            override fun onLost(network: Network) {
+                runOnUiThread { if (observer === this) events.success(false) }
             }
         }
         observer = callback

@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.53.0. Android network handover
+
+- **After a network change.** Android now reacts to changes on the same connection, including updated routes. A busy listener gets two delayed retries. Losing the link or closing the account cancels pending retries.
+- The Android callback sends only availability flags. The client checks `network.status` before `network.refresh` and retries only `NETWORK_UNAVAILABLE` after two and four seconds. The existing transport retry schedule remains independent.
+
 ## 0.52.0. Reviewed QR connections
 
 - **Connect from an invitation.** Choose listening address can include a live IPv4 address in a QR code. Check the account and address separately. Select Connect once and then Save and connect to make one request. This starts a loopback listener if needed. The contact stays saved if the request fails.

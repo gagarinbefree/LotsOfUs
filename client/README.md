@@ -1,4 +1,4 @@
-# LotsOfUs client 0.52.0
+# LotsOfUs client 0.53.0
 
 ## Large archives
 
@@ -74,7 +74,7 @@ npm --prefix interop ci --ignore-scripts
 (cd client && flutter pub get --enforce-lockfile && flutter gen-l10n)
 node --test interop/web-assets.test.mjs
 (cd client && flutter test --platform chrome test/portable_test.dart)
-bash tools/web/build.sh 0.52.0 1.18.0
+bash tools/web/build.sh 0.53.0 1.18.0
 ```
 
 The [build script](../tools/web/build.sh) runs `flutter build web --release` for `/LotsOfUs/` with local web resources, adds the public WebAssembly bindings and checks the output in Chrome. Use a fresh build directory for each release. Serve `client/build/pages` at that path on HTTPS or localhost. See [ADR 0023](../docs/adr/0023-browser.md). Android release builds remain unsigned until the isolated signing job runs.
@@ -140,6 +140,10 @@ Append .exe on Windows. The harness grants notification permission to the fresh 
 ### Nearby discovery
 
 On two clients connected to an isolated test network, confirm Use nearby Wi-Fi individually and exchange synthetic messages. Test declining consent and stopping. Confirm that no saved peer or relay is used. On Android check reception with and without multicast support. Emulators on separate virtual networks may require explicit addresses.
+
+### Network handover smoke test
+
+Start with a pinned disposable peer, turn Wi-Fi off, compose offline and reconnect. Verify catch-up without starting a second listener. Stop networking and repeat the transition. The listener must stay stopped.
 
 ### QR invitation smoke test
 
