@@ -35,7 +35,7 @@ pub struct NetworkStatus {
 /// Session-only relay selection. Probes require an additional explicit choice.
 #[derive(Clone, Default)]
 struct RelayPlan {
-    endpoint: Option<Multiaddr>,
+    endpoints: Vec<Multiaddr>,
     probe: bool,
 }
 
@@ -90,10 +90,10 @@ fn relay_address(input: &str) -> Result<Multiaddr, NetworkError> {
 }
 
 /// Parse `input` as a direct target or one circuit through the selected
-/// `relay`. Return only a complete route that pins both transport IDs.
-fn target(input: &str, relay: Option<&Multiaddr>) -> Result<Multiaddr, NetworkError> {
+/// `relays`. Return only a complete route that pins both transport IDs.
+fn target(input: &str, relays: &[Multiaddr]) -> Result<Multiaddr, NetworkError> {
     if let Some((prefix, suffix)) = input.split_once("/p2p-circuit/") {
-        if input.len() > 256 || Some(&relay_address(prefix)?) != relay {
+        if input.len() > 256 || !relays.contains(&relay_address(prefix)?) {
             return Err(NetworkError::Address);
         }
         let endpoint: Multiaddr = format!("/{suffix}")
@@ -110,7 +110,7 @@ fn target(input: &str, relay: Option<&Multiaddr>) -> Result<Multiaddr, NetworkEr
 
 /// Snapshot of the worker owned by a single open archive. Dropping it joins the worker.
 pub struct Network {
-    relay: Option<Multiaddr>,
+    relays: Vec<Multiaddr>,
     sender: Option<mpsc::Sender<Command>>,
     thread: Option<JoinHandle<()>>,
 }
@@ -175,22 +175,22 @@ impl Network {
             false,
             &[],
             RelayPlan {
-                endpoint: Some(relay_address(endpoint)?),
+                endpoints: vec![relay_address(endpoint)?],
                 probe: false,
             },
         )
     }
 
     /// Bind `listen` for `replica` with AutoNAT and relay fallback through `peers`.
-    /// Return the worker or reject an empty, ambiguous or noncanonical relay list.
+    /// Return the worker or reject a malformed, duplicate or oversized relay list.
     pub fn traverse(
         replica: Arc<Mutex<Replica>>,
         listen: Option<&str>,
         peers: &[String],
     ) -> Result<Self, NetworkError> {
-        let [peer] = peers else {
+        if !(1..=3).contains(&peers.len()) {
             return Err(NetworkError::Address);
-        };
+        }
         Self::validate_peers(peers)?;
         Self::launch(
             replica,
@@ -198,7 +198,10 @@ impl Network {
             false,
             &[],
             RelayPlan {
-                endpoint: Some(relay_address(peer)?),
+                endpoints: peers
+                    .iter()
+                    .map(|p| relay_address(p))
+                    .collect::<Result<_, _>>()?,
                 probe: true,
             },
         )
@@ -241,7 +244,7 @@ impl Network {
             })
             .map_err(|_| NetworkError::Unavailable)?;
         let handle = Self {
-            relay: relay.endpoint,
+            relays: relay.endpoints,
             sender: Some(sender),
             thread: Some(worker),
         };
@@ -284,7 +287,7 @@ impl Network {
     /// Return scheduling success or a fixed address or worker error.
     pub fn dial(&self, endpoint: &str, retry: bool) -> Result<(), NetworkError> {
         let (tx, rx) = reply::channel();
-        let addr = target(endpoint, self.relay.as_ref())?;
+        let addr = target(endpoint, &self.relays)?;
         self.send(if retry {
             Command::Routes(vec![addr], tx)
         } else {
@@ -304,7 +307,7 @@ impl Network {
         }
         let mut routes: Vec<Multiaddr> = Vec::new();
         for input in peers {
-            let addr = target(input, self.relay.as_ref())?;
+            let addr = target(input, &self.relays)?;
             if addr.to_string() != *input
                 || routes.contains(&addr)
                 || routes
@@ -349,6 +352,54 @@ fn pin(server: &mut Server, pins: &mut Vec<Multiaddr>, routes: Vec<Multiaddr>) -
     true
 }
 
+/// Track one outstanding reservation without dropping established data connections.
+#[derive(Default)]
+struct Reservation {
+    listener: Option<libp2p::core::transport::ListenerId>,
+    next: usize,
+    waiting: Option<tokio::time::Instant>,
+    probe: Option<libp2p::PeerId>,
+}
+
+impl Reservation {
+    /// Start one reservation on `server` using the next approved entry from `pool`.
+    /// Leave failed attempts idle until the next timer tick.
+    fn request(&mut self, server: &mut Server, pool: &[Multiaddr]) {
+        let Some(via) = pool.get(self.next) else {
+            return;
+        };
+        self.next = (self.next + 1) % pool.len();
+        if let Some(probe) = server.swarm.behaviour_mut().probe.as_mut()
+            && let Some(Protocol::P2p(id)) = via.iter().last()
+        {
+            if let Some(previous) = self.probe.replace(id) {
+                probe.remove_server(&previous);
+            }
+            probe.add_server(id, Some(via.clone()));
+        }
+        self.listener = server
+            .swarm
+            .listen_on(via.clone().with(Protocol::P2pCircuit))
+            .ok();
+        self.waiting = Some(tokio::time::Instant::now());
+    }
+
+    /// Retire a stalled listener on `server` and rotate through the approved `pool`.
+    /// Keep a successful reservation until the transport closes it.
+    fn maintain(&mut self, server: &mut Server, pool: &[Multiaddr]) {
+        if self
+            .waiting
+            .is_some_and(|start| start.elapsed() >= Duration::from_secs(10))
+            && let Some(id) = self.listener.take()
+        {
+            server.swarm.remove_listener(id);
+        }
+        if self.listener.is_none() {
+            self.request(server, pool);
+        }
+    }
+}
+
 /// Drive `commands` and authenticated traffic for shared `replica`. Bind `addr` and
 /// use `discover` for local discovery, retry `seeds` and signal `ready` after the first listener event. Return on shutdown or a fatal fault.
 /// Use `plan` to reserve a circuit and optionally probe the selected endpoint.
@@ -361,9 +412,9 @@ async fn run(
     seeds: Vec<Multiaddr>,
     plan: RelayPlan,
 ) -> Result<(), Failure> {
-    let relay = plan.endpoint;
+    let relays = plan.endpoints;
     let mut server = Server {
-        swarm: if relay.is_some() {
+        swarm: if !relays.is_empty() {
             super::build_with(
                 false,
                 libp2p::identity::Keypair::generate_ed25519(),
@@ -382,15 +433,8 @@ async fn run(
         metrics: super::activity::Activity::default(),
     };
     let local = server.swarm.listen_on(addr)?;
-    if let Some(via) = relay.clone() {
-        if let Some(probe) = server.swarm.behaviour_mut().probe.as_mut()
-            && let Some(Protocol::P2p(id)) = via.iter().last()
-        {
-            probe.add_server(id, Some(via.clone()));
-        }
-        server.swarm.listen_on(via.with(Protocol::P2pCircuit))?;
-    }
-    let mut retry_reservation = false;
+    let mut reservation = Reservation::default();
+    reservation.request(&mut server, &relays);
     let mut window = None;
     let mut pins = seeds;
     let mut next_hint = tokio::time::Instant::now();
@@ -422,7 +466,7 @@ async fn run(
                     let verified=swarm.behaviour().probe.as_ref().and_then(libp2p::autonat::Behaviour::public_address);
                     let addresses=swarm.listeners().chain(verified.filter(|a|!swarm.listeners().any(|b|b==*a))).filter_map(|addr|{
                         let full=addr.clone().with_p2p(*swarm.local_peer_id()).ok()?.to_string();
-                        target(&full,relay.as_ref()).ok().map(|_|full)
+                        target(&full,&relays).ok().map(|_|full)
                     }).collect();
                     let _=tx.send(NetworkStatus{running:true,addresses,peers:swarm.connected_peers().count() as u32});
                 }
@@ -442,8 +486,15 @@ async fn run(
             },
             event=server.swarm.select_next_some()=>{
                 if matches!(event,SwarmEvent::NewListenAddr{listener_id,..} if listener_id==local) && let Some(tx)=ready.take(){let _=tx.send(());}
-                if matches!(event,SwarmEvent::ListenerClosed{listener_id,..} if listener_id!=local){
-                    retry_reservation=true;
+                if let SwarmEvent::NewListenAddr{listener_id,..}=&event
+                    && Some(*listener_id)==reservation.listener {
+                    reservation.waiting=None;
+                }
+                if let SwarmEvent::ListenerClosed{listener_id,..}=&event
+                    && *listener_id!=local {
+                    if Some(*listener_id)==reservation.listener {
+                        reservation.listener=None;
+                    }
                     continue;
                 }
                 let mut disk=replica.lock().map_err(|_|"archive unavailable")?;
@@ -459,9 +510,7 @@ async fn run(
                 server.event(&mut disk,event,&pins)?;
             }
             _ = timer.tick() => {
-                if retry_reservation && let Some(via)=relay.clone(){
-                    retry_reservation=server.swarm.listen_on(via.with(Protocol::P2pCircuit)).is_err();
-                }
+                reservation.maintain(&mut server,&relays);
                 server.tick(&pins,true);
             },
         }

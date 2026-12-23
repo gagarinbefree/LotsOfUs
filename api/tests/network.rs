@@ -107,6 +107,22 @@ fn two_peers() -> Result<(), E> {
     );
     a.stop_network()?;
 
+    let other = endpoint.replace("/ip4/127.0.0.1/", "/ip4/127.0.0.2/");
+    assert_eq!(
+        a.traverse(None, &[endpoint.clone(), endpoint.clone()]),
+        Err(E::Address)
+    );
+    assert_eq!(
+        a.traverse(None, &[endpoint.clone(), other.clone(), "bad".into()]),
+        Err(E::Address)
+    );
+    assert_eq!(
+        a.traverse(None, &vec![endpoint.clone(); 4]),
+        Err(E::Address)
+    );
+    assert!(a.traverse(None, &[endpoint.clone(), other])?.running);
+    a.stop_network()?;
+
     assert!(a.relay(None, &endpoint)?.running);
     a.stop_network()?;
     b.close_archive().map_err(|_| E::Unavailable)?;

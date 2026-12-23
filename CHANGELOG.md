@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.55.0. Approved relay failover
+
+- **Relay failover.** With Check public reachability enabled, enter one to three approved TCP relays on separate lines. The app attempts one reservation at a time in order. Refresh the network screen to find and share the new circuit after a switch. Each listed relay may see your addresses.
+- Client API 1.20 extends `network.traverse` to an ordered pool. Validate the entire list before startup. A failed reservation can rotate without reopening the archive or resetting its listener.
+
 ## 0.54.0. Opt-in public reachability probes
 
 - **Public reachability.** To try direct connections with relay fallback, allow all interfaces, enter a trusted TCP relay and enable Check public reachability before starting. The relay can see local and public addresses and try a connection back. Turn this on only for a trusted operator. NAT and firewall rules can still block direct access.

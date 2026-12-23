@@ -362,7 +362,14 @@ class _NetworkPageState extends State<NetworkPage> {
       if (_discover || peers.isNotEmpty || _relay.text.trim().isEmpty) {
         throw const ArchiveException('RELAY_CONFLICT');
       }
-      await session.traverse(listen: listen, peers: [_relay.text.trim()]);
+      await session.traverse(
+        listen: listen,
+        peers: _relay.text
+            .split('\n')
+            .map((line) => line.trim())
+            .where((line) => line.isNotEmpty)
+            .toList(),
+      );
     } else if (session is RelaySession && _relay.text.trim().isNotEmpty) {
       if (_discover || peers.isNotEmpty) {
         throw const ArchiveException('RELAY_CONFLICT');
@@ -577,12 +584,13 @@ class _NetworkPageState extends State<NetworkPage> {
                 TextField(
                   key: const ValueKey('relay'),
                   controller: _relay,
+                  maxLines: _probe ? 3 : 1,
                   enabled: !_busy,
                   autocorrect: false,
                   enableSuggestions: false,
                   decoration: InputDecoration(
                     labelText: t.relayEndpoint,
-                    helperText: t.relayNotice,
+                    helperText: _probe ? t.relayPool : t.relayNotice,
                     helperMaxLines: 7,
                     border: const OutlineInputBorder(),
                   ),

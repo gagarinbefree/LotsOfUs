@@ -372,9 +372,12 @@ void main() {
     expect(find.text('Check public reachability'), findsNothing);
     await _press(tester, 'Allow connections on all interfaces');
     await _press(tester, 'Check public reachability');
-    await tester.enterText(find.byKey(const ValueKey('relay')), 'probe');
+    await tester.enterText(
+      find.byKey(const ValueKey('relay')),
+      'probe\nbackup',
+    );
     await _press(tester, 'Start network');
-    expect(session.probes, ['probe']);
+    expect(session.probes, ['probe', 'backup']);
     expect(session.binding, '/ip4/0.0.0.0/tcp/0');
   });
 }
