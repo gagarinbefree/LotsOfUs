@@ -1,6 +1,6 @@
 # LotsOfUs Client API 1.18.0
 
-LotsOfUs 0.51.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
+LotsOfUs 0.52.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
 
 ## Choose an adapter
 
@@ -241,7 +241,7 @@ Client API 1.12 adds two offline operations to a native session. Both require an
 | `contacts.createInvitation` | `peers` array of zero to three direct addresses | Object with `text` | `create_invitation` |
 | `contacts.previewInvitation` | `text` containing the exact invitation | Object with `accountId`, `card` and `peers` | `preview_invitation` |
 
-Expect `NO_SESSION` without an account, `INVALID_PARAMS` for unexpected parameters and `INVALID_ADDRESS` for rejected envelopes, cards or routes. Use [Invitation v1](CLIENTS.md#invitation-v1). Compare the full account ID via an independent channel. Only after explicit consent pass the returned card to `contacts.verifyCard` with `save` set to the string `"true"`. Treat every route as an independent suggestion. An attacker can replace the address list without invalidating the card. Do not store or dial suggestions automatically.
+Expect `NO_SESSION` without an account, `INVALID_PARAMS` for unexpected parameters and `INVALID_ADDRESS` for rejected envelopes, cards or routes. Use [Invitation v1](CLIENTS.md#invitation-v1). Compare the full account ID via an independent channel. Only after explicit consent pass the returned card to `contacts.verifyCard` with `save` set to the string `"true"`. Treat every route as an independent suggestion. An attacker can replace the address list without invalidating the card. Do not store or dial suggestions automatically. For a one-time request, ask for a specific address and explicit permission, save the verified contact, check `network.status` and call `network.start` with defaults only when offline. Call `network.dial` once. Report a queue failure separately from contact storage.
 
 ### Text and history
 
@@ -328,7 +328,7 @@ Native API 1.14 adds `network.connectRoutes` (Dart `RouteSession`). Pass only `p
 
 Each `network.peers` item now also includes `routes`, the distinct active transport labels in lexical order. The labels are `quic`, `relay` and `tcp`. A disconnected peer has an empty list. A direct upgrade may briefly show both paths. A direct connection to a relay service is distinct from a circuit to the final peer. Clients should tolerate missing or unfamiliar labels.
 
-Application 0.51.0 also searches approved alternatives promptly after the last active connection closes or a handshake returns the wrong identity. The same retry counter includes these bounded attempts. No new user permission is implied.
+Application 0.52.0 also searches approved alternatives promptly after the last active connection closes or a handshake returns the wrong identity. The same retry counter includes these bounded attempts. No new user permission is implied.
 
 For a two-route test, use one live transport ID P in `/ip4/127.0.0.1/tcp/4101/p2p/P` and `/ip4/127.0.0.1/tcp/4102/p2p/P`. Expect one peer in `network.peers`. Alternate path availability and expect both to carry verified history. An unrelated node on either address must receive no history. The [independent process tests](../interop/client-api.test.mjs) allocate temporary ports.
 

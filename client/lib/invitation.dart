@@ -71,7 +71,7 @@ Future<String?> _scan(BuildContext context) {
 
 /// Let the owner choose optional public endpoints before sharing an invitation.
 class InvitationComposer extends StatefulWidget {
-  /// Use [session] only for offline encoding of the public contact.
+  /// Use [session] to encode the public contact and optionally review bound addresses.
   const InvitationComposer(this.session, {super.key});
 
   /// Active native invitation port.
@@ -98,6 +98,71 @@ class _InvitationComposerState extends State<InvitationComposer> {
   void dispose() {
     _routes.dispose();
     super.dispose();
+  }
+
+  /// List direct addresses from [network] on request. Only append a confirmed selection.
+  Future<void> _choose(NetworkSession network) async {
+    final t = Strings.of(context);
+    setState(() => _busy = true);
+    try {
+      final status = await network.networkStatus();
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      final options = status.addresses
+          .where(
+            (a) =>
+                a.startsWith('/ip4/') &&
+                !a.startsWith('/ip4/127.') &&
+                !a.startsWith('/ip4/0.0.0.0/') &&
+                !a.contains('/p2p-circuit'),
+          )
+          .toSet();
+      if (!status.running || options.isEmpty) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(t.noListener)));
+        return;
+      }
+      final choice = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          scrollable: true,
+          title: Text(t.pickListener),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final address in options)
+                ListTile(
+                  title: Text(address),
+                  onTap: () => Navigator.pop(ctx, address),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(t.cancel),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || choice == null) return;
+      final routes = _routes.text
+          .split('\n')
+          .map((line) => line.trim())
+          .where((line) => line.isNotEmpty)
+          .toSet();
+      if (routes.length < 3) {
+        _routes.text = (routes..add(choice)).join('\n');
+      } else {
+        setState(() => _invalid = true);
+      }
+    } on Object {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(t.noListener)));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   /// Validate routes and display the public invitation when [qr] is true or copy it otherwise.
@@ -174,6 +239,11 @@ class _InvitationComposerState extends State<InvitationComposer> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(t.inviteNotice),
+          if (widget.session case final NetworkSession network)
+            TextButton(
+              onPressed: _busy ? null : () => _choose(network),
+              child: Text(t.pickListener),
+            ),
           const SizedBox(height: 16),
           TextField(
             controller: _routes,

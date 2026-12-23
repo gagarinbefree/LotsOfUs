@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.52.0. Reviewed QR connections
+
+- **Connect from an invitation.** Choose listening address can include a live IPv4 address in a QR code. Check the account and address separately. Select Connect once and then Save and connect to make one request. This starts a loopback listener if needed. The contact stays saved if the request fails.
+- The native invitation flow composes `network.status`, `network.start` and `network.dial` after card verification. No route is saved. The address list is outside the card signature.
+
 ## 0.51.0. Guided account setup
 
 - **Setting up your account.** Check your public nickname on Review. Edit nickname returns to the original input without creating keys. Back up all 24 words privately. After confirmation, Ready offers device storage on supported platforms before the public identifiers.

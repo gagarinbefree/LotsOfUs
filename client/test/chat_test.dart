@@ -254,8 +254,97 @@ final class _Inviting extends _Chat
   }
 }
 
+/// Keep invitation connections separate from saved pins and inject a dial failure.
+final class _Quick extends _Inviting implements NetworkSession {
+  bool running = false;
+  bool fail = false;
+  final dials = <String>[];
+
+  /// Return the current listener state with a loopback and an example address.
+  @override
+  Future<NetworkSnapshot> networkStatus() async => (
+    running: running,
+    addresses: [
+      '/ip4/127.0.0.1/tcp/1/p2p/example',
+      '/ip4/192.0.2.1/tcp/9000/p2p/example',
+    ],
+    peers: 0,
+  );
+
+  /// Start the default listener with no explicit [listen] and return its status.
+  @override
+  Future<NetworkSnapshot> startNetwork({String? listen}) async {
+    if (listen != null) throw StateError('Unexpected public listener');
+    running = true;
+    return networkStatus();
+  }
+
+  /// Record a single [address] after saving the contact and optionally fail.
+  @override
+  Future<void> dial(String address) async {
+    if (!saved || !running) throw StateError('Missing consent');
+    dials.add(address);
+    if (fail) throw const ArchiveException('NETWORK_UNAVAILABLE');
+  }
+}
+
 /// Register widget scenarios for consent, retry, paging and composing.
 void main() {
+  // Use tester to select one endpoint and verify a single, explicit dial.
+  testWidgets('One QR invitation can save and connect without saving routes', (
+    tester,
+  ) async {
+    final chat = _Quick();
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [Strings.delegate],
+        home: ConversationsPage(
+          session: chat,
+          scanInvitation: (_) async => 'lots:1:sample',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _press(tester, 'Add contact');
+    await _press(tester, 'Scan QR code');
+    expect(chat.running, isFalse);
+    await _press(tester, 'Connect once');
+    expect(chat.dials, isEmpty);
+    await _press(tester, 'Save and connect');
+    expect(chat.dials, ['test address']);
+    expect(chat.book, hasLength(2));
+    expect(find.text('Contact saved. Connection requested.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.tap(find.byTooltip('My card'));
+    await tester.pumpAndSettle();
+    await _press(tester, 'Create invitation');
+    await _press(tester, 'Choose listening address');
+    expect(find.textContaining('127.0.0.1'), findsNothing);
+    await _press(tester, '/ip4/192.0.2.1/tcp/9000/p2p/example');
+    await _press(tester, 'Show QR code');
+    expect(chat.shared, ['/ip4/192.0.2.1/tcp/9000/p2p/example']);
+  });
+
+  // Use tester to verify a contact is retained even when the network declines a dial.
+  testWidgets('A rejected dial still leaves the verified card saved', (
+    tester,
+  ) async {
+    final chat = _Quick()
+      ..running = true
+      ..fail = true;
+    await _start(tester, chat);
+    await _press(tester, 'Add contact');
+    await tester.enterText(find.byType(TextField), 'lots:1:sample');
+    await _press(tester, 'Verify');
+    await _press(tester, 'Connect once');
+    await _press(tester, 'Save and connect');
+    expect(chat.saved, isTrue);
+    expect(
+      find.text('Contact saved. Could not request a connection.'),
+      findsOneWidget,
+    );
+  });
+
   // Use tester to confirm quotes preserve a saved draft, survive reopening and send once.
   testWidgets('Reply includes an editable excerpt and preserves the draft', (
     tester,

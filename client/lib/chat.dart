@@ -527,6 +527,9 @@ class _AddCardState extends State<_AddCard> {
   /// Public binding only, never a recovery phrase.
   final _card = TextEditingController();
 
+  /// Only a route that the user selected for a single dial.
+  String? _route;
+
   /// Validated invitation pending separate contact consent.
   Invitation? _preview;
 
@@ -555,6 +558,25 @@ class _AddCardState extends State<_AddCard> {
     await _accept();
   }
 
+  /// Submit [route] through [network] after contact storage. Report queue status only.
+  Future<void> _connect(NetworkSession network, String route) async {
+    final t = Strings.of(context);
+    var message = t.savedDial;
+    try {
+      final status = await network.networkStatus();
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      if (!status.running) await network.startNetwork();
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      await network.dial(route);
+    } on Object {
+      message = t.savedNoDial;
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
   /// Verify input on the first press and finish saving only after explicit confirmation.
   Future<void> _accept() async {
     if (_busy) return;
@@ -579,6 +601,11 @@ class _AddCardState extends State<_AddCard> {
             );
       if (!mounted) return;
       if (_id != null) {
+        final route = _route;
+        if (route != null && session is NetworkSession) {
+          await _connect(session as NetworkSession, route);
+          if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+        }
         Navigator.pop(context, true);
         return;
       }
@@ -620,7 +647,20 @@ class _AddCardState extends State<_AddCard> {
                 when peers.isNotEmpty) ...[
               const SizedBox(height: 16),
               Text(t.routeWarning),
-              for (final peer in peers) SelectableText(peer),
+              for (final peer in peers) ...[
+                SelectableText(peer),
+                if (widget.session is NetworkSession)
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(t.connectOnce),
+                    value: _route == peer,
+                    onChanged: _busy
+                        ? null
+                        : (checked) => setState(
+                            () => _route = checked == true ? peer : null,
+                          ),
+                  ),
+              ],
               TextButton.icon(
                 onPressed: () async {
                   await Clipboard.setData(
@@ -669,7 +709,13 @@ class _AddCardState extends State<_AddCard> {
 
         FilledButton(
           onPressed: _busy ? null : _accept,
-          child: Text(_id == null ? t.verify : t.saveContact),
+          child: Text(
+            _id == null
+                ? t.verify
+                : _route == null
+                ? t.saveContact
+                : t.saveConnect,
+          ),
         ),
       ],
     );
