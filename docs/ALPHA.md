@@ -27,6 +27,6 @@ Follow [quality checks](../QUALITY.md), the [two-emulator procedure](ANDROID-JOU
 
 ## Limits and reporting
 
-The signed timestamp, nickname, device public key, recipient account and message size are visible. A leaked phrase exposes available history. Group recipients see all member IDs and a sender can claim a roster without proof of acceptance. Peers can correlate independent copies. Group drafts are temporary and group messages require manual refresh. File transfer and spam prevention are deferred.
+The signed timestamp, nickname, device public key, recipient account and message size are visible. A leaked phrase exposes available history. Group recipients see all member IDs and a sender can claim a roster without proof of acceptance. Peers can correlate independent copies. Established groups support local drafts and automatic foreground refresh. A draft for an unsent new group is temporary. File transfer and spam prevention are deferred.
 
 For a reproducible failure include the version, platform, steps with synthetic input, expected behavior, observed behavior and whether an emulator or physical device was used. Follow [security reporting](../SECURITY.md) for private disclosures.

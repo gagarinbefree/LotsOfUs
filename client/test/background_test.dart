@@ -7,7 +7,22 @@ import 'package:lotsofus/client_api.dart';
 
 /// Exercise background polling with the same archive and message ports as the app.
 final class _Inbox extends Fake
-    implements MessagingSession, ArchiveSession, NetworkSession {
+    implements
+        MessagingSession,
+        ArchiveSession,
+        NetworkSession,
+        GroupActivitySession {
+  int groupUnread = 0;
+
+  /// Return group counters only, independent of the direct conversation.
+  @override
+  Future<List<GroupActivity>> groupActivity() async => [
+    (
+      localId: 'group',
+      group: (name: 'private', members: const <String>[]),
+      unread: groupUnread,
+    ),
+  ];
   int number = 1;
   bool running = true;
   bool closed = false;
@@ -139,6 +154,10 @@ void main() {
     inbox.unread = 1;
     await tester.pump(const Duration(seconds: 5));
     expect(calls.where((m) => m == 'alert'), hasLength(2));
+    inbox.groupUnread = 1;
+    inbox.number++;
+    await tester.pump(const Duration(seconds: 5));
+    expect(calls.where((m) => m == 'alert'), hasLength(3));
     await sync.stop();
     expect(payloads, everyElement(isNull));
   });

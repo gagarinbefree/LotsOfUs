@@ -22,7 +22,7 @@ mod reading;
 #[cfg(not(target_arch = "wasm32"))]
 mod groups;
 #[cfg(not(target_arch = "wasm32"))]
-pub use groups::Group;
+pub use groups::{Group, GroupActivity};
 
 /// Signed contacts, local sends and participant history.
 mod messages;

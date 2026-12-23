@@ -1,4 +1,6 @@
 // Exercise the public process API without importing any engine or Flutter implementation.
+import {blake3} from '@noble/hashes/blake3.js';
+
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer, connect as tcp } from 'node:net';
@@ -220,7 +222,7 @@ test('Client API v1 rejects malformed input and authenticates a published record
   assert.equal((await raw('{')).error.code, -32700);
   assert.equal((await raw('x'.repeat(140000))).error.code, -32600);
   assert.equal((await raw('{"jsonrpc":"1.0","id":0,"method":"account.logout"}')).error.code, -32600);
-  assert.equal((await call('core.getVersion')).apiVersion, '1.21.0');
+  assert.equal((await call('core.getVersion')).apiVersion, '1.22.0');
   assert.ok((await call('core.getCapabilities')).methods.includes('account.restore'));
   assert.equal(await call('invalid.method'), 'METHOD_NOT_FOUND');
   assert.equal(await call('account.register', { name: 'wrong field' }), 'INVALID_PARAMS');
@@ -375,6 +377,18 @@ test('Groups bind the signed sender and the complete roster', {timeout: 90000}, 
     assert.equal(rows[0].accountId,a.accountId);
     assert.equal(rows[0].text===send.text,true);
     assert.deepEqual(await user.client.call('groups.messages',{...group,before:rows[0].cursor}),[]);
+    const [activity]=await user.client.call('groups.activity');
+    assert.equal(activity.unread,1);
+    assert.deepEqual(activity.members,members);
+    const expected=Buffer.from(blake3(Buffer.from('lots:group-local:1\n'+members.join(',')+'\n'+group.name))).toString('hex');
+    assert.equal(activity.localId,expected);
+    const key={accountId:activity.localId};
+    assert.equal(await user.client.call('drafts.set',{...key,text:'group draft'}),true);
+    assert.equal((await user.client.call('drafts.get',key)).text,'group draft');
+    assert.equal((await user.client.call('drafts.get',{accountId:a.accountId})).text,'');
+    assert.equal(await user.client.call('messages.markRead',{accountId:a.accountId,cursors:[rows[0].cursor]}),true);
+    assert.equal((await user.client.call('groups.activity'))[0].unread,0);
+
     assert.deepEqual((await user.client.call('groups.list'))[0].members,members);
   }
   for(const user of [guest,b]){

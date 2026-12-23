@@ -389,6 +389,23 @@ impl Enrollment {
             .map_err(chat_error)
     }
 
+    /// Return local activity for all readable groups or a public error.
+    pub fn group_activity(&self) -> Result<Vec<GroupActivityView>, String> {
+        self.session
+            .group_activity()
+            .map(|rows| {
+                rows.into_iter()
+                    .map(|r| GroupActivityView {
+                        name: r.group.name,
+                        members: r.group.members,
+                        local_id: r.local_id,
+                        unread: r.unread,
+                    })
+                    .collect()
+            })
+            .map_err(chat_error)
+    }
+
     /// Return distinct group identities from readable records or a stable archive error.
     pub fn groups(&self) -> Result<Vec<GroupView>, String> {
         self.session
@@ -450,6 +467,18 @@ impl Enrollment {
             })
             .map_err(chat_error)
     }
+}
+
+/// Private counters and a draft key for one verified roster.
+pub struct GroupActivityView {
+    /// Exact group name.
+    pub name: String,
+    /// Complete canonical membership.
+    pub members: Vec<String>,
+    /// Draft namespace in the current archive.
+    pub local_id: String,
+    /// Count of incoming unread messages when progress is available.
+    pub unread: Option<u32>,
 }
 
 /// Public projection of an immutable group identity.

@@ -95,6 +95,7 @@ final class _NativeSession
         DeviceSession,
         ArchiveSession,
         GroupSession,
+        GroupActivitySession,
         InvitationSession,
         HistorySession,
         NetworkMonitor,
@@ -451,6 +452,17 @@ final class _NativeSession
   }) async => (await _archive(
     _session.listMessages(account: account, before: before, limit: limit),
   )).map(_chat).toList();
+
+  /// Return readable groups with their local draft keys and optional counters.
+  @override
+  Future<List<GroupActivity>> groupActivity() async => [
+    for (final row in await _archive(_session.groupActivity()))
+      (
+        group: (name: row.name, members: row.members),
+        localId: row.localId,
+        unread: row.unread,
+      ),
+  ];
 
   /// Return authenticated group identities or a fixed archive failure.
   @override

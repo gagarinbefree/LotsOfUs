@@ -66,6 +66,7 @@ const METHODS: &[&str] = &[
     "messages.list",
     "conversations.list",
     "groups.list",
+    "groups.activity",
     "groups.messages",
     "groups.send",
 ];
@@ -330,6 +331,9 @@ fn messaging(
             Ok(Value::Array(rows.into_iter().map(message).collect()))
         }
         _ if !params.as_object().is_some_and(|p| p.is_empty()) => Err(PARAMS),
+        "groups.activity"=>Ok(Value::Array(device.group_activity().map_err(message_failure)?.into_iter().map(|row|
+          json!({"name":row.group.name,"members":row.group.members,"localId":row.local_id,"unread":row.unread})).collect())),
+
         "groups.list" => Ok(Value::Array(
             device
                 .groups()
@@ -368,6 +372,7 @@ fn dispatch(session: &mut Option<Session>, method: &str, params: Value) -> Resul
         | "messages.read"
         | "messages.list"
         | "groups.list"
+        | "groups.activity"
         | "groups.messages"
         | "groups.send"
         | "conversations.list" => messaging(session, method, params),

@@ -13,6 +13,16 @@ pub struct Group {
     pub members: Vec<String>,
 }
 
+/// Device-local progress and draft namespace for a verified roster.
+pub struct GroupActivity {
+    /// Complete immutable roster and name.
+    pub group: Group,
+    /// Opaque local draft key, never a recipient or network identifier.
+    pub local_id: String,
+    /// Number of unacknowledged incoming copies, absent if progress is unavailable.
+    pub unread: Option<u32>,
+}
+
 impl Group {
     /// Check canonical spelling, size and membership for the active account `owner`.
     /// Return a parameter error before opening or appending any message.
@@ -121,6 +131,38 @@ impl Session {
             }
         }
         Ok(())
+    }
+
+    /// Return one activity summary per roster in latest activity order.
+    /// Propagate archive failures without treating missing progress as zero.
+    pub fn group_activity(&self) -> Result<Vec<GroupActivity>, MessageError> {
+        let progress = self.reading().ok();
+        let mut positions = std::collections::BTreeMap::new();
+        let mut rows: Vec<GroupActivity> = Vec::new();
+        self.scan_groups(None, |group, row| {
+            let index = *positions.entry(group.clone()).or_insert_with(|| {
+                let key = format!(
+                    "lots:group-local:1\n{}\n{}",
+                    group.members.join(","),
+                    group.name
+                );
+                rows.push(GroupActivity {
+                    group,
+                    local_id: blake3::hash(key.as_bytes()).to_hex().to_string(),
+                    unread: progress.as_ref().map(|_| 0),
+                });
+                rows.len() - 1
+            });
+            if !row.outgoing
+                && let (Some(seen), Some(unread)) = (&progress, &mut rows[index].unread)
+                && let Ok((_, number, journal)) = boundary(&row.cursor)
+                && !seen.contains(journal, number)
+            {
+                *unread = unread.saturating_add(1);
+            }
+            true
+        })?;
+        Ok(rows)
     }
 
     /// Rebuild distinct group identities from readable history in newest activity

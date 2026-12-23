@@ -137,6 +137,15 @@ abstract interface class InvitationSession {
 /// Full group identity, including this device's account in the canonical roster.
 typedef ChatGroup = ({String name, List<String> members});
 
+/// Local progress for an authenticated roster and its private draft key.
+typedef GroupActivity = ({ChatGroup group, String localId, int? unread});
+
+/// Optional device-local group activity without remote read receipts.
+abstract interface class GroupActivitySession {
+  /// Return verified groups with local counters in activity order or an archive error.
+  Future<List<GroupActivity>> groupActivity();
+}
+
 /// Native group operations. A failed send may already have written some copies.
 abstract interface class GroupSession
     implements MessagingSession, AccountSession {

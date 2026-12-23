@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'client_api.dart';
+import 'live_archive.dart';
+import 'composer.dart';
 
 /// Browse group identities reconstructed by the native public API.
 class GroupsPage extends StatefulWidget {
@@ -18,16 +20,42 @@ class GroupsPage extends StatefulWidget {
 }
 
 /// Refresh group activity explicitly and after opening a conversation.
-class _GroupsState extends State<GroupsPage> {
-  late Future<List<ChatGroup>> _rows = widget.session.groups();
+class _GroupsState extends State<GroupsPage> with LiveArchive<GroupsPage> {
+  late Future<List<GroupActivity>> _rows = _groups();
+
+  /// Return local activity or basic rosters when counters are unsupported.
+  Future<List<GroupActivity>> _groups() async {
+    if (widget.session case final GroupActivitySession active) {
+      return active.groupActivity();
+    }
+    return [
+      for (final group in await widget.session.groups())
+        (group: group, localId: '', unread: null),
+    ];
+  }
+
+  /// Replace the visible list after a successful archive change without hiding the old data.
+  @override
+  void initState() {
+    super.initState();
+    watchArchive(widget.session, () async {
+      final previous = _rows;
+      final rows = await _groups();
+      if (!archiveVisible || previous != _rows) return false;
+      setState(() {
+        _rows = Future.value(rows);
+      });
+      return true;
+    });
+  }
 
   /// Refresh group identities without creating an account or dialing a peer.
   void _refresh() => setState(() {
-    _rows = widget.session.groups();
+    _rows = _groups();
   });
 
-  /// Open [group] or request a new roster and refresh after the thread closes.
-  Future<void> _open([ChatGroup? group]) async {
+  /// Open [group] or use [localId] for an existing draft or request a new roster and refresh after the thread closes.
+  Future<void> _open([ChatGroup? group, String? localId]) async {
     final session = widget.session;
     if (group == null) {
       try {
@@ -52,7 +80,7 @@ class _GroupsState extends State<GroupsPage> {
     if (!mounted || selected == null) return;
     await Navigator.push<void>(
       context,
-      MaterialPageRoute(builder: (_) => _Room(session, selected)),
+      MaterialPageRoute(builder: (_) => _Room(session, selected, localId)),
     );
     if (mounted) _refresh();
   }
@@ -94,14 +122,18 @@ class _GroupsState extends State<GroupsPage> {
           padding: const EdgeInsets.only(bottom: 100),
           itemCount: groups.length,
           itemBuilder: (context, index) {
-            final group = groups[index];
+            final activity = groups[index];
+            final group = activity.group;
             return ListTile(
               leading: const CircleAvatar(child: Icon(Icons.groups)),
               title: Text(group.name),
               subtitle: Text(
                 group.members.map((id) => id.substring(0, 8)).join(' • '),
               ),
-              onTap: () => _open(group),
+              trailing: (activity.unread ?? 0) > 0
+                  ? Text('${activity.unread} unread')
+                  : null,
+              onTap: () => _open(group, activity.localId),
             );
           },
         );
@@ -184,8 +216,9 @@ class _ChooseState extends State<_Choose> {
 
 /// One group identified by its exact name and complete set of accounts.
 class _Room extends StatefulWidget {
-  /// Use [session] to open [group] without saving any new contact.
-  const _Room(this.session, this.group);
+  /// Use [session] for [group] and restore drafts only for a verified [localId].
+  const _Room(this.session, this.group, this.localId);
+  final String? localId;
   final GroupSession session;
   final ChatGroup group;
 
@@ -195,7 +228,60 @@ class _Room extends StatefulWidget {
 }
 
 /// Page through authenticated group messages. Never retry a failed write silently.
-class _RoomState extends State<_Room> {
+class _RoomState extends State<_Room> with LiveArchive<_Room> {
+  final _scroll = ScrollController();
+  DraftWriter? _writer;
+  bool _draftFailed = false;
+
+  /// Record only loaded incoming [rows] under their actual sender on a visible route.
+  Future<void> _read(List<ChatMessage> rows) async {
+    if (widget.session is! ReadingSession) return;
+    final senders = <String, List<String>>{};
+    for (final row in rows) {
+      if (!row.outgoing) (senders[row.accountId] ??= []).add(row.cursor);
+    }
+    for (final entry in senders.entries) {
+      if (!archiveVisible) return;
+      try {
+        await (widget.session as ReadingSession).markRead(
+          entry.key,
+          entry.value,
+        );
+      } on Object {
+        _notice = 'Could not save reading progress.';
+      }
+    }
+  }
+
+  /// Update the newest page only at the latest position, preserving older pages and input.
+  Future<bool> _update() async {
+    if (_busy || _blocked || (_scroll.hasClients && _scroll.offset > 0)) {
+      return false;
+    }
+    final previous = _rows.firstOrNull?.cursor;
+    final rows = await widget.session.groupMessages(widget.group);
+    if (!archiveVisible ||
+        _busy ||
+        _blocked ||
+        previous != _rows.firstOrNull?.cursor ||
+        (_scroll.hasClients && _scroll.offset > 0)) {
+      return false;
+    }
+    final overlap = rows.indexWhere((m) => m.cursor == previous);
+    setState(() {
+      if (overlap < 0 || _rows.length <= 20) {
+        _rows
+          ..clear()
+          ..addAll(rows);
+        _more = rows.length == 20;
+      } else {
+        _rows.insertAll(0, rows.take(overlap));
+      }
+    });
+    await _read(rows);
+    return true;
+  }
+
   final _text = TextEditingController();
   final _nickname = TextEditingController();
   final _rows = <ChatMessage>[];
@@ -210,12 +296,25 @@ class _RoomState extends State<_Room> {
   @override
   void initState() {
     super.initState();
+    final id = widget.localId;
+    if (id != null && id.isNotEmpty && widget.session is DraftSession) {
+      final writer = DraftWriter(widget.session as DraftSession, id, (failed) {
+        if (mounted && failed != _draftFailed) {
+          setState(() => _draftFailed = failed);
+        }
+      });
+      _writer = writer;
+      unawaited(writer.restore(_text));
+    }
     unawaited(_load());
+    watchArchive(widget.session, _update);
   }
 
   /// Release the temporary group draft when leaving.
   @override
   void dispose() {
+    _writer?.dispose();
+    _scroll.dispose();
     _text.dispose();
     _nickname.dispose();
     super.dispose();
@@ -235,6 +334,7 @@ class _RoomState extends State<_Room> {
       _rows.addAll(rows);
       _more = rows.length == 20;
       if (!_blocked) _notice = null;
+      await _read(rows);
     } on Object {
       _notice = 'Could not load messages. Refresh to retry.';
     } finally {
@@ -255,6 +355,8 @@ class _RoomState extends State<_Room> {
       );
       if (!mounted) return;
       _text.clear();
+      await _writer?.clear();
+      if (!mounted) return;
       _needsName = false;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Saved $count encrypted copies locally.')),
@@ -343,6 +445,7 @@ class _RoomState extends State<_Room> {
               if (_busy) const LinearProgressIndicator(),
               Expanded(
                 child: ListView.builder(
+                  controller: _scroll,
                   reverse: true,
                   itemCount: _rows.length + 1,
                   itemBuilder: (context, index) {
@@ -380,6 +483,8 @@ class _RoomState extends State<_Room> {
                           'Open Members to confirm recipients before sending.',
                         ),
                       if (_notice != null) Text(_notice!),
+                      if (_draftFailed)
+                        const Text('Draft storage unavailable.'),
                       if (_needsName)
                         TextField(
                           controller: _nickname,
@@ -392,6 +497,7 @@ class _RoomState extends State<_Room> {
                           Expanded(
                             child: TextField(
                               controller: _text,
+                              onChanged: _writer?.changed,
                               readOnly: _busy || _blocked,
                               autocorrect: false,
                               enableSuggestions: false,

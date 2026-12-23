@@ -12,7 +12,7 @@ fn fields(raw: &str) -> Result<Value, String> {
 /// Return a public diagnostic if any operation on the disposable identities fails.
 #[test]
 fn web_bindings() -> Result<(), String> {
-    assert_eq!(version(), "1.21.0");
+    assert_eq!(version(), "1.22.0");
     assert_eq!(fields(&preview(" Ana "))?["name"], "Ana");
     assert_eq!(fields(&preview(&"a".repeat(256)))?["tooLong"], true);
     assert!(verified_nickname(&[]).is_err());

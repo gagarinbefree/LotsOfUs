@@ -66,6 +66,16 @@ final class BackgroundSync extends ChangeNotifier with WidgetsBindingObserver {
       next[peer.accountId] = tip;
       if (!row.outgoing && _tips[peer.accountId] != tip) changed = true;
     }
+    if (messages case final GroupActivitySession groups) {
+      for (final room in await groups.groupActivity()) {
+        if (room.unread case final int value) {
+          final key = 'group/${room.localId}';
+          counts[key] = value;
+          if (value > (_unread[key] ?? 0)) changed = true;
+        }
+      }
+    }
+
     if (epoch != _epoch) return false;
     final initial = _count == null;
     _count = count;
@@ -107,7 +117,20 @@ final class BackgroundSync extends ChangeNotifier with WidgetsBindingObserver {
     final snapshot = _unread;
     try {
       final rows = await messages.conversations();
+      final rooms = messages is GroupActivitySession
+          ? await (messages as GroupActivitySession).groupActivity()
+          : const <GroupActivity>[];
+
       if (_epoch != epoch || !identical(snapshot, _unread)) return;
+      for (final room in rooms) {
+        final key = 'group/${room.localId}';
+        final before = snapshot[key];
+        final current = room.unread;
+        if (before != null && current != null && current < before) {
+          snapshot[key] = current;
+        }
+      }
+
       for (final peer in rows) {
         final before = snapshot[peer.accountId];
         final current = peer.unread;

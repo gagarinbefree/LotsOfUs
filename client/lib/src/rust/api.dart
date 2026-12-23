@@ -110,6 +110,10 @@ abstract class Enrollment implements RustOpaqueInterface {
   /// Expose public identifiers and restrict backup access to the review step.
   Future<bool> forgetDevice({required String slot});
 
+  /// Return local activity for all readable groups or a public error.
+  /// Expose participant operations on the same opaque client session.
+  Future<List<GroupActivityView>> groupActivity();
+
   /// Return up to `limit` readable bodies before `before` for `name` and complete
   /// `members`. Forward the API's fixed error for invalid identities and archives.
   /// Expose participant operations on the same opaque client session.
@@ -536,6 +540,42 @@ class ChatPeer {
           card == other.card &&
           nickname == other.nickname &&
           timestamp == other.timestamp &&
+          unread == other.unread;
+}
+
+/// Private counters and a draft key for one verified roster.
+class GroupActivityView {
+  /// Exact group name.
+  final String name;
+
+  /// Complete canonical membership.
+  final List<String> members;
+
+  /// Draft namespace in the current archive.
+  final String localId;
+
+  /// Count of incoming unread messages when progress is available.
+  final int? unread;
+
+  const GroupActivityView({
+    required this.name,
+    required this.members,
+    required this.localId,
+    this.unread,
+  });
+
+  @override
+  int get hashCode =>
+      name.hashCode ^ members.hashCode ^ localId.hashCode ^ unread.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is GroupActivityView &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          members == other.members &&
+          localId == other.localId &&
           unread == other.unread;
 }
 

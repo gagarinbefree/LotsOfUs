@@ -91,6 +91,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ChatPeer dco_decode_chat_peer(dynamic raw);
 
   @protected
+  GroupActivityView dco_decode_group_activity_view(dynamic raw);
+
+  @protected
   GroupView dco_decode_group_view(dynamic raw);
 
   @protected
@@ -107,6 +110,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<ChatPeer> dco_decode_list_chat_peer(dynamic raw);
+
+  @protected
+  List<GroupActivityView> dco_decode_list_group_activity_view(dynamic raw);
 
   @protected
   List<GroupView> dco_decode_list_group_view(dynamic raw);
@@ -225,6 +231,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ChatPeer sse_decode_chat_peer(SseDeserializer deserializer);
 
   @protected
+  GroupActivityView sse_decode_group_activity_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   GroupView sse_decode_group_view(SseDeserializer deserializer);
 
   @protected
@@ -241,6 +252,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<ChatPeer> sse_decode_list_chat_peer(SseDeserializer deserializer);
+
+  @protected
+  List<GroupActivityView> sse_decode_list_group_activity_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<GroupView> sse_decode_list_group_view(SseDeserializer deserializer);
@@ -376,6 +392,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_chat_peer(ChatPeer self, SseSerializer serializer);
 
   @protected
+  void sse_encode_group_activity_view(
+    GroupActivityView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_group_view(GroupView self, SseSerializer serializer);
 
   @protected
@@ -395,6 +417,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_chat_peer(List<ChatPeer> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_group_activity_view(
+    List<GroupActivityView> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_group_view(

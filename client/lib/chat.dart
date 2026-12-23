@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'client_api.dart';
 import 'composer.dart';
 import 'message_search.dart';
-import 'foreground_timer.dart';
+import 'live_archive.dart';
 import 'invitation.dart';
 import 'groups.dart';
 import 'network_activity.dart';
@@ -23,49 +23,6 @@ String _when(BuildContext context, int seconds) {
   final local = DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
   final labels = MaterialLocalizations.of(context);
   return '${labels.formatMediumDate(local)} • ${labels.formatTimeOfDay(TimeOfDay.fromDateTime(local))}';
-}
-
-/// Observe archive counters only on the visible route while the app is in use.
-mixin _LiveArchive<T extends StatefulWidget> on State<T> {
-  /// Cadence for lightweight snapshot reads. No plaintext is cached here.
-  ForegroundTimer? _timer;
-
-  /// Return whether the route can still consume an asynchronous response.
-  bool get _visible =>
-      mounted &&
-      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
-      ModalRoute.of(context)?.isCurrent == true;
-
-  /// Watch [session] if it exposes archive counters. Call [refresh] after activity
-  /// and acknowledge changes only when the current view accepted the new page.
-  void _watch(MessagingSession session, Future<bool> Function() refresh) {
-    if (session is! ArchiveSession) return;
-    final archive = session as ArchiveSession;
-    String? seen;
-    var reading = false;
-    _timer = ForegroundTimer(const Duration(seconds: 2), (_) async {
-      if (reading || !_visible) return;
-      reading = true;
-      try {
-        final status = await archive.archiveStatus();
-        final revision =
-            '${status.indexed}/${DateTime.now().millisecondsSinceEpoch ~/ Duration.millisecondsPerDay}';
-        if (_visible && revision != seen && await refresh()) seen = revision;
-      } on Exception {
-        // Keep the last good view and retry transient failures on the next tick.
-        seen = null;
-      } finally {
-        reading = false;
-      }
-    });
-  }
-
-  /// Stop polling before releasing this route and its session references.
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
 }
 
 /// Choose whether to show the full recovery list, recent threads or saved cards.
@@ -133,7 +90,7 @@ class ConversationsPage extends StatefulWidget {
 
 /// Load local threads only while their account is active.
 class _ConversationsState extends State<ConversationsPage>
-    with _LiveArchive<ConversationsPage> {
+    with LiveArchive<ConversationsPage> {
   /// Current asynchronous read, replaced after edits and retries.
   late Future<List<ChatPeer>> _peers;
   String? _query;
@@ -163,7 +120,7 @@ class _ConversationsState extends State<ConversationsPage>
   void initState() {
     super.initState();
     _peers = widget.session.conversations();
-    _watch(widget.session, _updatePeers);
+    watchArchive(widget.session, _updatePeers);
   }
 
   /// Replace the visible list after a successful read unless a newer action took over.
@@ -171,7 +128,7 @@ class _ConversationsState extends State<ConversationsPage>
   Future<bool> _updatePeers() async {
     final previous = _peers;
     final rows = await widget.session.conversations();
-    if (!_visible || previous != _peers) return false;
+    if (!archiveVisible || previous != _peers) return false;
     setState(() {
       _peers = Future.value(rows);
     });
@@ -761,7 +718,7 @@ class _Thread extends StatefulWidget {
 }
 
 /// Keep newest items at index zero and display them at the bottom of the viewport.
-class _ThreadState extends State<_Thread> with _LiveArchive<_Thread> {
+class _ThreadState extends State<_Thread> with LiveArchive<_Thread> {
   /// Decrypted text only for the open conversation.
   final _rows = <ChatMessage>[];
 
@@ -815,7 +772,7 @@ class _ThreadState extends State<_Thread> with _LiveArchive<_Thread> {
       unawaited(writer.restore(_draft));
     }
     unawaited(_older());
-    _watch(widget.session, _updateThread);
+    watchArchive(widget.session, _updateThread);
   }
 
   /// Persist only incoming [items] from a page that reached the foreground.
@@ -829,7 +786,7 @@ class _ThreadState extends State<_Thread> with _LiveArchive<_Thread> {
     ];
     if (cursors.isEmpty) return;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!_visible) return;
+      if (!archiveVisible) return;
       try {
         await (session as ReadingSession).markRead(
           widget.peer.accountId,
@@ -847,7 +804,7 @@ class _ThreadState extends State<_Thread> with _LiveArchive<_Thread> {
 
   /// Defer changes while paging, sending or reading above the newest message.
   bool get _following =>
-      _visible && !_busy && (!_scroll.hasClients || _scroll.offset <= 0);
+      archiveVisible && !_busy && (!_scroll.hasClients || _scroll.offset <= 0);
 
   /// Read the newest page silently. Return false on navigation or overlapping
   /// activity so the next tick retries without moving the reader or changing drafts.

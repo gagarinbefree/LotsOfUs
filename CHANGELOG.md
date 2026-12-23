@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.57.0. Live group activity and private drafts
+
+- **Group activity.** An open group refreshes at the latest message. Older pages keep their reading position. Existing groups retain drafts on the same saved device and show unread counts. With Android background sync enabled, a generic alert can signal new group messages without showing the sender, group or text.
+- Native Client API 1.22 exposes `groups.activity`. Use the returned local key with the draft calls and mark incoming pages by sender. The G1 format and the original group methods are unchanged.
+
 ## 0.56.0. Optional Kademlia discovery
 
 - **Public peer discovery.** Enable all interfaces and Public peer discovery, enter approved public TCP startup peers and start the listener. This session may share your public addresses and transport ID, contact unknown peers and sync encrypted journals with them. Stop to discard learned routes. No public seed is bundled.

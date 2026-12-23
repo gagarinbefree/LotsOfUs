@@ -71,6 +71,61 @@ final class _Session extends Fake implements GroupSession {
   }
 }
 
+/// Simulate encrypted local state and change counters for one established group.
+final class _Active extends _Session
+    implements
+        GroupActivitySession,
+        ArchiveSession,
+        ReadingSession,
+        DraftSession {
+  int number = 1;
+  int unread = 1;
+  String savedDraft = 'draft';
+  bool storageError = false;
+
+  /// Return disposable archive counters with a monotonically increasing inventory.
+  @override
+  Future<ArchiveSnapshot> archiveStatus() async => (
+    indexed: '$number',
+    rejected: '0',
+    incomplete: '0',
+    duplicates: '0',
+    conflicts: '0',
+    chain: 'verified',
+    tipNumber: null,
+    tipHash: null,
+    tipTimestamp: null,
+  );
+
+  /// Report the unread counter for the sole synthetic group.
+  @override
+  Future<List<GroupActivity>> groupActivity() async => [
+    (localId: 'room', group: saved.single, unread: unread),
+  ];
+
+  /// Return the local text only for [account] matching this room.
+  @override
+  Future<String> draft(String account) async =>
+      account == 'room' ? savedDraft : '';
+
+  /// Retain [text] only for the selected room [account] until the test ends.
+  @override
+  Future<void> setDraft(String account, String text) async {
+    expect(account, 'room');
+    if (storageError) throw const ArchiveException('ARCHIVE_UNAVAILABLE');
+    savedDraft = text;
+  }
+
+  /// Acknowledge only incoming [cursors] from [account] and reset local progress.
+  @override
+  Future<void> markRead(String account, List<String> cursors) async {
+    expect(account, 'a' * 64);
+    expect(cursors, ['x']);
+    if (storageError) throw const ArchiveException('ARCHIVE_UNAVAILABLE');
+    unread = 0;
+  }
+}
+
 /// Tap the exact [label] using [tester] and await the resulting transition.
 Future<void> _tap(WidgetTester tester, String label) async {
   await tester.tap(find.text(label));
@@ -79,6 +134,63 @@ Future<void> _tap(WidgetTester tester, String label) async {
 
 /// Exercise explicit membership, separate sending and failure handling.
 void main() {
+  // Use tester to exercise live updates, progress and draft persistence with no network.
+  testWidgets('Group activity tracks local reading and restores drafts', (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final session = _Active();
+    session.saved.add((name: 'Room', members: ['a' * 64, 'b' * 64, 'c' * 64]));
+    await tester.pumpWidget(MaterialApp(home: GroupsPage(session: session)));
+    await tester.pumpAndSettle();
+    expect(find.text('1 unread'), findsOneWidget);
+    session.unread = 2;
+    session.number++;
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.text('2 unread'), findsOneWidget);
+    await _tap(tester, 'Room');
+    expect(session.unread, 0);
+    expect(find.text('draft'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'keep');
+    session.number++;
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(session.savedDraft, 'keep');
+    expect(find.text('2 unread'), findsNothing);
+    await _tap(tester, 'Room');
+    expect(find.text('keep'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  // Use tester to ensure local storage errors preserve visible text and unread counts.
+  testWidgets('Group draft failures remain visible while editing', (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final session = _Active()..storageError = true;
+    session.saved.add((name: 'Room', members: ['a' * 64, 'b' * 64, 'c' * 64]));
+    await tester.pumpWidget(MaterialApp(home: GroupsPage(session: session)));
+    await tester.pumpAndSettle();
+    await _tap(tester, 'Room');
+    expect(find.text('Could not save reading progress.'), findsOneWidget);
+    expect(session.unread, 1);
+    await tester.enterText(find.byType(TextField), 'keep');
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('Draft storage unavailable.'), findsOneWidget);
+    expect(find.text('keep'), findsOneWidget);
+    session.storageError = false;
+    await tester.enterText(find.byType(TextField), 'ok');
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('Draft storage unavailable.'), findsNothing);
+    expect(session.savedDraft, 'ok');
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   // Use tester to exercise a recovered group that needs a fresh public nickname.
   testWidgets(
     'Restored group checks recipients and keeps the message until commit',
