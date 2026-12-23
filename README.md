@@ -1,4 +1,4 @@
-# LotsOfUs 0.58.0
+# LotsOfUs 0.59.0
 
 [![Test and build LotsOfUs](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml)
 
@@ -20,7 +20,7 @@ Use a disposable test account. Open the link online, wait for the first download
 
 ### Native Messenger
 
-Messenger 0.58.0 opens saved accounts in **Chats**. Use **Contacts** for public cards and **Settings** for network and archive controls. **Launch is offline by default. History recovery requires a separate action.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
+Messenger 0.59.0 opens saved accounts in **Chats**. Use **Contacts** for public cards and **Settings** for network and archive controls. **Launch is offline by default. History recovery requires a separate action.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
 
 **Network statistics.** Open Peer network after starting a listener, or use the recovery screen. Choose Network statistics to inspect waiting peers, retries, traffic and the last completed comparison. Counters reset on stop. One successful comparison cannot establish global completeness or delivery.
 
@@ -88,9 +88,11 @@ Messenger 0.58.0 opens saved accounts in **Chats**. Use **Contacts** for public 
 
 **Confirm receipt.** Tap an incoming direct message from a saved contact, choose Confirm receipt and approve the send. This creates a separate signed encrypted record with public metadata. The sender sees Recipient acknowledged only when a matching confirmation arrives. It proves an account action, without establishing who read the text. Opening a chat alone sends nothing.
 
+**Android idle mode.** With background sync enabled, an unchanged archive can take up to a minute between notification checks. Activity and returning to the app restore five-second checks. At the newest position, pausing or memory pressure releases older chat pages. Load them again from local history. Drafts and retained LOT files stay intact.
+
 **Large archives.** On Android and Windows, opening a local archive checks one record at a time. This reduces temporary memory use, especially with large files from older versions. The first scan still verifies every signature. Larger histories take more time and memory to index. Your history setting stays the same.
 
-**Upgrading.** You can reopen saved devices from 0.9.0 through 0.57.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
+**Upgrading.** You can reopen saved devices from 0.9.0 through 0.58.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
 
 ### When a connection stalls
 
@@ -114,7 +116,7 @@ If a direct connection fails, both clients can use the same trusted [relay](node
 
 ### Keep syncing on Android
 
-Start **Peer network** and turn on **Background sync** while the app is visible. Allow notifications when prompted. A persistent notification indicates an active service. While minimized, the app checks every five seconds after activity and gradually extends the interval to 30 seconds when idle. The generic alert contains no name or text. Open the app to read messages. Android can delay or stop work. A recent incoming message may be historical, and multiple arrivals can produce one alert.
+Start **Peer network** and turn on **Background sync** while the app is visible. Allow notifications when prompted. A persistent notification indicates an active service. While minimized, the app checks every five seconds after activity and gradually extends the interval to 60 seconds when idle. The generic alert contains no name or text. Open the app to read messages. Android can delay or stop work. A recent incoming message may be historical, and multiple arrivals can produce one alert.
 
 Turn off the switch to end the service, or use **Stop network** to close connections too. Closing the task or restarting the device ends the service. It never starts at boot. Keep the app open on Windows.
 
@@ -185,7 +187,7 @@ Open **Settings** and find **Local archive** under **Saved device**. Messenger u
 
 ### After a crash or a full disk
 
-Messenger 0.58.0 prepares each native archive update in a temporary file before replacing the active part. A failure during preparation leaves the previous part available. A successful write means the message was saved locally. Delivery still requires a network path.
+Messenger 0.59.0 prepares each native archive update in a temporary file before replacing the active part. A failure during preparation leaves the previous part available. A successful write means the message was saved locally. Delivery still requires a network path.
 
 1. Free space outside the archive. Keep the saved device, encrypted files and recovery backup. Avoid reinstalling or choosing **Forget this device** while a send is pending.
 2. Restart Messenger or reopen the archive. A saved device can replay the exact encrypted message it reserved before the interruption. Check the conversation before sending again.
@@ -267,6 +269,8 @@ cd LotsOfUs
 ```
 
 ### Client API 1.23.0
+
+A simulated ten-minute idle test counts fourteen service checks and verifies catch-up. Memory-pressure tests exercise scrolling and reloading from the same cursor. These measurements do not establish physical battery consumption.
 
 Native Client API 1.23 adds `messages.acknowledge` and `messages.receipts`. See [R1](docs/CLIENTS.md#receipt-text-profile-r1) for the encrypted control envelope. Older clients may show it as plain text. The browser has no receipt controls.
 

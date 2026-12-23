@@ -4,6 +4,10 @@ Use the [alpha acceptance checklist](docs/ALPHA.md) for release qualification. R
 
 TDD, SOLID, Material 3 and static analysis for Dart and Rust are required. These rules cover protocol 0.2, LOT v1, P2P v1 and Client API v1. The [CI workflow](.github/workflows/ci.yml) defines automated checks for implemented components. See [README](README.md) for local setup. Add separate checks as new components arrive.
 
+## Idle and memory checks
+
+From `client/`, run `flutter test test/background_test.dart test/chat_test.dart test/groups_test.dart`. The paused virtual clock must produce fourteen checks in ten quiet minutes and one generic alert on the next incoming change. Count service calls separately from network traffic. Under memory pressure verify that a reader above the latest page keeps their position. At the latest position keep twenty rows, then verify paging and the unsent draft. Record physical power measurements separately.
+
 ## GitHub Actions
 
 [Test and build LotsOfUs](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml) runs on pushes, pull requests and manual dispatch. A push to main cancels older workflow runs on main. Each pull request has an independent group. A manual run waits for the current run on the same ref. Test and build jobs have read-only repository access. Only the original repository's main branch can publish. Separate jobs receive the Android signing environment, Pages permissions and release write permission.

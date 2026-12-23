@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.59.0. Lower idle polling and bounded cached pages
+
+- **Android idle mode.** With background sync enabled, an unchanged archive can take up to a minute between notification checks. Activity and returning to the app restore five-second checks. At the newest position, pausing or memory pressure releases older chat pages. Load them again from local history. Drafts and retained LOT files stay intact.
+- A simulated ten-minute idle test counts fourteen service checks and verifies catch-up. Memory-pressure tests exercise scrolling and reloading from the same cursor. These measurements do not establish physical battery consumption.
+
 ## 0.58.0. Explicit encrypted confirmations
 
 - **Confirm receipt.** Tap an incoming direct message from a saved contact, choose Confirm receipt and approve the send. This creates a separate signed encrypted record with public metadata. The sender sees Recipient acknowledged only when a matching confirmation arrives. It proves an account action, without establishing who read the text. Opening a chat alone sends nothing.

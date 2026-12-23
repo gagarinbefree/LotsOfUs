@@ -307,6 +307,9 @@ class _RoomState extends State<_Room> with LiveArchive<_Room> {
       unawaited(writer.restore(_text));
     }
     unawaited(_load());
+    releasePages(_rows, _scroll, () => _busy, () {
+      _more = true;
+    });
     watchArchive(widget.session, _update);
   }
 

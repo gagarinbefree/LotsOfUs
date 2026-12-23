@@ -311,6 +311,23 @@ final class _Receipts extends _MonitoredChat implements ReceiptSession {
   ];
 }
 
+/// Model enough older rows to exercise a low-memory event and reloading.
+final class _LongHistory extends _Chat {
+  int pages = 0;
+
+  /// Return a synthetic [limit] page for [account] below [before] and count reads.
+  @override
+  Future<List<ChatMessage>> listMessages(
+    String account, {
+    String? before,
+    int limit = 20,
+  }) async {
+    pages++;
+    final end = before == null ? 100 : int.parse(before) - 1;
+    return [for (var i = end; i > end - limit; i--) _row(i, 'row $i')];
+  }
+}
+
 /// Register widget scenarios for consent, retry, paging and composing.
 void main() {
   // Use tester to ensure a recovered account never auto-retries a failed receipt.
@@ -352,6 +369,53 @@ void main() {
       await _press(tester, 'Send confirmation');
       expect(chat.confirmed, ['20']);
       expect(find.textContaining('Confirmation saved'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+    },
+  );
+
+  // Use tester to release old pages only at the newest position, then reload them.
+  testWidgets(
+    'Memory pressure respects reading position and keeps paging available',
+    (tester) async {
+      final chat = _LongHistory()..saved = true;
+      await _start(tester, chat);
+      await _press(tester, 'Robin');
+      await tester.enterText(find.byType(TextField), 'draft');
+      final scrollable = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(
+        find.text('Load older'),
+        320,
+        scrollable: scrollable,
+      );
+      await _press(tester, 'Load older');
+      final list = find.byType(ListView).first;
+      expect(
+        tester.widget<ListView>(list).childrenDelegate.estimatedChildCount,
+        41,
+      );
+      tester.binding.handleMemoryPressure();
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<ListView>(list).childrenDelegate.estimatedChildCount,
+        41,
+      );
+      tester.state<ScrollableState>(scrollable).position.jumpTo(0);
+      await tester.pumpAndSettle();
+      tester.binding.handleMemoryPressure();
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<ListView>(list).childrenDelegate.estimatedChildCount,
+        21,
+      );
+      expect(find.text('draft'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Load older'),
+        320,
+        scrollable: scrollable,
+      );
+      await _press(tester, 'Load older');
+      expect(chat.pages, 3);
       await tester.pageBack();
       await tester.pumpAndSettle();
     },

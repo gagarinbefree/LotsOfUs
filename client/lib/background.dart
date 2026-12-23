@@ -22,7 +22,7 @@ final class BackgroundSync extends ChangeNotifier with WidgetsBindingObserver {
   static const _platform = MethodChannel('org.lotsofus/sync');
   Timer? _timer;
 
-  /// Consecutive paused polls with unchanged inventory, capped at four.
+  /// Consecutive paused polls with unchanged inventory, capped at seven.
   int _quiet = 0;
   int _epoch = 0;
   String? _count;
@@ -107,7 +107,7 @@ final class BackgroundSync extends ChangeNotifier with WidgetsBindingObserver {
   /// Schedule the next poll for [epoch] only after the previous read completed.
   void _schedule(int epoch) {
     _timer?.cancel();
-    final seconds = const [5, 5, 10, 20, 30][_quiet];
+    final seconds = const [5, 5, 10, 20, 30, 30, 30, 60][_quiet];
     _timer = Timer(Duration(seconds: seconds), () => unawaited(_poll(epoch)));
   }
 
@@ -170,7 +170,7 @@ final class BackgroundSync extends ChangeNotifier with WidgetsBindingObserver {
       if (epoch != _epoch) return;
       final paused =
           WidgetsBinding.instance.lifecycleState == AppLifecycleState.paused;
-      _quiet = paused && previous == _count ? (_quiet + 1).clamp(0, 4) : 0;
+      _quiet = paused && previous == _count ? (_quiet + 1).clamp(0, 7) : 0;
       if (inbound && paused) {
         if (!await _request('alert') && epoch == _epoch) await stop();
       }

@@ -772,6 +772,10 @@ class _ThreadState extends State<_Thread> with LiveArchive<_Thread> {
       unawaited(writer.restore(_draft));
     }
     unawaited(_older());
+    releasePages(_rows, _scroll, () => _busy, () {
+      _more = true;
+      _confirmed.retainAll(_rows.map((r) => r.cursor).toSet());
+    });
     watchArchive(widget.session, _updateThread);
   }
 

@@ -162,6 +162,53 @@ void main() {
     expect(payloads, everyElement(isNull));
   });
 
+  // Use tester to measure ten idle minutes, catch-up latency and the return to fast polling.
+  testWidgets(
+    'Long quiet periods cap service polling at fourteen checks in ten minutes',
+    (tester) async {
+      const channel = MethodChannel('org.lotsofus/sync');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final calls = <String>[];
+      final payloads = <Object?>[];
+      messenger.setMockMethodCallHandler(channel, (request) async {
+        payloads.add(request.arguments);
+        calls.add(request.method);
+        return true;
+      });
+      final inbox = _Inbox()..unread = 0;
+      final sync = BackgroundSync(inbox, inbox, inbox);
+      addTearDown(() {
+        sync.dispose();
+        messenger.setMockMethodCallHandler(channel, null);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+      });
+      expect(await sync.start(), isTrue);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      for (var i = 0; i < 120; i++) {
+        await tester.pump(const Duration(seconds: 5));
+      }
+      expect(
+        calls.where((m) => m == 'active'),
+        hasLength(14),
+        reason:
+            '$calls running=${sync.enabled} state=${tester.binding.lifecycleState}',
+      );
+      expect(payloads, everyElement(isNull));
+      expect(inbox.reads, 0);
+      inbox.number++;
+      inbox.unread = 1;
+      await tester.pump(const Duration(seconds: 10));
+      expect(calls.where((m) => m == 'alert'), hasLength(1));
+      await tester.pump(const Duration(seconds: 5));
+      expect(calls.where((m) => m == 'active'), hasLength(16));
+      await sync.stop();
+    },
+  );
+
   // Advance the clock with tester and count idle polls, activity and cancellation.
   testWidgets(
     'Idle background checks back off and activity restores fast polling',
