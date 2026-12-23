@@ -313,7 +313,16 @@ final class _Quick extends _Inviting implements NetworkSession, NetworkMonitor {
 }
 
 /// Model reviewed receipt actions and a signed response from the other account.
-final class _Receipts extends _MonitoredChat implements ReceiptSession {
+final class _Receipts extends _MonitoredChat
+    implements ReceiptSession, NetworkRefresh {
+  int hints = 0;
+
+  /// Count network hints without creating messages.
+  @override
+  Future<void> refreshNetwork() async {
+    hints++;
+  }
+
   final confirmed = <String>[];
   bool requiresNickname = false;
 
@@ -354,6 +363,35 @@ final class _LongHistory extends _Chat {
 
 /// Register widget scenarios for consent, retry, paging and composing.
 void main() {
+  // Reopen the outbox with tester. Only the original unconfirmed row may appear.
+  testWidgets('Outbox rebuilds from retained messages without sending twice', (
+    tester,
+  ) async {
+    final chat = _Receipts()
+      ..saved = true
+      ..latest = 22
+      ..restored = false;
+    await _start(tester, chat);
+    await _press(tester, 'Robin');
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byTooltip('Outbox'));
+      await tester.pumpAndSettle();
+      expect(find.text('entry 22'), findsOneWidget);
+      expect(find.text('entry 21'), findsNothing);
+      expect(find.text('entry 20'), findsNothing);
+      await _press(tester, 'Check connection');
+      expect(chat.hints, i + 1);
+      expect(chat.writes, 0);
+      await _press(tester, 'Older page');
+      expect(
+        find.text('No outstanding confirmations on this page.'),
+        findsOneWidget,
+      );
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+    }
+  });
+
   // Use tester to ensure a recovered account never auto-retries a failed receipt.
   testWidgets('A recovered receipt needs a reviewed nickname', (tester) async {
     final chat = _Receipts()

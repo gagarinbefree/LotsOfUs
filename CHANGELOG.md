@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.64.0. Persistent direct outbox
+
+- **Outbox.** In a direct conversation open Outbox for retained sends without a matching acknowledgement. Check connection requests synchronization on an existing listener. The original signed messages survive restart until local history expires. An absent acknowledgement does not imply failed delivery.
+- Rebuild each outbox page from messages.list and messages.receipts. network.refresh hints at an existing listener. Never repeat messages.send on a timeout. No duplicate queue file, background grant or disk index is needed.
+
 ## 0.63.0. Prefer synchronized routes
 
 - **Reconnecting.** When several approved routes lead to the same identity, the next connection tries the last route that completed synchronization first. A timeout moves the next attempt to an alternative. No performance history is stored on disk.

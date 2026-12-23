@@ -509,7 +509,15 @@ test('R1 requires the original recipient and the exact signed block', async t=>{
   assert.equal(await call('messages.acknowledge',{cursor:sent.cursor}),'INVALID_PARAMS');
   const received={accountId,cursors:[sent.cursor]};
   assert.deepEqual(await call('messages.receipts',received),[]);
+  // Rebuild pending sends from the durable journal before a receipt arrives.
   const origin={journalId:sent.journalId,number:sent.number};
+  const committed=await call('archive.readBlock',origin);
+  await call('archive.close');
+  assert.equal((await call('archive.open',{root})).indexed,'3');
+  const pending=(await call('messages.list',{accountId})).filter(row=>row.outgoing);
+  assert.ok(pending.length===1 && pending[0].cursor===sent.cursor);
+  assert.deepEqual(await call('messages.receipts',received),[]);
+  assert.ok((await call('archive.readBlock',origin)).block===committed.block);
   const digest=Buffer.from(blake3(Buffer.from((await call('archive.readBlock',origin)).block,'hex'))).toString('hex');
   const receipt=Buffer.from('lots:r1:'+digest);
   const reply=await call('archive.readBlock',{...origin,number:'1'});
@@ -648,10 +656,10 @@ test('Relay transports authenticated messages and upgrades the path', {timeout: 
     await eventually(async () => (await b.call('archive.status')).indexed==='1');
     await b.call('messages.send',{card:cards[0],text:'return'});
     await eventually(async () => (await a.call('archive.status')).indexed==='2');
-    // Require a genuine circuit, then give simultaneous open time to complete.
+    // Verify the genuine circuit and the authenticated direct upgrade before cutting the relay.
     const notification = await events.next();
     assert.equal(notification.value,'circuit');
-    await new Promise(resolve => setTimeout(resolve,5000));
+    await eventually(async () => (await b.call('network.peers')).some(p => p.id === id && p.pinned && p.routes.includes('tcp')));
     relay.kill();
     await exit;
     await a.call('messages.send',{card:cards[1],text:'direct'});

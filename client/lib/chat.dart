@@ -12,6 +12,7 @@ import 'invitation.dart';
 import 'groups.dart';
 import 'network_activity.dart';
 import 'peer_exchange.dart';
+import 'outbox.dart';
 import 'l10n/generated/strings.dart';
 
 /// Return a short visual reference to [id]. Verification always uses the complete account ID.
@@ -1044,6 +1045,17 @@ class _ThreadState extends State<_Thread> with LiveArchive<_Thread> {
       appBar: AppBar(
         title: Text(peer.nickname ?? _short(peer.accountId)),
         actions: [
+          if (widget.session is ReceiptSession)
+            IconButton(
+              tooltip: 'Outbox',
+              icon: const Icon(Icons.outbox_outlined),
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) =>
+                      Outbox(session: widget.session, account: peer.accountId),
+                ),
+              ),
+            ),
           if (card != null &&
               widget.session is TrustedPeerSession &&
               widget.session is InvitationSession)
