@@ -35,6 +35,23 @@ impl Session {
         Ok(status)
     }
 
+    /// Start a listener on `listen` using `peers` for AutoNAT and relay fallback.
+    /// Return the initial snapshot or a fixed network error without changing an active listener.
+    pub fn traverse(
+        &mut self,
+        listen: Option<&str>,
+        peers: &[String],
+    ) -> Result<NetworkStatus, NetworkError> {
+        let live = self.archive.as_mut().ok_or(NetworkError::Closed)?;
+        if live.network.is_some() {
+            return Err(NetworkError::Running);
+        }
+        let network = Network::traverse(live.replica.clone(), listen, peers)?;
+        let status = network.status()?;
+        live.network = Some(network);
+        Ok(status)
+    }
+
     /// Bind `listen` locally and request a circuit reservation from `address`.
     /// Return the initial snapshot. Poll status for the asynchronous reservation.
     pub fn relay(

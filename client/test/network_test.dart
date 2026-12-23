@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// Simulate a listener without real network access.
 final class _Session
-    implements RelaySession, NetworkMonitor, StartupSession, RouteSession {
+    implements TraversalSession, NetworkMonitor, StartupSession, RouteSession {
   /// Record a separate startup grant.
   List<String> approved = [];
 
@@ -62,6 +62,19 @@ final class _Session
   @override
   Future<void> connectRoutes(List<String> peers) async {
     alternatives = peers;
+  }
+
+  /// Only explicit traversal may populate this list.
+  List<String> probes = [];
+
+  /// Save [peers] for this test session and return the binding for [listen].
+  @override
+  Future<NetworkSnapshot> traverse({
+    required String? listen,
+    required List<String> peers,
+  }) {
+    probes = peers;
+    return startNetwork(listen: listen);
   }
 
   /// Last explicit reservation target.
@@ -156,7 +169,10 @@ Future<void> _press(WidgetTester tester, String label) async {
       scrollable: find.byType(Scrollable).first,
     );
   }
-  await tester.ensureVisible(target);
+  await tester.pumpAndSettle();
+  await Scrollable.ensureVisible(tester.element(target), alignment: 0.5);
+  await tester.pumpAndSettle();
+  expect(target.hitTestable(), findsOneWidget);
   await tester.tap(target);
   await tester.pumpAndSettle();
 }
@@ -351,5 +367,14 @@ void main() {
     await _press(tester, 'Start network');
     expect(session.running, isTrue);
     expect(session.via, 'endpoint');
+    expect(session.probes, isEmpty);
+    await _press(tester, 'Stop network');
+    expect(find.text('Check public reachability'), findsNothing);
+    await _press(tester, 'Allow connections on all interfaces');
+    await _press(tester, 'Check public reachability');
+    await tester.enterText(find.byKey(const ValueKey('relay')), 'probe');
+    await _press(tester, 'Start network');
+    expect(session.probes, ['probe']);
+    expect(session.binding, '/ip4/0.0.0.0/tcp/0');
   });
 }

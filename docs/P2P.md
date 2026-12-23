@@ -1,10 +1,10 @@
 # LotsOfUs peer exchange v1
 
-The application 0.53.0 profile complements [block 0.2](CLIENTS.md) and [LOT v1](LOT.md). Peers exchange individual signed records unchanged. Keep local offsets, filenames, decryption keys and recovery words off the network.
+The application 0.54.0 profile complements [block 0.2](CLIENTS.md) and [LOT v1](LOT.md). Peers exchange individual signed records unchanged. Keep local offsets, filenames, decryption keys and recovery words off the network.
 
 ## Connection
 
-The CLI and [Client API 1.18.0](API.md#peer-network) share the same wire protocol. Embedded sessions use direct IPv4 multiaddresses with explicit dials, optional startup peers and separately authorized mDNS. The API adds local controls only. Explicit retry targets are scoped to a single listener lifetime and keep the original peer ID. A local cutoff change restarts inventory comparisons. Use separate directories for independent peers.
+The CLI and [Client API 1.19.0](API.md#peer-network) share the same wire protocol. Embedded sessions use direct IPv4 multiaddresses with explicit dials, optional startup peers and separately authorized mDNS. The API adds local controls only. Explicit retry targets are scoped to a single listener lifetime and keep the original peer ID. A local cutoff change restarts inventory comparisons. Use separate directories for independent peers.
 
 Use libp2p multiaddresses ending in `/p2p/<PeerId>`. Verify the specified PeerId on connect.
 
@@ -19,7 +19,7 @@ The default listener uses TCP on 127.0.0.1. Explicitly select a reachable interf
 
 ## Circuit Relay v2
 
-The optional transport extension in application 0.53.0 preserves the v1 wire profile. Use libp2p Circuit Relay v2 (hop and stop), Identify and DCUtR. Start with a direct IPv4 TCP endpoint pinned to the relay PeerId. Reserve a circuit, then advertise the returned address to an intended peer privately. Use exactly one hop. For example, replace R and D with actual relay and destination PeerIds in `/ip4/127.0.0.1/tcp/4101/p2p/R/p2p-circuit/p2p/D`. Require a matching relay address and authenticated destination. Use Noise and Yamux over the circuit. Limit encoded addresses to 256 UTF-8 bytes.
+The optional transport extension in application 0.54.0 preserves the v1 wire profile. Use libp2p Circuit Relay v2 (hop and stop), Identify and DCUtR. Start with a direct IPv4 TCP endpoint pinned to the relay PeerId. Reserve a circuit, then advertise the returned address to an intended peer privately. Use exactly one hop. For example, replace R and D with actual relay and destination PeerIds in `/ip4/127.0.0.1/tcp/4101/p2p/R/p2p-circuit/p2p/D`. Require a matching relay address and authenticated destination. Use Noise and Yamux over the circuit. Limit encoded addresses to 256 UTF-8 bytes.
 
 The relay operator supplies a separately reachable TCP listener. Endpoints share observed address candidates with libp2p Identify and use Direct Connection Upgrade through Relay (DCUtR) to coordinate hole punching. Permit the existing circuit and a new direct connection to coexist during upgrade. A direct path may be unavailable. The underlying listener, explicit peers and message journal remain independent of relay availability. See [ADR 0020](adr/0020-circuits.md).
 
@@ -66,6 +66,10 @@ Bound reads before accumulation to 77 request bytes and 65,967 response bytes. T
 6. The reference node checks idle connections on a ten-second timer. After two matching complete single-page inventories it may skip one timer tick. Explicit refresh and reconnection bypass that delay. This catches changes during scans and missed announcements. When the verified first page matches and the next request would be a cursor, the reference client may defer the tail for five consecutive probes. It resumes a full comparison on the sixth probe or sooner on change. See [the reference policy](adr/0029-inventory.md). Known blocks are skipped. Concurrent transfers can still deliver duplicates.
 
 Since 0.24.0 the reference adapter closes the affected connection on a current request timeout for an explicit retry target. A new connection repeats inventory from the newest page within the local window. This [local retry policy](adr/0026-stalled-peers.md) introduces no packet or protocol negotiation changes.
+
+### Optional reachability checks
+
+AutoNAT v1 is an optional libp2p protocol alongside Identify and DCUtR. A client opts in for one session and requests dial-back only from its selected relay. Candidate endpoints can include private interfaces. Clients refuse inbound probes. The dedicated relay serves at most twelve probes per throttle window and one per peer, with at most four addresses and global source IPs only. This check provides a reachability hint. Preserve the circuit even when no public address is confirmed. Older nodes can ignore the protocol. No message identity or archive data is part of a probe.
 
 ### Day limits since 0.5.0
 

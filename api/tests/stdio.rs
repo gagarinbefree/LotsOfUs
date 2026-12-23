@@ -25,9 +25,14 @@ fn process_contract() -> Result<(), Box<dyn std::error::Error>> {
     };
     assert_eq!(
         call("core.getVersion", json!({}))?["result"]["apiVersion"],
-        "1.18.0"
+        "1.19.0"
     );
     assert!(call("core.getCapabilities", json!({}))?["result"]["methods"].is_array());
+    assert_eq!(
+        call("network.traverse", json!({"peers":[]}))?["error"]["code"],
+        -32001
+    );
+
     assert_eq!(call("invalid", json!({}))?["error"]["code"], -32601);
     assert_eq!(
         call("account.getProfile", json!({}))?["error"]["code"],

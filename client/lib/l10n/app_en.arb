@@ -184,6 +184,8 @@
   "savedNoDial": "Contact saved. Could not request a connection.",
   "pickListener": "Choose listening address",
   "noListener": "No shareable IPv4 listener available.",
+  "probeTitle": "Check public reachability",
+  "probeNotice": "The selected relay can see your network addresses and attempt a connection back to you. Direct upgrades and relay fallback remain available until stopped.",
   "copyCard": "Copy card",
   "cardShared": "Public contact card copied.",
   "cardInfo": "Share this public card with a contact. Compare account IDs using another trusted channel.",

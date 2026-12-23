@@ -98,6 +98,15 @@ fn two_peers() -> Result<(), E> {
     b.stop_network()?;
     assert_eq!(b.relay(None, addr), Err(E::Address));
     let endpoint = b.start_network(None)?.addresses.remove(0);
+    assert_eq!(a.traverse(None, &[]), Err(E::Address));
+    assert_eq!(a.traverse(None, &["bad".into()]), Err(E::Address));
+    assert!(a.traverse(None, std::slice::from_ref(&endpoint))?.running);
+    assert_eq!(
+        a.traverse(None, std::slice::from_ref(&endpoint)),
+        Err(E::Running)
+    );
+    a.stop_network()?;
+
     assert!(a.relay(None, &endpoint)?.running);
     a.stop_network()?;
     b.close_archive().map_err(|_| E::Unavailable)?;

@@ -3,13 +3,30 @@ use super::{
     Failure, Multiaddr, Path, Protocol, StreamExt, SwarmBuilder, SwarmEvent, commands, noise,
     profile, tcp, yamux,
 };
-use libp2p::{identify, relay, swarm::NetworkBehaviour};
+use libp2p::{autonat, identify, relay, swarm::NetworkBehaviour};
 
 /// Only transport identification and bounded reservations are available here.
 #[derive(NetworkBehaviour)]
 struct Routing {
     relay: relay::Behaviour,
     identify: identify::Behaviour,
+    probe: autonat::Behaviour,
+}
+
+/// Return a bounded AutoNAT service for a relay or a client with transport key `key`.
+/// Only `server` accepts dial-back requests. Clients register approved probes explicitly.
+pub(super) fn reachability(key: &libp2p::identity::Keypair, server: bool) -> autonat::Behaviour {
+    autonat::Behaviour::new(
+        key.public().to_peer_id(),
+        autonat::Config {
+            use_connected: false,
+            only_global_ips: true,
+            throttle_clients_global_max: if server { 12 } else { 0 },
+            throttle_clients_peer_max: 1,
+            max_peer_addresses: 4,
+            ..Default::default()
+        },
+    )
 }
 
 /// Return a minimal Identify exchange for `key`. Remote observations supply
@@ -58,6 +75,7 @@ pub async fn serve(root: &Path, listen: &str) -> Result<(), Failure> {
                 },
             ),
             identify: identification(key),
+            probe: reachability(key, true),
         })?
         .with_swarm_config(|cfg| {
             cfg.with_idle_connection_timeout(std::time::Duration::from_secs(60))
@@ -74,6 +92,7 @@ pub async fn serve(root: &Path, listen: &str) -> Result<(), Failure> {
                     println!("listening {address}/p2p/{}",swarm.local_peer_id());
                     swarm.add_external_address(address);
                 }
+                SwarmEvent::Behaviour(RoutingEvent::Probe(event))=>{let _=event;},
                 SwarmEvent::ListenerClosed{..}=>return Err("relay stopped".into()),
                 SwarmEvent::Behaviour(RoutingEvent::Relay(relay::Event::CircuitReqAccepted{..}))=>println!("circuit"),
                 SwarmEvent::Behaviour(RoutingEvent::Identify(event))=>drop(event),

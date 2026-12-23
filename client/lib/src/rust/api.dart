@@ -261,6 +261,11 @@ abstract class Enrollment implements RustOpaqueInterface {
   /// Network operations use only the public session API.
   Future<void> stopNetwork();
 
+  /// Bind `listen` and enable AutoNAT through `peers` until stop.
+  /// Return local endpoints or a fixed failure without secret diagnostics.
+  /// Network operations use only the public session API.
+  Future<NetworkView> traverse({String? listen, required List<String> peers});
+
   /// Verify `card` and return its account ID. Persist only when `save` is true.
   /// Expose participant operations on the same opaque client session.
   Future<String> verifyCard({required String card, required bool save});

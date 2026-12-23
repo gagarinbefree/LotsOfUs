@@ -220,7 +220,7 @@ test('Client API v1 rejects malformed input and authenticates a published record
   assert.equal((await raw('{')).error.code, -32700);
   assert.equal((await raw('x'.repeat(140000))).error.code, -32600);
   assert.equal((await raw('{"jsonrpc":"1.0","id":0,"method":"account.logout"}')).error.code, -32600);
-  assert.equal((await call('core.getVersion')).apiVersion, '1.18.0');
+  assert.equal((await call('core.getVersion')).apiVersion, '1.19.0');
   assert.ok((await call('core.getCapabilities')).methods.includes('account.restore'));
   assert.equal(await call('invalid.method'), 'METHOD_NOT_FOUND');
   assert.equal(await call('account.register', { name: 'wrong field' }), 'INVALID_PARAMS');
@@ -535,7 +535,11 @@ test('Relay transports authenticated messages and upgrades the path', {timeout: 
       await peer.call('archive.open',{root:join(root,name)});
       cards.push((await peer.call('account.getContactCard')).card);
       assert.equal(await peer.call('network.relay',{address:'bad'}),'INVALID_ADDRESS');
-      assert.equal((await peer.call('network.relay',{address})).running,true);
+      assert.equal(await peer.call('network.traverse',{peers:[]}), 'INVALID_ADDRESS');
+      assert.equal(await peer.call('network.traverse',{peers:[address],unknown:true}), 'INVALID_PARAMS');
+      const started = peer === a ? await peer.call('network.traverse',{peers:[address]}) :
+        await peer.call('network.relay',{address});
+      assert.equal(started.running,true);
     }
     let route;
     await eventually(async () => {

@@ -97,9 +97,28 @@ struct Behaviour {
     routes: libp2p::relay::client::Behaviour,
     identify: Toggle<libp2p::identify::Behaviour>,
     upgrade: Toggle<libp2p::dcutr::Behaviour>,
+    probe: Toggle<libp2p::autonat::Behaviour>,
     sync: rr::Behaviour<Codec>,
     live: gossip::Behaviour,
     discovery: Toggle<mdns::tokio::Behaviour>,
+}
+
+/// Check that a plain listener and a legacy relay never start reachability probes.
+/// Return a setup error when a test swarm cannot be built.
+#[tokio::test]
+async fn explicit_probes_only() -> Result<(), Failure> {
+    assert!(build(false)?.behaviour().probe.as_ref().is_none());
+    for enabled in [false, true] {
+        let transport = build_with(
+            false,
+            libp2p::identity::Keypair::generate_ed25519(),
+            true,
+            enabled,
+        )?;
+        assert_eq!(transport.behaviour().probe.as_ref().is_some(), enabled);
+        assert!(transport.behaviour().upgrade.as_ref().is_some());
+    }
+    Ok(())
 }
 
 /// Generate a new transport identity per start, independent of message signing keys.
@@ -109,16 +128,18 @@ fn build(discover: bool) -> Result<Swarm<Behaviour>, Failure> {
         discover,
         libp2p::identity::Keypair::generate_ed25519(),
         false,
+        false,
     )
 }
 
 /// Bind transport credentials from `identity` and enable mDNS only for `discover`.
-/// Enable Identify and DCUtR only with explicit `traversal` consent.
+/// Enable Identify and DCUtR for `traversal` and AutoNAT only with extra `probe` consent.
 /// Return an idle swarm or a transport initialization failure.
 fn build_with(
     discover: bool,
     identity: libp2p::identity::Keypair,
     traversal: bool,
+    probe: bool,
 ) -> Result<Swarm<Behaviour>, Failure> {
     let mut swarm = SwarmBuilder::with_existing_identity(identity)
         .with_tokio()
@@ -160,6 +181,7 @@ fn build_with(
             Ok(Behaviour {
                 limits,
                 routes,
+                probe: probe.then(|| circuit::reachability(key, false)).into(),
                 identify: traversal.then(|| circuit::identification(key)).into(),
                 upgrade: traversal
                     .then(|| libp2p::dcutr::Behaviour::new(key.public().to_peer_id()))
@@ -504,6 +526,9 @@ impl Server {
                 }
             }
             SwarmEvent::Behaviour(BehaviourEvent::Identify(event)) => drop(event),
+            SwarmEvent::Behaviour(BehaviourEvent::Probe(event)) => {
+                let _ = event;
+            }
             SwarmEvent::Behaviour(BehaviourEvent::Routes(event)) => {
                 let _ = event;
             }
@@ -692,7 +717,7 @@ pub async fn serve(root: &Path, args: &[OsString]) -> Result<(), Failure> {
         eprintln!("archive needs inspection");
     }
     let mut swarm = if opts.persistent {
-        build_with(opts.discover, profile::identity(root)?, false)?
+        build_with(opts.discover, profile::identity(root)?, false, false)?
     } else {
         build(opts.discover)?
     };

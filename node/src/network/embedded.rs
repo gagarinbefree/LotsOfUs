@@ -32,6 +32,13 @@ pub struct NetworkStatus {
     pub peers: u32,
 }
 
+/// Session-only relay selection. Probes require an additional explicit choice.
+#[derive(Clone, Default)]
+struct RelayPlan {
+    endpoint: Option<Multiaddr>,
+    probe: bool,
+}
+
 /// Only complete signed messages and control requests enter the background task.
 enum Command {
     Refresh,
@@ -136,7 +143,7 @@ impl Network {
         discover: bool,
         peers: &[String],
     ) -> Result<Self, NetworkError> {
-        Self::launch(replica, listen, discover, peers, None)
+        Self::launch(replica, listen, discover, peers, RelayPlan::default())
     }
 
     /// Validate up to 32 direct canonical `peers` with distinct addresses.
@@ -162,7 +169,39 @@ impl Network {
         listen: Option<&str>,
         endpoint: &str,
     ) -> Result<Self, NetworkError> {
-        Self::launch(replica, listen, false, &[], Some(relay_address(endpoint)?))
+        Self::launch(
+            replica,
+            listen,
+            false,
+            &[],
+            RelayPlan {
+                endpoint: Some(relay_address(endpoint)?),
+                probe: false,
+            },
+        )
+    }
+
+    /// Bind `listen` for `replica` with AutoNAT and relay fallback through `peers`.
+    /// Return the worker or reject an empty, ambiguous or noncanonical relay list.
+    pub fn traverse(
+        replica: Arc<Mutex<Replica>>,
+        listen: Option<&str>,
+        peers: &[String],
+    ) -> Result<Self, NetworkError> {
+        let [peer] = peers else {
+            return Err(NetworkError::Address);
+        };
+        Self::validate_peers(peers)?;
+        Self::launch(
+            replica,
+            listen,
+            false,
+            &[],
+            RelayPlan {
+                endpoint: Some(relay_address(peer)?),
+                probe: true,
+            },
+        )
     }
 
     /// Start a worker for `replica` at `listen` using optional `discover`,
@@ -173,7 +212,7 @@ impl Network {
         listen: Option<&str>,
         discover: bool,
         peers: &[String],
-        relay: Option<Multiaddr>,
+        relay: RelayPlan,
     ) -> Result<Self, NetworkError> {
         let addr = address(listen.unwrap_or("/ip4/127.0.0.1/tcp/0"), false)?;
         if peers.len() > 32
@@ -202,7 +241,7 @@ impl Network {
             })
             .map_err(|_| NetworkError::Unavailable)?;
         let handle = Self {
-            relay,
+            relay: relay.endpoint,
             sender: Some(sender),
             thread: Some(worker),
         };
@@ -312,7 +351,7 @@ fn pin(server: &mut Server, pins: &mut Vec<Multiaddr>, routes: Vec<Multiaddr>) -
 
 /// Drive `commands` and authenticated traffic for shared `replica`. Bind `addr` and
 /// use `discover` for local discovery, retry `seeds` and signal `ready` after the first listener event. Return on shutdown or a fatal fault.
-/// Request a circuit via `relay` only for an explicitly selected endpoint.
+/// Use `plan` to reserve a circuit and optionally probe the selected endpoint.
 async fn run(
     replica: Arc<Mutex<Replica>>,
     addr: Multiaddr,
@@ -320,11 +359,17 @@ async fn run(
     ready: reply::Sender<()>,
     discover: bool,
     seeds: Vec<Multiaddr>,
-    relay: Option<Multiaddr>,
+    plan: RelayPlan,
 ) -> Result<(), Failure> {
+    let relay = plan.endpoint;
     let mut server = Server {
         swarm: if relay.is_some() {
-            super::build_with(false, libp2p::identity::Keypair::generate_ed25519(), true)?
+            super::build_with(
+                false,
+                libp2p::identity::Keypair::generate_ed25519(),
+                true,
+                plan.probe,
+            )?
         } else {
             build(discover)?
         },
@@ -338,6 +383,11 @@ async fn run(
     };
     let local = server.swarm.listen_on(addr)?;
     if let Some(via) = relay.clone() {
+        if let Some(probe) = server.swarm.behaviour_mut().probe.as_mut()
+            && let Some(Protocol::P2p(id)) = via.iter().last()
+        {
+            probe.add_server(id, Some(via.clone()));
+        }
         server.swarm.listen_on(via.with(Protocol::P2pCircuit))?;
     }
     let mut retry_reservation = false;
@@ -369,7 +419,8 @@ async fn run(
                 Some(Command::Activity(tx))=>{let _=tx.send(server.activity(&pins));}
                 Some(Command::Status(tx))=>{
                     let swarm=&server.swarm;
-                    let addresses=swarm.listeners().filter_map(|addr|{
+                    let verified=swarm.behaviour().probe.as_ref().and_then(libp2p::autonat::Behaviour::public_address);
+                    let addresses=swarm.listeners().chain(verified.filter(|a|!swarm.listeners().any(|b|b==*a))).filter_map(|addr|{
                         let full=addr.clone().with_p2p(*swarm.local_peer_id()).ok()?.to_string();
                         target(&full,relay.as_ref()).ok().map(|_|full)
                     }).collect();

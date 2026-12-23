@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.54.0. Opt-in public reachability probes
+
+- **Public reachability.** To try direct connections with relay fallback, allow all interfaces, enter a trusted TCP relay and enable Check public reachability before starting. The relay can see local and public addresses and try a connection back. Turn this on only for a trusted operator. NAT and firewall rules can still block direct access.
+- Native Client API 1.19 adds `network.traverse` for AutoNAT v1 with DCUtR and Circuit Relay v2. Legacy relay calls do not enable AutoNAT. The optional protocol leaves LOT and signed messages unchanged.
+
 ## 0.53.0. Android network handover
 
 - **After a network change.** Android now reacts to changes on the same connection, including updated routes. A busy listener gets two delayed retries. Losing the link or closing the account cancels pending retries.

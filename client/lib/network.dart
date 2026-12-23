@@ -34,6 +34,9 @@ class _NetworkPageState extends State<NetworkPage> {
   /// Require fresh consent for every non-loopback listener.
   bool _external = false;
 
+  /// AutoNAT requires extra consent for each public listener.
+  bool _probe = false;
+
   /// Allow local discovery only for a single explicit start.
   bool _discover = false;
 
@@ -96,6 +99,7 @@ class _NetworkPageState extends State<NetworkPage> {
         _state = state;
         _notice = notice;
         _external = false;
+        _probe = false;
         _discover = false;
         if (state.running) {
           _seeds.clear();
@@ -354,7 +358,12 @@ class _NetworkPageState extends State<NetworkPage> {
     final session = widget.session;
     final listen = _external ? '/ip4/0.0.0.0/tcp/0' : null;
     final peers = _entries();
-    if (session is RelaySession && _relay.text.trim().isNotEmpty) {
+    if (_external && _probe && session is TraversalSession) {
+      if (_discover || peers.isNotEmpty || _relay.text.trim().isEmpty) {
+        throw const ArchiveException('RELAY_CONFLICT');
+      }
+      await session.traverse(listen: listen, peers: [_relay.text.trim()]);
+    } else if (session is RelaySession && _relay.text.trim().isNotEmpty) {
       if (_discover || peers.isNotEmpty) {
         throw const ArchiveException('RELAY_CONFLICT');
       }
@@ -493,7 +502,10 @@ class _NetworkPageState extends State<NetworkPage> {
                     ? null
                     : (value) => setState(() {
                         _external = value;
-                        if (!value) _discover = false;
+                        if (!value) {
+                          _discover = false;
+                          _probe = false;
+                        }
                       }),
               ),
               if (widget.session is BootstrapSession) ...[
@@ -553,6 +565,14 @@ class _NetworkPageState extends State<NetworkPage> {
                   ),
                 const SizedBox(height: 12),
               ],
+              if (_external && widget.session is TraversalSession)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(t.probeTitle),
+                  subtitle: Text(t.probeNotice),
+                  value: _probe,
+                  onChanged: _busy ? null : (v) => setState(() => _probe = v),
+                ),
               if (widget.session is RelaySession) ...[
                 TextField(
                   key: const ValueKey('relay'),

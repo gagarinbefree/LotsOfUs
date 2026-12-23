@@ -10,7 +10,7 @@ zeroize = "1.8"
 blake3 = "1.8"
 async-trait = "0.1"
 futures = "0.3"
-libp2p = { version = "0.56", default-features = false, features = ["tokio", "tcp", "noise", "yamux", "quic", "request-response", "macros", "mdns", "gossipsub", "ed25519", "relay", "identify", "dcutr"] }
+libp2p = { version = "0.56", default-features = false, features = ["tokio", "tcp", "noise", "yamux", "quic", "request-response", "macros", "mdns", "gossipsub", "ed25519", "relay", "identify", "dcutr", "autonat"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "sync", "time"] }
 lotsofus-core = { path = "../core" }
 

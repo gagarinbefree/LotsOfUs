@@ -542,6 +542,19 @@ impl Enrollment {
             .map_err(network_error)
     }
 
+    /// Bind `listen` and enable AutoNAT through `peers` until stop.
+    /// Return local endpoints or a fixed failure without secret diagnostics.
+    pub fn traverse(
+        &mut self,
+        listen: Option<String>,
+        peers: Vec<String>,
+    ) -> Result<NetworkView, String> {
+        self.session
+            .traverse(listen.as_deref(), &peers)
+            .map(network_view)
+            .map_err(network_error)
+    }
+
     /// Bind `listen` and request relay service at pinned `address`.
     /// Return the local snapshot or a fixed failure without secret diagnostics.
     pub fn relay(

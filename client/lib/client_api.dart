@@ -288,6 +288,15 @@ abstract interface class BootstrapSession implements ReconnectSession {
   });
 }
 
+/// Explicit, session-only public reachability probing through approved relays.
+abstract interface class TraversalSession implements RelaySession {
+  /// Start [listen] using [peers] for AutoNAT and circuits. Return local status or a public error.
+  Future<NetworkSnapshot> traverse({
+    required String? listen,
+    required List<String> peers,
+  });
+}
+
 /// Optional API 1.7 transport using a single approved Circuit Relay v2 endpoint.
 abstract interface class RelaySession implements BootstrapSession {
   /// Start at [listen] and request a reservation from [address]. Return the

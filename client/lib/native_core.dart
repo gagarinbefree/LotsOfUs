@@ -104,7 +104,7 @@ final class _NativeSession
         RouteSession,
         NetworkRefresh,
         StartupSession,
-        RelaySession {
+        TraversalSession {
   /// Take ownership of the native [_session] until this route is disposed.
   _NativeSession(this._session);
 
@@ -249,6 +249,14 @@ final class _NativeSession
     final lease = _discovery;
     return discover && lease != null ? lease.start(bind) : bind();
   }
+
+  /// Start AutoNAT on [listen] with [peers]. Return the listener state or a public failure.
+  @override
+  Future<NetworkSnapshot> traverse({
+    required String? listen,
+    required List<String> peers,
+  }) async =>
+      _network(await _archive(_session.traverse(listen: listen, peers: peers)));
 
   /// Bind [listen] and request a reservation at [address]. Complete with
   /// local endpoints or propagate a public network error.

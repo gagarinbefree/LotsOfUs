@@ -29,6 +29,7 @@ const METHODS: &[&str] = &[
     "network.start",
     "network.bootstrap",
     "network.relay",
+    "network.traverse",
     "network.dial",
     "network.connect",
     "network.connectRoutes",
@@ -375,6 +376,7 @@ fn dispatch(session: &mut Option<Session>, method: &str, params: Value) -> Resul
         }
         "messages.verifiedNickname" => inspect(&argument(params, "block")?),
         "network.relay"
+        | "network.traverse"
         | "network.bootstrap"
         | "network.start"
         | "network.connect"
@@ -602,20 +604,19 @@ fn networking(session: &mut Session, method: &str, mut params: Value) -> Result<
                 .relay(listen.as_deref(), &argument(params, "address")?)
                 .map(|s| json!({"running":s.running,"addresses":s.addresses,"peers":s.peers}))
         }
-        "network.bootstrap" => {
+        "network.bootstrap" | "network.traverse" => {
             let listen = optional(&mut params, "listen")?;
             let fields = params.as_object_mut().ok_or(PARAMS)?;
-            let discover = fields
+            let discover = if method=="network.traverse"{false}else{fields
                 .remove("discover")
                 .and_then(|v| v.as_bool())
-                .ok_or(PARAMS)?;
+                .ok_or(PARAMS)?};
             let peers: Vec<String> = serde_json::from_value(fields.remove("peers").ok_or(PARAMS)?)
                 .map_err(|_| PARAMS)?;
             if !fields.is_empty() {
                 return Err(PARAMS);
             }
-            session
-                .bootstrap(listen.as_deref(), discover, &peers)
+            if method=="network.traverse"{session.traverse(listen.as_deref(), &peers)}else{session.bootstrap(listen.as_deref(), discover, &peers)}
                 .map(|s| json!({"running":s.running,"addresses":s.addresses,"peers":s.peers}))
         }
         "network.start" | "network.status" => {
