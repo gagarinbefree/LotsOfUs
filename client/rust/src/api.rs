@@ -542,6 +542,18 @@ impl Enrollment {
             .map_err(network_error)
     }
 
+    /// Start a directory on `listen` using approved `peers`. Return a local snapshot or a network error.
+    pub fn discover(
+        &mut self,
+        listen: Option<String>,
+        peers: Vec<String>,
+    ) -> Result<NetworkView, String> {
+        self.session
+            .discover(listen.as_deref(), &peers)
+            .map(network_view)
+            .map_err(network_error)
+    }
+
     /// Bind `listen` and enable AutoNAT through `peers` until stop.
     /// Return local endpoints or a fixed failure without secret diagnostics.
     pub fn traverse(

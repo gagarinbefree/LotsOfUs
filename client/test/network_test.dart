@@ -7,7 +7,12 @@ import 'package:material_ui/material_ui.dart';
 
 /// Simulate a listener without real network access.
 final class _Session
-    implements TraversalSession, NetworkMonitor, StartupSession, RouteSession {
+    implements
+        DirectorySession,
+        TraversalSession,
+        NetworkMonitor,
+        StartupSession,
+        RouteSession {
   /// Record a separate startup grant.
   List<String> approved = [];
 
@@ -62,6 +67,19 @@ final class _Session
   @override
   Future<void> connectRoutes(List<String> peers) async {
     alternatives = peers;
+  }
+
+  /// Track one voluntary public directory request.
+  List<String>? directory;
+
+  /// Use [peers] as the only seeds, returning the chosen [listen] binding.
+  @override
+  Future<NetworkSnapshot> discover({
+    required String? listen,
+    required List<String> peers,
+  }) {
+    directory = peers;
+    return startNetwork(listen: listen);
   }
 
   /// Only explicit traversal may populate this list.
@@ -378,6 +396,14 @@ void main() {
     );
     await _press(tester, 'Start network');
     expect(session.probes, ['probe', 'backup']);
+    expect(session.directory, isNull);
+    await _press(tester, 'Stop network');
+    expect(find.text('Public peer discovery'), findsNothing);
+    await _press(tester, 'Allow connections on all interfaces');
+    await _press(tester, 'Public peer discovery');
+    await tester.enterText(find.byKey(const ValueKey('bootstrap')), 'approved');
+    await _press(tester, 'Start network');
+    expect(session.directory, ['approved']);
     expect(session.binding, '/ip4/0.0.0.0/tcp/0');
   });
 }

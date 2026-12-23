@@ -35,6 +35,23 @@ impl Session {
         Ok(status)
     }
 
+    /// Bind `listen` and opt in to Kademlia using only `peers` as initial seeds.
+    /// Return the listener snapshot or reject invalid seeds and active sessions.
+    pub fn discover(
+        &mut self,
+        listen: Option<&str>,
+        peers: &[String],
+    ) -> Result<NetworkStatus, NetworkError> {
+        let live = self.archive.as_mut().ok_or(NetworkError::Closed)?;
+        if live.network.is_some() {
+            return Err(NetworkError::Running);
+        }
+        let network = Network::discover(live.replica.clone(), listen, peers)?;
+        let status = network.status()?;
+        live.network = Some(network);
+        Ok(status)
+    }
+
     /// Start a listener on `listen` using `peers` for AutoNAT and relay fallback.
     /// Return the initial snapshot or a fixed network error without changing an active listener.
     pub fn traverse(

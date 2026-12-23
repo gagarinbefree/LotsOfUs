@@ -1,4 +1,4 @@
-# LotsOfUs 0.55.0
+# LotsOfUs 0.56.0
 
 [![Test and build LotsOfUs](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml)
 
@@ -20,7 +20,7 @@ Use a disposable test account. Open the link online, wait for the first download
 
 ### Native Messenger
 
-Messenger 0.55.0 opens saved accounts in **Chats**. Use **Contacts** for public cards and **Settings** for network and archive controls. **Launch is offline by default. History recovery requires a separate action.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
+Messenger 0.56.0 opens saved accounts in **Chats**. Use **Contacts** for public cards and **Settings** for network and archive controls. **Launch is offline by default. History recovery requires a separate action.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
 
 **Network statistics.** Open Peer network after starting a listener, or use the recovery screen. Choose Network statistics to inspect waiting peers, retries, traffic and the last completed comparison. Counters reset on stop. One successful comparison cannot establish global completeness or delivery.
 
@@ -82,9 +82,11 @@ Messenger 0.55.0 opens saved accounts in **Chats**. Use **Contacts** for public 
 
 **Relay failover.** With Check public reachability enabled, enter one to three approved TCP relays on separate lines. The app attempts one reservation at a time in order. Refresh the network screen to find and share the new circuit after a switch. Each listed relay may see your addresses.
 
+**Public peer discovery.** Enable all interfaces and Public peer discovery, enter approved public TCP startup peers and start the listener. This session may share your public addresses and transport ID, contact unknown peers and sync encrypted journals with them. Stop to discard learned routes. No public seed is bundled.
+
 **Large archives.** On Android and Windows, opening a local archive checks one record at a time. This reduces temporary memory use, especially with large files from older versions. The first scan still verifies every signature. Larger histories take more time and memory to index. Your history setting stays the same.
 
-**Upgrading.** You can reopen saved devices from 0.9.0 through 0.54.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
+**Upgrading.** You can reopen saved devices from 0.9.0 through 0.55.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
 
 ### When a connection stalls
 
@@ -179,7 +181,7 @@ Open **Settings** and find **Local archive** under **Saved device**. Messenger u
 
 ### After a crash or a full disk
 
-Messenger 0.55.0 prepares each native archive update in a temporary file before replacing the active part. A failure during preparation leaves the previous part available. A successful write means the message was saved locally. Delivery still requires a network path.
+Messenger 0.56.0 prepares each native archive update in a temporary file before replacing the active part. A failure during preparation leaves the previous part available. A successful write means the message was saved locally. Delivery still requires a network path.
 
 1. Free space outside the archive. Keep the saved device, encrypted files and recovery backup. Avoid reinstalling or choosing **Forget this device** while a send is pending.
 2. Restart Messenger or reopen the archive. A saved device can replay the exact encrypted message it reserved before the interruption. Check the conversation before sending again.
@@ -260,7 +262,9 @@ git clone https://github.com/gagarinbefree/LotsOfUs.git
 cd LotsOfUs
 ```
 
-### Client API 1.20.0
+### Client API 1.21.0
+
+Client API 1.21 adds `network.discover` for voluntary Kademlia routing. Native clients can start an isolated seed with an empty list. No accounts, nicknames, messages or private keys are stored in the DHT. See [directory scope](docs/P2P.md#optional-directory).
 
 Client API 1.20 extends `network.traverse` to an ordered pool. Validate the entire list before startup. A failed reservation can rotate without reopening the archive or resetting its listener.
 
@@ -373,6 +377,7 @@ Each process owns at most one live session. Calls use a request-only JSON-RPC 2.
 | `contacts.createInvitation` | `peers` | Native invitation text |
 | `contacts.previewInvitation` | `text` | Verified card and untrusted routes |
 | `network.start` | Optional `listen` | Listener snapshot after binding |
+| `network.discover` | Array of approved TCP `peers`, optional `listen` | Start scoped Kademlia discovery until stop |
 | `network.traverse` | One to three pinned TCP relays in `peers`, optional `listen` | Start a listener with AutoNAT and relay fallback |
 | `network.relay` | Pinned TCP relay `address`, optional `listen` | Start locally and request a circuit reservation |
 | `network.bootstrap` | `discover` boolean, `peers` array and optional `listen` | Listener snapshot after validation and startup |

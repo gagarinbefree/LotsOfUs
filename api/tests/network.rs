@@ -123,6 +123,18 @@ fn two_peers() -> Result<(), E> {
     assert!(a.traverse(None, &[endpoint.clone(), other])?.running);
     a.stop_network()?;
 
+    assert_eq!(a.discover(None, &["bad".into()]), Err(E::Address));
+    assert_eq!(
+        a.discover(
+            None,
+            &[endpoint.replace("/ip4/127.0.0.1/", "/ip4/10.0.0.1/")]
+        ),
+        Err(E::Address)
+    );
+    assert!(a.discover(None, std::slice::from_ref(&endpoint))?.running);
+    assert_eq!(a.discover(None, &[]), Err(E::Running));
+    a.stop_network()?;
+
     assert!(a.relay(None, &endpoint)?.running);
     a.stop_network()?;
     b.close_archive().map_err(|_| E::Unavailable)?;

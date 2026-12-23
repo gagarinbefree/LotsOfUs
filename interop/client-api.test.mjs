@@ -220,7 +220,7 @@ test('Client API v1 rejects malformed input and authenticates a published record
   assert.equal((await raw('{')).error.code, -32700);
   assert.equal((await raw('x'.repeat(140000))).error.code, -32600);
   assert.equal((await raw('{"jsonrpc":"1.0","id":0,"method":"account.logout"}')).error.code, -32600);
-  assert.equal((await call('core.getVersion')).apiVersion, '1.20.0');
+  assert.equal((await call('core.getVersion')).apiVersion, '1.21.0');
   assert.ok((await call('core.getCapabilities')).methods.includes('account.restore'));
   assert.equal(await call('invalid.method'), 'METHOD_NOT_FOUND');
   assert.equal(await call('account.register', { name: 'wrong field' }), 'INVALID_PARAMS');
@@ -516,6 +516,36 @@ test('An obsolete process cannot fork a saved journal', {skip: process.platform 
     await writer.call('account.forgetDevice',{slot});
   }
 });
+/** Use test context t to verify voluntary discovery with disposable loopback sessions. */
+test('Optional DHT learns a third transport through one approved seed', {timeout: 75000}, async t=>{
+  const root=await mkdtemp(join(tmpdir(),'lots-directory-'));
+  const seed=await connect(t), a=await connect(t), b=await connect(t);
+  try{
+    for(const [client,name] of [[seed,'s'],[a,'a'],[b,'b']]){
+      await client.call('account.register',{nickname:name});
+      await client.call('account.confirmRecoveryPhrase');
+      await client.call('archive.open',{root:join(root,name)});
+      assert.equal(await client.call('network.discover',{peers:['bad']}),'INVALID_ADDRESS');
+      assert.equal(await client.call('network.discover',{peers:[],extra:true}),'INVALID_PARAMS');
+    }
+    const start=await seed.call('network.discover',{peers:[]});
+    const peers=[start.addresses[0]];
+    const first=await a.call('network.discover',{peers});
+    const id=first.addresses[0].split('/').at(-1);
+    await eventually(async()=>(await seed.call('network.status')).peers===1);
+    await b.call('network.discover',{peers});
+    await eventually(async()=>(await b.call('network.peers')).some(p=>p.id===id&&p.connected&&!p.pinned),500);
+    await seed.call('network.stop');
+    const card=(await b.call('account.getContactCard')).card;
+    await a.call('messages.send',{card,text:'independent'});
+    await eventually(async()=>(await b.call('archive.status')).indexed==='1');
+    assert.deepEqual(await b.call('network.savedPeers'),[]);
+  }finally{
+    for(const client of [seed,a,b])await client.call('account.logout');
+    await rm(root,{force:true,recursive:true});
+  }
+});
+
 /** Validate pinned circuits, traffic in both directions and direct upgrades using context t. */
 test('Relay transports authenticated messages and upgrades the path', {timeout: 80000}, async t => {
   const root = await mkdtemp(join(tmpdir(), 'lots-circuit-'));

@@ -104,6 +104,7 @@ final class _NativeSession
         RouteSession,
         NetworkRefresh,
         StartupSession,
+        DirectorySession,
         TraversalSession {
   /// Take ownership of the native [_session] until this route is disposed.
   _NativeSession(this._session);
@@ -249,6 +250,14 @@ final class _NativeSession
     final lease = _discovery;
     return discover && lease != null ? lease.start(bind) : bind();
   }
+
+  /// Start discovery on [listen] with initial [peers]. Return the snapshot or a public network error.
+  @override
+  Future<NetworkSnapshot> discover({
+    required String? listen,
+    required List<String> peers,
+  }) async =>
+      _network(await _archive(_session.discover(listen: listen, peers: peers)));
 
   /// Start AutoNAT on [listen] with [peers]. Return the listener state or a public failure.
   @override

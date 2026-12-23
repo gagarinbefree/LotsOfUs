@@ -25,7 +25,7 @@ fn process_contract() -> Result<(), Box<dyn std::error::Error>> {
     };
     assert_eq!(
         call("core.getVersion", json!({}))?["result"]["apiVersion"],
-        "1.20.0"
+        "1.21.0"
     );
     assert!(call("core.getCapabilities", json!({}))?["result"]["methods"].is_array());
     assert_eq!(

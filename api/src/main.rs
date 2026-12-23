@@ -30,6 +30,7 @@ const METHODS: &[&str] = &[
     "network.bootstrap",
     "network.relay",
     "network.traverse",
+    "network.discover",
     "network.dial",
     "network.connect",
     "network.connectRoutes",
@@ -377,6 +378,7 @@ fn dispatch(session: &mut Option<Session>, method: &str, params: Value) -> Resul
         "messages.verifiedNickname" => inspect(&argument(params, "block")?),
         "network.relay"
         | "network.traverse"
+        | "network.discover"
         | "network.bootstrap"
         | "network.start"
         | "network.connect"
@@ -604,10 +606,10 @@ fn networking(session: &mut Session, method: &str, mut params: Value) -> Result<
                 .relay(listen.as_deref(), &argument(params, "address")?)
                 .map(|s| json!({"running":s.running,"addresses":s.addresses,"peers":s.peers}))
         }
-        "network.bootstrap" | "network.traverse" => {
+        "network.bootstrap" | "network.traverse" | "network.discover" => {
             let listen = optional(&mut params, "listen")?;
             let fields = params.as_object_mut().ok_or(PARAMS)?;
-            let discover = if method=="network.traverse"{false}else{fields
+            let discover = if method!="network.bootstrap"{false}else{fields
                 .remove("discover")
                 .and_then(|v| v.as_bool())
                 .ok_or(PARAMS)?};
@@ -616,7 +618,11 @@ fn networking(session: &mut Session, method: &str, mut params: Value) -> Result<
             if !fields.is_empty() {
                 return Err(PARAMS);
             }
-            if method=="network.traverse"{session.traverse(listen.as_deref(), &peers)}else{session.bootstrap(listen.as_deref(), discover, &peers)}
+            match method{
+                "network.traverse"=>session.traverse(listen.as_deref(), &peers),
+                "network.discover"=>session.discover(listen.as_deref(), &peers),
+                _=>session.bootstrap(listen.as_deref(), discover, &peers),
+            }
                 .map(|s| json!({"running":s.running,"addresses":s.addresses,"peers":s.peers}))
         }
         "network.start" | "network.status" => {

@@ -37,6 +37,9 @@ class _NetworkPageState extends State<NetworkPage> {
   /// AutoNAT requires extra consent for each public listener.
   bool _probe = false;
 
+  /// Require new public routing consent for each listener.
+  bool _directory = false;
+
   /// Allow local discovery only for a single explicit start.
   bool _discover = false;
 
@@ -100,6 +103,7 @@ class _NetworkPageState extends State<NetworkPage> {
         _notice = notice;
         _external = false;
         _probe = false;
+        _directory = false;
         _discover = false;
         if (state.running) {
           _seeds.clear();
@@ -111,7 +115,10 @@ class _NetworkPageState extends State<NetworkPage> {
       if (!mounted) return;
       final t = Strings.of(context);
       setState(() {
-        _notice = error is ArchiveException && error.code == 'RELAY_CONFLICT'
+        _notice =
+            error is ArchiveException && error.code == 'DIRECTORY_CONFLICT'
+            ? t.directoryConflict
+            : error is ArchiveException && error.code == 'RELAY_CONFLICT'
             ? t.relayConflict
             : error is ArchiveException && error.code == 'INVALID_ADDRESS'
             ? t.badAddress
@@ -358,7 +365,15 @@ class _NetworkPageState extends State<NetworkPage> {
     final session = widget.session;
     final listen = _external ? '/ip4/0.0.0.0/tcp/0' : null;
     final peers = _entries();
-    if (_external && _probe && session is TraversalSession) {
+    if (_external && _directory && session is DirectorySession) {
+      if (_discover ||
+          _probe ||
+          _relay.text.trim().isNotEmpty ||
+          peers.isEmpty) {
+        throw const ArchiveException('DIRECTORY_CONFLICT');
+      }
+      await session.discover(listen: listen, peers: peers);
+    } else if (_external && _probe && session is TraversalSession) {
       if (_discover || peers.isNotEmpty || _relay.text.trim().isEmpty) {
         throw const ArchiveException('RELAY_CONFLICT');
       }
@@ -512,6 +527,7 @@ class _NetworkPageState extends State<NetworkPage> {
                         if (!value) {
                           _discover = false;
                           _probe = false;
+                          _directory = false;
                         }
                       }),
               ),
@@ -572,6 +588,16 @@ class _NetworkPageState extends State<NetworkPage> {
                   ),
                 const SizedBox(height: 12),
               ],
+              if (_external && widget.session is DirectorySession)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(t.directoryTitle),
+                  subtitle: Text(t.directoryNotice),
+                  value: _directory,
+                  onChanged: _busy
+                      ? null
+                      : (v) => setState(() => _directory = v),
+                ),
               if (_external && widget.session is TraversalSession)
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,

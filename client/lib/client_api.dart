@@ -288,6 +288,15 @@ abstract interface class BootstrapSession implements ReconnectSession {
   });
 }
 
+/// Optional API 1.21 peer discovery without account lookups.
+abstract interface class DirectorySession implements NetworkSession {
+  /// Start [listen] with [peers] as seeds and return the snapshot or a public error.
+  Future<NetworkSnapshot> discover({
+    required String? listen,
+    required List<String> peers,
+  });
+}
+
 /// Explicit, session-only public reachability probing through approved relays.
 abstract interface class TraversalSession implements RelaySession {
   /// Start [listen] using [peers] for AutoNAT and circuits. Return local status or a public error.

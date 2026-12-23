@@ -32,9 +32,10 @@ pub struct NetworkStatus {
     pub peers: u32,
 }
 
-/// Session-only relay selection. Probes require an additional explicit choice.
+/// Session-only routing controls. Each optional protocol requires explicit consent.
 #[derive(Clone, Default)]
-struct RelayPlan {
+struct LaunchPlan {
+    directory_local: Option<bool>,
     endpoints: Vec<Multiaddr>,
     probe: bool,
 }
@@ -143,7 +144,7 @@ impl Network {
         discover: bool,
         peers: &[String],
     ) -> Result<Self, NetworkError> {
-        Self::launch(replica, listen, discover, peers, RelayPlan::default())
+        Self::launch(replica, listen, discover, peers, LaunchPlan::default())
     }
 
     /// Validate up to 32 direct canonical `peers` with distinct addresses.
@@ -174,9 +175,40 @@ impl Network {
             listen,
             false,
             &[],
-            RelayPlan {
+            LaunchPlan {
                 endpoints: vec![relay_address(endpoint)?],
                 probe: false,
+                directory_local: None,
+            },
+        )
+    }
+
+    /// Start a temporary peer directory on `listen` for `replica` with approved `peers`.
+    /// Return the worker or reject addresses outside the selected scope before dialing.
+    pub fn discover(
+        replica: Arc<Mutex<Replica>>,
+        listen: Option<&str>,
+        peers: &[String],
+    ) -> Result<Self, NetworkError> {
+        Self::validate_peers(peers)?;
+        let bind = address(listen.unwrap_or("/ip4/127.0.0.1/tcp/0"), false)?;
+        let local = matches!(bind.iter().next(),Some(Protocol::Ip4(ip)) if ip.is_loopback());
+        if !matches!(bind.iter().nth(1), Some(Protocol::Tcp(_))) {
+            return Err(NetworkError::Address);
+        }
+        for peer in peers {
+            if !super::directory::permitted(&address(peer, true)?, local) {
+                return Err(NetworkError::Address);
+            }
+        }
+        Self::launch(
+            replica,
+            listen,
+            false,
+            peers,
+            LaunchPlan {
+                directory_local: Some(local),
+                ..Default::default()
             },
         )
     }
@@ -197,12 +229,13 @@ impl Network {
             listen,
             false,
             &[],
-            RelayPlan {
+            LaunchPlan {
                 endpoints: peers
                     .iter()
                     .map(|p| relay_address(p))
                     .collect::<Result<_, _>>()?,
                 probe: true,
+                directory_local: None,
             },
         )
     }
@@ -215,7 +248,7 @@ impl Network {
         listen: Option<&str>,
         discover: bool,
         peers: &[String],
-        relay: RelayPlan,
+        relay: LaunchPlan,
     ) -> Result<Self, NetworkError> {
         let addr = address(listen.unwrap_or("/ip4/127.0.0.1/tcp/0"), false)?;
         if peers.len() > 32
@@ -410,16 +443,17 @@ async fn run(
     ready: reply::Sender<()>,
     discover: bool,
     seeds: Vec<Multiaddr>,
-    plan: RelayPlan,
+    plan: LaunchPlan,
 ) -> Result<(), Failure> {
     let relays = plan.endpoints;
     let mut server = Server {
-        swarm: if !relays.is_empty() {
+        swarm: if !relays.is_empty() || plan.directory_local.is_some() {
             super::build_with(
                 false,
                 libp2p::identity::Keypair::generate_ed25519(),
-                true,
+                !relays.is_empty(),
                 plan.probe,
+                plan.directory_local,
             )?
         } else {
             build(discover)?
@@ -485,6 +519,13 @@ async fn run(
                 }
             },
             event=server.swarm.select_next_some()=>{
+                if let SwarmEvent::NewListenAddr{address,..}=&event
+                    && server.swarm.behaviour().directory.as_ref().is_some_and(|d|d.allows(address)){
+                    server.swarm.add_external_address(address.clone());
+                }
+                if let SwarmEvent::ExpiredListenAddr{address,..}=&event && plan.directory_local.is_some(){
+                    server.swarm.remove_external_address(address);
+                }
                 if matches!(event,SwarmEvent::NewListenAddr{listener_id,..} if listener_id==local) && let Some(tx)=ready.take(){let _=tx.send(());}
                 if let SwarmEvent::NewListenAddr{listener_id,..}=&event
                     && Some(*listener_id)==reservation.listener {

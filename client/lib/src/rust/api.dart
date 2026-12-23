@@ -98,6 +98,10 @@ abstract class Enrollment implements RustOpaqueInterface {
   /// Network operations use only the public session API.
   Future<void> dial({required String address});
 
+  /// Start a directory on `listen` using approved `peers`. Return a local snapshot or a network error.
+  /// Network operations use only the public session API.
+  Future<NetworkView> discover({String? listen, required List<String> peers});
+
   /// Return the local draft for `account` or a fixed storage or parameter failure.
   /// Expose participant operations on the same opaque client session.
   Future<String> draft({required String account});

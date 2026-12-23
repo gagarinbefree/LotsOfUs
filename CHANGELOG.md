@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.56.0. Optional Kademlia discovery
+
+- **Public peer discovery.** Enable all interfaces and Public peer discovery, enter approved public TCP startup peers and start the listener. This session may share your public addresses and transport ID, contact unknown peers and sync encrypted journals with them. Stop to discard learned routes. No public seed is bundled.
+- Client API 1.21 adds `network.discover` for voluntary Kademlia routing. Native clients can start an isolated seed with an empty list. No accounts, nicknames, messages or private keys are stored in the DHT. See [directory scope](docs/P2P.md#optional-directory).
+
 ## 0.55.0. Approved relay failover
 
 - **Relay failover.** With Check public reachability enabled, enter one to three approved TCP relays on separate lines. The app attempts one reservation at a time in order. Refresh the network screen to find and share the new circuit after a switch. Each listed relay may see your addresses.

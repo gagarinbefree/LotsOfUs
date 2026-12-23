@@ -3,6 +3,8 @@
 pub mod activity;
 /// Independent Circuit Relay v2 process.
 pub mod circuit;
+/// Explicit transport-only Kademlia discovery.
+mod directory;
 /// Lifecycle for clients sharing a locked archive with the swarm.
 pub mod embedded;
 /// Explicit opt-in to a stable transport identity and local bootstrap configuration.
@@ -98,9 +100,32 @@ struct Behaviour {
     identify: Toggle<libp2p::identify::Behaviour>,
     upgrade: Toggle<libp2p::dcutr::Behaviour>,
     probe: Toggle<libp2p::autonat::Behaviour>,
+    directory: Toggle<directory::Directory>,
     sync: rr::Behaviour<Codec>,
     live: gossip::Behaviour,
     discovery: Toggle<mdns::tokio::Behaviour>,
+}
+
+/// Reject unrelated local endpoints and keep directory mode separate from classic listeners.
+/// Return a setup error if the transport cannot start.
+#[tokio::test]
+async fn directory_scope() -> Result<(), Failure> {
+    assert!(build(false)?.behaviour().directory.as_ref().is_none());
+    for (input, public, local) in [
+        ("/ip4/127.0.0.1/tcp/9", false, true),
+        ("/ip4/10.1.1.1/tcp/9", false, false),
+        ("/ip4/169.254.1.1/tcp/9", false, false),
+        ("/ip4/100.64.1.1/tcp/9", false, false),
+        ("/ip4/192.0.2.1/tcp/9", false, false),
+        ("/ip4/8.8.8.8/tcp/9", true, false),
+        ("/ip4/8.8.8.8/tcp/0", false, false),
+        ("/ip4/8.8.8.8/tcp/9/p2p-circuit", false, false),
+    ] {
+        let addr = input.parse()?;
+        assert_eq!(directory::permitted(&addr, false), public);
+        assert_eq!(directory::permitted(&addr, true), local);
+    }
+    Ok(())
 }
 
 /// Check that a plain listener and a legacy relay never start reachability probes.
@@ -114,6 +139,7 @@ async fn explicit_probes_only() -> Result<(), Failure> {
             libp2p::identity::Keypair::generate_ed25519(),
             true,
             enabled,
+            None,
         )?;
         assert_eq!(transport.behaviour().probe.as_ref().is_some(), enabled);
         assert!(transport.behaviour().upgrade.as_ref().is_some());
@@ -129,17 +155,19 @@ fn build(discover: bool) -> Result<Swarm<Behaviour>, Failure> {
         libp2p::identity::Keypair::generate_ed25519(),
         false,
         false,
+        None,
     )
 }
 
 /// Bind transport credentials from `identity` and enable mDNS only for `discover`.
 /// Enable Identify and DCUtR for `traversal` and AutoNAT only with extra `probe` consent.
-/// Return an idle swarm or a transport initialization failure.
+/// Use `directory_local` for optional loopback or public discovery. Return an idle swarm or a setup failure.
 fn build_with(
     discover: bool,
     identity: libp2p::identity::Keypair,
     traversal: bool,
     probe: bool,
+    directory_local: Option<bool>,
 ) -> Result<Swarm<Behaviour>, Failure> {
     let mut swarm = SwarmBuilder::with_existing_identity(identity)
         .with_tokio()
@@ -182,7 +210,12 @@ fn build_with(
                 limits,
                 routes,
                 probe: probe.then(|| circuit::reachability(key, false)).into(),
-                identify: traversal.then(|| circuit::identification(key)).into(),
+                directory: directory_local
+                    .map(|local| directory::Directory::new(key.public().to_peer_id(), local))
+                    .into(),
+                identify: (traversal || directory_local.is_some())
+                    .then(|| circuit::identification(key))
+                    .into(),
                 upgrade: traversal
                     .then(|| libp2p::dcutr::Behaviour::new(key.public().to_peer_id()))
                     .into(),
@@ -525,7 +558,16 @@ impl Server {
                     self.search_routes(peer_id, pins);
                 }
             }
-            SwarmEvent::Behaviour(BehaviourEvent::Identify(event)) => drop(event),
+            SwarmEvent::Behaviour(BehaviourEvent::Directory(event)) => {
+                let _ = event;
+            }
+            SwarmEvent::Behaviour(BehaviourEvent::Identify(
+                libp2p::identify::Event::Received { peer_id, info, .. },
+            )) => {
+                if let Some(directory) = self.swarm.behaviour_mut().directory.as_mut() {
+                    directory.learn(peer_id, info);
+                }
+            }
             SwarmEvent::Behaviour(BehaviourEvent::Probe(event)) => {
                 let _ = event;
             }
@@ -717,7 +759,7 @@ pub async fn serve(root: &Path, args: &[OsString]) -> Result<(), Failure> {
         eprintln!("archive needs inspection");
     }
     let mut swarm = if opts.persistent {
-        build_with(opts.discover, profile::identity(root)?, false, false)?
+        build_with(opts.discover, profile::identity(root)?, false, false, None)?
     } else {
         build(opts.discover)?
     };

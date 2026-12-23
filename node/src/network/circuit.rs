@@ -34,7 +34,8 @@ pub(super) fn reachability(key: &libp2p::identity::Keypair, server: bool) -> aut
 pub(super) fn identification(key: &libp2p::identity::Keypair) -> identify::Behaviour {
     identify::Behaviour::new(
         identify::Config::new("/lotsofus/transport/1".into(), key.public())
-            .with_hide_listen_addrs(true),
+            .with_hide_listen_addrs(true)
+            .with_cache_size(0),
     )
 }
 

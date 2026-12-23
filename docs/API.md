@@ -1,6 +1,6 @@
-# LotsOfUs Client API 1.20.0
+# LotsOfUs Client API 1.21.0
 
-LotsOfUs 0.55.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
+LotsOfUs 0.56.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
 
 ## Choose an adapter
 
@@ -85,6 +85,8 @@ Both public identifiers encode 32 bytes as 64 lowercase hexadecimal characters. 
 | `messages.markRead` | `accountId`, `cursors` | `true` after a local update | `mark_read` |
 | `conversations.list` | None | Local contacts and readable threads in activity order | `conversations` |
 | `network.start` | Optional `listen` | Listener snapshot after binding | `start_network` |
+| `network.discover` | Required array of `peers`, optional `listen` | Listener snapshot | `discover` |
+| `network.traverse` | Required relay array `peers`, optional `listen` | Listener snapshot | `traverse` |
 | `network.relay` | Pinned TCP relay `address`, optional `listen` | Local listener snapshot | `relay` |
 | `network.bootstrap` | Optional `listen`, required `discover` and `peers` | Listener snapshot | `bootstrap` |
 | `network.savedPeers` | None | Validated local addresses | `saved_peers` |
@@ -328,13 +330,15 @@ Native API 1.14 adds `network.connectRoutes` (Dart `RouteSession`). Pass only `p
 
 Each `network.peers` item now also includes `routes`, the distinct active transport labels in lexical order. The labels are `quic`, `relay` and `tcp`. A disconnected peer has an empty list. A direct upgrade may briefly show both paths. A direct connection to a relay service is distinct from a circuit to the final peer. Clients should tolerate missing or unfamiliar labels.
 
-Application 0.55.0 also searches approved alternatives promptly after the last active connection closes or a handshake returns the wrong identity. The same retry counter includes these bounded attempts. No new user permission is implied.
+Application 0.56.0 also searches approved alternatives promptly after the last active connection closes or a handshake returns the wrong identity. The same retry counter includes these bounded attempts. No new user permission is implied.
 
 For a two-route test, use one live transport ID P in `/ip4/127.0.0.1/tcp/4101/p2p/P` and `/ip4/127.0.0.1/tcp/4102/p2p/P`. Expect one peer in `network.peers`. Alternate path availability and expect both to carry verified history. An unrelated node on either address must receive no history. The [independent process tests](../interop/client-api.test.mjs) allocate temporary ports.
 
 Before using multiple routes, check the API version. A 1.10 reader rejects a saved list with repeated IDs. Save one endpoint per identity before downgrading. Archive access remains available. No change to circuit reservation or the v1 wire protocol is required.
 
 ## Peer network
+
+Native API 1.21 adds `network.discover` (Dart `DirectorySession`). Only call after explicit disclosure and consent for one session. Pass a TCP IPv4 binding in `listen` or omit for loopback. Supply zero to 32 unique canonical pinned TCP `peers` in the same scope. An empty array starts a seed without initial outgoing connections. Share its listening address independently. The reference app requires at least one approved seed. Discovery may establish unpinned connections and exchange archives. It never writes saved peers. Call `network.stop` to discard the directory. Responses, lifecycle and errors match `network.bootstrap`. Extra fields yield `INVALID_PARAMS`. Private seeds or mixed scopes yield `INVALID_ADDRESS`. On older versions offer manual dialing. The three-process [interop test](../interop/client-api.test.mjs) exercises discovery through a seed and exchange after it exits.
 
 Native API 1.19 adds `network.traverse` (Rust `traverse`, Dart `TraversalSession`). Require separate approval to send candidate addresses to a relay for dial-back. Use the same optional `listen` and result as `network.relay`, with a required `peers` array. API 1.19 accepts one canonical pinned TCP address. Since 1.20 pass one to three distinct approved addresses in preference order. Reject duplicate or malformed entries before binding. Clients should send only one to 1.19. Relay mode without probes still accepts one endpoint. The listener defaults to loopback. Poll `network.status` for a verified external address and the circuit. Neither is guaranteed. Stop discards the probe state. Expect the same errors as `network.relay`. Empty `peers` gives `INVALID_ADDRESS`, unknown fields give `INVALID_PARAMS`. Check capabilities before use and retain manual relay support for older clients.
 

@@ -4,7 +4,7 @@ use lotsofus_bridge::api::{api_version, enroll, restore_account};
 /// Reject untrusted drafts at the native boundary or fail this test.
 #[test]
 fn rejects_invalid_names() {
-    assert_eq!(api_version(), "1.20.0");
+    assert_eq!(api_version(), "1.21.0");
     assert!(enroll(" \t".into()).is_none());
     assert!(enroll("😀".repeat(64)).is_none());
 }

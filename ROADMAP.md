@@ -1,6 +1,6 @@
 # LotsOfUs roadmap
 
-LotsOfUs 0.55.0 uses [Client API 1.20.0](docs/API.md). Browser sessions remain temporary.
+LotsOfUs 0.56.0 uses [Client API 1.21.0](docs/API.md). Browser sessions remain temporary.
 
 ## From alpha to beta
 
@@ -11,7 +11,7 @@ LotsOfUs 0.55.0 uses [Client API 1.20.0](docs/API.md). Browser sessions remain t
 | 0.53.0, implemented | Network handover | Refresh approved routes after transport changes without restarting a stopped session. |
 | 0.54.0, implemented | NAT traversal | Use libp2p AutoNAT and DCUtR on explicitly enabled public listeners. Preserve relay fallback. |
 | 0.55.0, implemented | Relay selection | Select a reachable relay from an approved pool and handle failure. |
-| 0.56.0 | Optional Kademlia discovery | Require consent and bootstrap from approved contacts. Keep account data out of discovery. |
+| 0.56.0, implemented | Optional Kademlia discovery | Require consent and bootstrap from approved contacts. Keep account data out of discovery. |
 | 0.57.0 | Group activity | Refresh history, notify privately, preserve drafts and track unread messages. |
 | 0.58.0 | Delivery receipts | Distinguish local writes from authenticated recipient acknowledgement. |
 | 0.59.0 | Android resource use | Measure idle work and bound retained data while preserving catch-up. |
