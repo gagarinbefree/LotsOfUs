@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.51.0. Guided account setup
+
+- **Setting up your account.** Check your public nickname on Review. Edit nickname returns to the original input without creating keys. Back up all 24 words privately. After confirmation, Ready offers device storage on supported platforms before the public identifiers.
+- The three steps use the existing registration handle and explicit backup confirmation. Editing returns to the same nickname editor. No network or storage permission is implied by completing registration.
+
 ## 0.50.0. Public alpha test preparation
 
 - **Testing the alpha.** Use disposable accounts only. Read the [alpha guide](docs/ALPHA.md) before installing or upgrading. It explains how to check the packages, test recovery and report failures without sharing private data.

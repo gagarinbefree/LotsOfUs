@@ -159,7 +159,26 @@ class _RegistrationState extends State<RegistrationPage>
         if (!popped && _session != null) unawaited(_leave());
       },
       child: Scaffold(
-        appBar: AppBar(),
+        appBar: AppBar(
+          title: Text(
+            _session == null
+                ? '1 of 3 • Review'
+                : id == null
+                ? '2 of 3 • Back up'
+                : '3 of 3 • Ready',
+            style: theme.textTheme.titleMedium,
+          ),
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(4),
+            child: LinearProgressIndicator(
+              value: _session == null
+                  ? 1 / 3
+                  : id == null
+                  ? 2 / 3
+                  : 1,
+            ),
+          ),
+        ),
         body: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -189,7 +208,12 @@ class _RegistrationState extends State<RegistrationPage>
                         textAlign: TextAlign.center,
                         style: title,
                       ),
-                      const SizedBox(height: 20),
+                      TextButton.icon(
+                        onPressed: _busy ? null : () => Navigator.pop(context),
+                        icon: const Icon(Icons.edit_outlined),
+                        label: const Text('Edit nickname'),
+                      ),
+                      const SizedBox(height: 12),
                       Text(text.visibility, style: theme.textTheme.titleMedium),
                       const SizedBox(height: 6),
                       Text(text.visible),
@@ -252,14 +276,14 @@ class _RegistrationState extends State<RegistrationPage>
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 24),
+                      Text(text.done),
+                      const SizedBox(height: 12),
+                      RememberDevice(device: _session!, target: widget.target),
+                      const SizedBox(height: 20),
                       PublicIdentifiers(
                         accountId: id,
                         journalId: _session!.journalId,
                       ),
-                      const SizedBox(height: 20),
-                      Text(text.done),
-                      const SizedBox(height: 12),
-                      RememberDevice(device: _session!, target: widget.target),
                     ] else ...[
                       Text(text.backupTitle, style: title),
                       const SizedBox(height: 10),

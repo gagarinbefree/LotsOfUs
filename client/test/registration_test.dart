@@ -217,6 +217,33 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  // Use tester to correct a name before creating keys and follow the setup steps.
+  testWidgets('Setup allows a correction before a single registration', (
+    tester,
+  ) async {
+    final core = _Core()..result.complete(_Session());
+    await _preview(tester, core);
+    expect(find.text('1 of 3 • Review'), findsOneWidget);
+    await _tap(tester, 'Edit nickname');
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+      '  夏  ',
+    );
+    expect(core.submissions, isEmpty);
+    await tester.enterText(find.byType(TextField), '  Ева  ');
+    await tester.pump();
+    await _tap(tester, 'Preview');
+    await _tap(tester, 'Create account');
+    expect(core.submissions, ['Ева']);
+    expect(find.text('2 of 3 • Back up'), findsOneWidget);
+    expect(find.text('Edit nickname'), findsNothing);
+    await _tap(tester, 'Show words');
+    await _tap(tester, 'I saved all 24 words in order');
+    await _tap(tester, 'Finish setup');
+    expect(find.text('3 of 3 • Ready'), findsOneWidget);
+    expect(find.text('sample1'), findsNothing);
+  });
+
   // Use tester to confirm that hiding resets consent and finishing removes every word.
   testWidgets('Only an explicit backup confirmation activates the session', (
     tester,
