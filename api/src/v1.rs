@@ -14,6 +14,10 @@ mod drafts;
 #[cfg(not(target_arch = "wasm32"))]
 mod preferences;
 
+/// Explicit, authenticated recipient acknowledgements for native direct conversations.
+#[cfg(not(target_arch = "wasm32"))]
+mod receipts;
+
 /// Reading progress for incoming pages.
 #[cfg(not(target_arch = "wasm32"))]
 mod reading;

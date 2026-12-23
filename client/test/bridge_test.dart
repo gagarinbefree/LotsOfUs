@@ -34,7 +34,7 @@ void main() {
     final loaded = await openNativeCore(libraryPath: path);
     if (loaded == null) throw StateError('Cannot load the public API');
     core = loaded;
-    expect(core.version, '1.22.0');
+    expect(core.version, '1.23.0');
   });
 
   // Bind group APIs on a real library and keep all messages inside a temporary archive.
@@ -112,6 +112,16 @@ void main() {
     await (a as NetworkRefresh).refreshNetwork();
     await expectLater(
       (a as ReadingSession).markRead('bad', ['bad']),
+      throwsA(isA<ArchiveException>()),
+    );
+
+    final receipts = a as ReceiptSession;
+    await expectLater(
+      receipts.acknowledge('bad'),
+      throwsA(isA<ArchiveException>()),
+    );
+    await expectLater(
+      receipts.receipts('bad', ['bad']),
       throwsA(isA<ArchiveException>()),
     );
 

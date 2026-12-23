@@ -1,6 +1,6 @@
-# LotsOfUs Client API 1.22.0
+# LotsOfUs Client API 1.23.0
 
-LotsOfUs 0.57.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
+LotsOfUs 0.58.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
 
 ## Choose an adapter
 
@@ -82,6 +82,8 @@ Both public identifiers encode 32 bytes as 64 lowercase hexadecimal characters. 
 | `drafts.get` | `accountId` | Object with `text` | `draft` |
 | `drafts.set` | `accountId`, `text` | `true` after a local update | `set_draft` |
 | `messages.search` | `accountId`, `query`, optional `before` and `limit` | Matching messages, newest first | `search_messages` |
+| `messages.acknowledge` | Direct incoming `cursor`, optional `nickname` | Boolean indicating a new confirmation | `acknowledge` |
+| `messages.receipts` | `accountId`, array of `cursors` | Matched cursor strings | `receipts` |
 | `messages.markRead` | `accountId`, `cursors` | `true` after a local update | `mark_read` |
 | `conversations.list` | None | Local contacts and readable threads in activity order | `conversations` |
 | `network.start` | Optional `listen` | Listener snapshot after binding | `start_network` |
@@ -235,6 +237,12 @@ Client API 1.3.0 adds six operations. Discover support for each method before us
 - `contacts.verifyCard` checks the binding. Omit `save` or pass `"false"` for verification without a session. Compare the returned 64-character account ID through a trusted channel. With explicit consent, repeat with `save: "true"` and an open archive. Saving updates one public card per account. A maximum of 4096 contacts per local account is supported.
 - `conversations.list` needs an open archive. Each object has `accountId`, `card` (saved card or null), `nickname` (latest readable incoming name or null) and `timestamp` (latest readable Unix time or null). Threads sort by descending time, then ascending account ID. Contacts without messages appear last. Received messages do not automatically add a card. Obtain the peer's public card to reply.
 
+### Direct acknowledgements
+
+Native API 1.23 adds `ReceiptSession`. Call `messages.acknowledge` only after a deliberate choice on an incoming native direct message. A saved sender card is required. Expect `INVALID_CARD` if missing and the same recovery nickname and storage errors as `messages.send`. Never retry an uncertain append automatically. A repeated request returns false when a matching outgoing receipt is still present.
+
+Pass 1 to 50 distinct exact direct message cursors for the same account to `messages.receipts`. Expect a subset of those strings in newest confirmation order. A match for an incoming message shows a locally available confirmation. For an outgoing message it indicates an authenticated recipient response. Both sides of the match must still be readable. Self messages, groups, controls, expired targets, mismatches and invalid positions yield `INVALID_PARAMS`. A status lookup writes nothing. Check capabilities before offering either operation. Use [R1](CLIENTS.md#receipt-text-profile-r1) independently of `messages.markRead`.
+
 ### Group activity
 
 Native API 1.22 adds `groups.activity` with empty parameters and the archive errors of `groups.list`. On older versions use the latter without counters. Each result includes the original name and sorted members. The 64-character lowercase `localId` is BLAKE3 over UTF-8 bytes of `lots:group-local:1`, LF, comma-joined member IDs, LF and the exact name. Use this key only in the local `accountId` field of `drafts.get` and `drafts.set`. It cannot address a recipient. Drafts apply to existing groups and clear after a successful send. A null unread count signals unavailable progress. Mark loaded incoming cursors with `messages.markRead` grouped by actual sender. This never sends a network acknowledgement. Compare [independent key derivation and read progress](../interop/client-api.test.mjs).
@@ -335,7 +343,7 @@ Native API 1.14 adds `network.connectRoutes` (Dart `RouteSession`). Pass only `p
 
 Each `network.peers` item now also includes `routes`, the distinct active transport labels in lexical order. The labels are `quic`, `relay` and `tcp`. A disconnected peer has an empty list. A direct upgrade may briefly show both paths. A direct connection to a relay service is distinct from a circuit to the final peer. Clients should tolerate missing or unfamiliar labels.
 
-Application 0.57.0 also searches approved alternatives promptly after the last active connection closes or a handshake returns the wrong identity. The same retry counter includes these bounded attempts. No new user permission is implied.
+Application 0.58.0 also searches approved alternatives promptly after the last active connection closes or a handshake returns the wrong identity. The same retry counter includes these bounded attempts. No new user permission is implied.
 
 For a two-route test, use one live transport ID P in `/ip4/127.0.0.1/tcp/4101/p2p/P` and `/ip4/127.0.0.1/tcp/4102/p2p/P`. Expect one peer in `network.peers`. Alternate path availability and expect both to carry verified history. An unrelated node on either address must receive no history. The [independent process tests](../interop/client-api.test.mjs) allocate temporary ports.
 

@@ -119,6 +119,16 @@ abstract interface class SearchSession {
   });
 }
 
+/// Explicit encrypted direct confirmations independent of local reading progress.
+abstract interface class ReceiptSession {
+  /// Return the subset of [cursors] with retained acknowledgements for [account].
+  Future<List<String>> receipts(String account, List<String> cursors);
+
+  /// Confirm incoming [cursor] using optional [nickname] after recovery.
+  /// Return false for a retained duplicate. Propagate public send failures.
+  Future<bool> acknowledge(String cursor, {String? nickname});
+}
+
 /// Device-local acknowledgment of incoming pages without remote read receipts.
 abstract interface class ReadingSession {
   /// Mark incoming [cursors] from [account] and complete on local persistence.

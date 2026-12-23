@@ -119,7 +119,7 @@ class _PanelState extends State<NetworkActivityPanel> {
         : 'Listening';
     if (widget.thread) {
       return Text(
-        '$state • Delivery is unconfirmed.',
+        '$state • Delivery is unconfirmed by network status alone.',
         textAlign: TextAlign.center,
         style: Theme.of(context).textTheme.bodySmall,
       );
@@ -157,7 +157,7 @@ class _PanelState extends State<NetworkActivityPanel> {
           _counter('Retry attempts', v.retries),
           _counter('Last error', v.lastError ?? 'None'),
           const Text(
-            'A comparison covers one peer. Counts reset when the network stops. Delivery is unconfirmed.',
+            'A comparison covers one peer. Counts reset when the network stops. Delivery is unconfirmed by network status alone.',
           ),
           for (final peer in v.peers)
             _counter(

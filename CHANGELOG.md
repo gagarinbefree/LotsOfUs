@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.58.0. Explicit encrypted confirmations
+
+- **Confirm receipt.** Tap an incoming direct message from a saved contact, choose Confirm receipt and approve the send. This creates a separate signed encrypted record with public metadata. The sender sees Recipient acknowledged only when a matching confirmation arrives. It proves an account action, without establishing who read the text. Opening a chat alone sends nothing.
+- Native Client API 1.23 adds `messages.acknowledge` and `messages.receipts`. See [R1](docs/CLIENTS.md#receipt-text-profile-r1) for the encrypted control envelope. Older clients may show it as plain text. The browser has no receipt controls.
+
 ## 0.57.0. Live group activity and private drafts
 
 - **Group activity.** An open group refreshes at the latest message. Older pages keep their reading position. Existing groups retain drafts on the same saved device and show unread counts. With Android background sync enabled, a generic alert can signal new group messages without showing the sender, group or text.

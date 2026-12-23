@@ -156,6 +156,12 @@ Run `node --test network.test.mjs` in interop with Cargo installed. With a one-d
 
 ## 10. Scope
 
+### Receipt text profile R1
+
+Inside one ordinary encrypted format 0.2 block, use the exact ASCII prefix `lots:r1:` followed by the 64 lowercase hexadecimal characters of BLAKE3 over the full original signed block, including its signature. No trailing newline. Example encoding for the synthetic all-zero digest is `lots:r1:0000000000000000000000000000000000000000000000000000000000000000`. Actual digests are computed in both directions in the [independent caller](../interop/client-api.test.mjs).
+
+Require reversed authenticated account endpoints and the exact retained original. Never acknowledge another control, a group or yourself. Exclude canonical R1 controls from native direct pages and unread counts. Reject reserved canonical R1 text on ordinary native sends. Keep malformed text visible. Legacy readers may display the envelope. The digest is computable from replicated ciphertext. Only the authenticated reverse direction attributes the statement to the recipient account. It cannot prove decryption or human reading. Sharing a confirmation reveals its own public time and nickname.
+
 ### Group text profile G1
 
 Native API 1.18 supports the [fixed-roster profile](adr/0034-groups.md). Use exactly the following UTF-8 text inside each standard encrypted message. Do not normalize the name or body. LF means one byte 0x0a.
@@ -168,7 +174,7 @@ The name and entire roster identify the conversation. Send a separately encrypte
 
 ### Direct text
 
-For the optional [Client API 1.22.0](API.md#local-messaging) text profile, use one raw UTF-8 message per block. The local composer accepts 1 to 1024 bytes with at least one non-whitespace character. The binary wire limit has not changed. The [independent exchange test](../interop/client-api.test.mjs) imports JavaScript records into the API and reads a new API record with the JavaScript codec. Local address books, recovery reservations and pagination cursors never enter a signed block.
+For the optional [Client API 1.23.0](API.md#local-messaging) text profile, use one raw UTF-8 message per block. The local composer accepts 1 to 1024 bytes with at least one non-whitespace character. The binary wire limit has not changed. The [independent exchange test](../interop/client-api.test.mjs) imports JavaScript records into the API and reads a new API record with the JavaScript codec. Local address books, recovery reservations and pagination cursors never enter a signed block.
 
 The [JavaScript reference](../interop/reference.mjs) uses two public identities, creates the first block and reads individual records. Positive and corruption tests do not constitute an audit or certification.
 
@@ -194,4 +200,4 @@ For a local reading conformance check, import two incoming messages, mark only t
 
 For [drafts and local search](API.md#drafts-and-retained-search), round-trip a Unicode draft, reopen the same device, then clear it with an empty string. Searching for `SAMPLE` should return a retained message containing `sample` without changing the unread count. These operations have no wire representation.
 
-Version incompatible changes under [ADR 0003](adr/0003-independent-clients.md). Application 0.57.0, Client API 1.22.0, block 0x02, binding 0x01 and segment 0x01 evolve separately. Use test data only. Possession of the phrase gives access to available history.
+Version incompatible changes under [ADR 0003](adr/0003-independent-clients.md). Application 0.58.0, Client API 1.23.0, block 0x02, binding 0x01 and segment 0x01 evolve separately. Use test data only. Possession of the phrase gives access to available history.

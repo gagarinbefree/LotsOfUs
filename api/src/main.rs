@@ -59,6 +59,8 @@ const METHODS: &[&str] = &[
     "contacts.verifyCard",
     "messages.send",
     "messages.markRead",
+    "messages.receipts",
+    "messages.acknowledge",
     "messages.search",
     "drafts.get",
     "drafts.set",
@@ -252,7 +254,11 @@ fn messaging(
                 .map_err(message_failure)
         }
 
-        "messages.markRead" => {
+        "messages.acknowledge"=>{
+            let nickname=optional(&mut params,"nickname")?;
+            device.acknowledge(&argument(params,"cursor")?,nickname.as_deref()).map(Value::Bool).map_err(message_failure)
+        }
+        "messages.markRead" | "messages.receipts" => {
             let cursors: Vec<String> = serde_json::from_value(
                 params
                     .as_object_mut()
@@ -261,8 +267,12 @@ fn messaging(
                     .ok_or(PARAMS)?,
             )
             .map_err(|_| PARAMS)?;
+            let account=argument(params,"accountId")?;
+            if method=="messages.receipts"{
+              return device.receipts(&account,&cursors).map(|items|json!(items)).map_err(message_failure);
+            }
             device
-                .mark_read(&argument(params, "accountId")?, &cursors)
+                .mark_read(&account, &cursors)
                 .map(|()| Value::Bool(true))
                 .map_err(message_failure)
         }
@@ -365,6 +375,8 @@ fn dispatch(session: &mut Option<Session>, method: &str, params: Value) -> Resul
         "account.getContactCard"
         | "contacts.verifyCard"
         | "messages.send"
+        | "messages.receipts"
+        | "messages.acknowledge"
         | "messages.markRead"
         | "messages.search"
         | "drafts.get"

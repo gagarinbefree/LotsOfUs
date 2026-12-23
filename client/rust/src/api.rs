@@ -357,6 +357,24 @@ impl Enrollment {
             .map_err(chat_error)
     }
 
+    /// Return retained direct acknowledgements among `cursors` for `account` or a public error.
+    pub fn receipts(&self, account: String, cursors: Vec<String>) -> Result<Vec<String>, String> {
+        self.session
+            .receipts(&account, &cursors)
+            .map_err(chat_error)
+    }
+
+    /// Confirm `cursor` with optional recovery `nickname`, returning false for duplicates or an error on failure.
+    pub fn acknowledge(
+        &mut self,
+        cursor: String,
+        nickname: Option<String>,
+    ) -> Result<bool, String> {
+        self.session
+            .acknowledge(&cursor, nickname.as_deref())
+            .map_err(chat_error)
+    }
+
     /// Persist opened `cursors` from `account`. Return success or a fixed message error.
     pub fn mark_read(&mut self, account: String, cursors: Vec<String>) -> Result<(), String> {
         self.session

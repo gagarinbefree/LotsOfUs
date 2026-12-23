@@ -222,7 +222,7 @@ test('Client API v1 rejects malformed input and authenticates a published record
   assert.equal((await raw('{')).error.code, -32700);
   assert.equal((await raw('x'.repeat(140000))).error.code, -32600);
   assert.equal((await raw('{"jsonrpc":"1.0","id":0,"method":"account.logout"}')).error.code, -32600);
-  assert.equal((await call('core.getVersion')).apiVersion, '1.22.0');
+  assert.equal((await call('core.getVersion')).apiVersion, '1.23.0');
   assert.ok((await call('core.getCapabilities')).methods.includes('account.restore'));
   assert.equal(await call('invalid.method'), 'METHOD_NOT_FOUND');
   assert.equal(await call('account.register', { name: 'wrong field' }), 'INVALID_PARAMS');
@@ -481,6 +481,51 @@ test('Private messages survive restart and move between independent archives', {
   await c.call('archive.close');
   await b.call('archive.close');
 });
+/** Validate R1 in both directions with independent, disposable accounts in test context t. */
+test('R1 requires the original recipient and the exact signed block', async t=>{
+  const {account,open,send}=await import('./reference.mjs');
+  const root=await mkdtemp(join(tmpdir(),'lots-receipts-'));
+  t.after(()=>rm(root,{recursive:true,force:true}));
+  const {call}=await connect(t);
+  const a=await account(0),b=await account(255);
+  const {generateKeyPairSync}=await import('node:crypto');
+  const {privateKey,publicKey}=generateKeyPairSync('ed25519');
+  const other={...b,root:privateKey,id:publicKey.export({type:'spki',format:'der'}).subarray(-32)};
+  await call('account.restore',{words:'abandon '.repeat(23)+'art'});
+  await call('archive.open',{root});
+  const packet=await send(b,a,Buffer.from('incoming'));
+  const offset=112+packet[77];
+  const card=Buffer.concat([packet.subarray(1,33),packet.subarray(offset,offset+129)]).toString('hex');
+  assert.equal(await call('archive.importBlock',{block:packet.toString('hex')}),'stored');
+  const accountId=b.id.toString('hex');
+  const [incoming]=await call('messages.list',{accountId});
+  const ack={cursor:incoming.cursor,nickname:'A'};
+  assert.equal(await call('messages.acknowledge',ack),'INVALID_CARD');
+  await call('contacts.verifyCard',{card,save:'true'});
+  assert.equal(await call('messages.acknowledge',ack),true);
+  assert.equal(await call('messages.acknowledge',ack),false);
+  assert.equal((await call('archive.status')).indexed,'2');
+  const sent=await call('messages.send',{card,text:'payload'});
+  assert.equal(await call('messages.acknowledge',{cursor:sent.cursor}),'INVALID_PARAMS');
+  const received={accountId,cursors:[sent.cursor]};
+  assert.deepEqual(await call('messages.receipts',received),[]);
+  const origin={journalId:sent.journalId,number:sent.number};
+  const digest=Buffer.from(blake3(Buffer.from((await call('archive.readBlock',origin)).block,'hex'))).toString('hex');
+  const receipt=Buffer.from('lots:r1:'+digest);
+  const reply=await call('archive.readBlock',{...origin,number:'1'});
+  const plain=await open(b,Buffer.from(reply.block,'hex'));
+  assert.ok(plain.text.equals(Buffer.from('lots:r1:'+Buffer.from(blake3(packet)).toString('hex'))));
+  for(const [from,text] of [[other,receipt],[b,Buffer.from('lots:r1:'+'0'.repeat(64))],[b,receipt]]){
+    assert.deepEqual(await call('messages.receipts',received),[]);
+    const raw=await send(from,a,text);
+    assert.equal(await call('archive.importBlock',{block:raw.toString('hex')}),'stored');
+  }
+  assert.deepEqual(await call('messages.receipts',received),[sent.cursor]);
+  assert.equal((await call('messages.list',{accountId})).length,2);
+  assert.equal(await call('messages.receipts',{accountId,cursors:[]}),'INVALID_PARAMS');
+  await call('archive.close');
+});
+
 /** Verify both message directions against the independent JavaScript wire implementation. */
 test('Public v1.3 text operations interoperate with a separate codec', async t => {
   const { account, open, send } = await import('./reference.mjs');

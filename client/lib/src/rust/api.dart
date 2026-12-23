@@ -52,6 +52,10 @@ abstract class Enrollment implements RustOpaqueInterface {
   /// Expose public identifiers and restrict backup access to the review step.
   Uint8List accountId();
 
+  /// Confirm `cursor` with optional recovery `nickname`, returning false for duplicates or an error on failure.
+  /// Expose participant operations on the same opaque client session.
+  Future<bool> acknowledge({required String cursor, String? nickname});
+
   /// Return the current archive summary or a fixed error when closed.
   /// Expose public identifiers and restrict backup access to the review step.
   Future<ArchiveView> archiveStatus();
@@ -188,6 +192,13 @@ abstract class Enrollment implements RustOpaqueInterface {
   Future<ChatItem?> readMessage({
     required String journal,
     required String number,
+  });
+
+  /// Return retained direct acknowledgements among `cursors` for `account` or a public error.
+  /// Expose participant operations on the same opaque client session.
+  Future<List<String>> receipts({
+    required String account,
+    required List<String> cursors,
   });
 
   /// Queue a change hint for the active listener. Return success or a fixed failure.

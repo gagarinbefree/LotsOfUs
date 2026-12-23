@@ -775,9 +775,83 @@ class _ThreadState extends State<_Thread> with LiveArchive<_Thread> {
     watchArchive(widget.session, _updateThread);
   }
 
+  /// Cursors with reverse-direction acknowledgements on the loaded pages.
+  final _confirmed = <String>{};
+
+  /// Check one retained page of [items] without modifying delivery state on a lookup error.
+  Future<void> _receipts(List<ChatMessage> items) async {
+    final session = widget.session;
+    if (items.isEmpty || session is! ReceiptSession) return;
+    final keys = [for (final item in items) item.cursor];
+    try {
+      final confirmed = await (session as ReceiptSession).receipts(
+        widget.peer.accountId,
+        keys,
+      );
+      if (!mounted) return;
+      setState(() {
+        _confirmed.removeAll(keys);
+        _confirmed.addAll(confirmed);
+        _confirmed.retainAll(_rows.map((r) => r.cursor).toSet());
+      });
+    } on Object {
+      // A receipt lookup must never block local history.
+    }
+  }
+
+  /// Request deliberate confirmation of [item] and report only local persistence.
+  Future<void> _acknowledge(ChatMessage item) async {
+    if (_busy || _blocked || item.outgoing) return;
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Confirm receipt?'),
+        content: const Text(
+          'This sends a signed encrypted confirmation. It creates a permanent entry with a public timestamp and nickname.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Send confirmation'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || approved != true || _busy || _blocked) return;
+    setState(() => _busy = true);
+    try {
+      await (widget.session as ReceiptSession).acknowledge(
+        item.cursor,
+        nickname: _needsName ? _name.text : null,
+      );
+      if (mounted) setState(() => _confirmed.add(item.cursor));
+    } on Object catch (error) {
+      if (!mounted) return;
+      final nickname =
+          error is ArchiveException && error.code == 'INVALID_NICKNAME';
+      if (nickname) _needsName = true;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            nickname
+                ? 'Enter your nickname before confirming.'
+                : 'Confirmation unavailable. Check the contact and archive.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   /// Persist only incoming [items] from a page that reached the foreground.
   /// Ignore pages covered or disposed before the first frame.
   void _opened(List<ChatMessage> items) {
+    unawaited(_receipts(items));
     final session = widget.session;
     if (session is! ReadingSession) return;
     final cursors = [
@@ -1039,6 +1113,16 @@ class _ThreadState extends State<_Thread> with LiveArchive<_Thread> {
                                 card == null || _blocked || _busy
                                     ? null
                                     : _reply,
+                                confirmed: _confirmed.contains(
+                                  _rows[index].cursor,
+                                ),
+                                acknowledge:
+                                    widget.session is ReceiptSession &&
+                                        card != null &&
+                                        !_busy &&
+                                        !_blocked
+                                    ? _acknowledge
+                                    : null,
                               );
                             }
                             if (_readFailed) return _Retry(_older);
@@ -1130,7 +1214,16 @@ class _ThreadState extends State<_Thread> with LiveArchive<_Thread> {
 class _Bubble extends StatelessWidget {
   /// Display [item] and expose downloads only for a portable [session].
   /// Offer [reply] only when the composer accepts input for this peer.
-  const _Bubble(this.item, this.session, this.reply);
+  /// Reflect [confirmed] status and expose [acknowledge] only when local sending is permitted.
+  const _Bubble(
+    this.item,
+    this.session,
+    this.reply, {
+    required this.confirmed,
+    required this.acknowledge,
+  });
+  final bool confirmed;
+  final ValueChanged<ChatMessage>? acknowledge;
 
   /// Local draft insertion callback. Null for read-only conversations.
   final ValueChanged<ChatMessage>? reply;
@@ -1138,24 +1231,30 @@ class _Bubble extends StatelessWidget {
   /// Present explicit actions in [context]. Copy only after consent and report platform failures.
   Future<void> _actions(BuildContext context) async {
     final t = Strings.of(context);
-    final copy = await showModalBottomSheet<bool>(
+    final copy = await showModalBottomSheet<String>(
       context: context,
       builder: (ctx) => SafeArea(
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (acknowledge != null && !confirmed && !item.outgoing)
+                ListTile(
+                  leading: const Icon(Icons.done_all),
+                  title: const Text('Confirm receipt'),
+                  onTap: () => Navigator.pop(ctx, 'ack'),
+                ),
               if (reply != null)
                 ListTile(
                   leading: const Icon(Icons.reply),
                   title: Text(t.replyMessage),
-                  onTap: () => Navigator.pop(ctx, false),
+                  onTap: () => Navigator.pop(ctx, 'reply'),
                 ),
               ListTile(
                 leading: const Icon(Icons.copy),
                 title: Text(t.copyMessage),
                 subtitle: Text(t.clipboardWarning),
-                onTap: () => Navigator.pop(ctx, true),
+                onTap: () => Navigator.pop(ctx, 'copy'),
               ),
             ],
           ),
@@ -1163,7 +1262,11 @@ class _Bubble extends StatelessWidget {
       ),
     );
     if (copy == null || !context.mounted) return;
-    if (!copy) {
+    if (copy == 'ack') {
+      acknowledge?.call(item);
+      return;
+    }
+    if (copy == 'reply') {
       reply?.call(item);
       return;
     }
@@ -1237,7 +1340,9 @@ class _Bubble extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                out && session is NetworkMonitor
+                confirmed
+                    ? '${_when(context, item.timestamp)} • ${out ? 'Recipient acknowledged' : 'Confirmation saved'}'
+                    : out && session is NetworkMonitor
                     ? '${_when(context, item.timestamp)} • ${Strings.of(context).savedLocally}'
                     : _when(context, item.timestamp),
                 style: theme.textTheme.labelSmall?.copyWith(color: ink),

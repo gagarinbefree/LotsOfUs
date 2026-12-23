@@ -230,6 +230,20 @@ impl Session {
         text: &str,
         nickname: Option<&str>,
     ) -> Result<Message, MessageError> {
+        if super::receipts::digest(text).is_some() {
+            return Err(MessageError::Text);
+        }
+        self.append_message(card, text, nickname)
+    }
+
+    /// Append ordinary or control `text` for `card` using optional `nickname`.
+    /// Return the verified local row or propagate the exact send failure.
+    pub(super) fn append_message(
+        &mut self,
+        card: &str,
+        text: &str,
+        nickname: Option<&str>,
+    ) -> Result<Message, MessageError> {
         let to = contact(card)?;
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -333,10 +347,11 @@ pub(super) trait Source {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl Source for Session {
-    /// Return whether both endpoints of `row` are members of its validated group.
+    /// Return whether `row` is a group copy or a reserved receipt outside direct chat.
     fn grouped(&self, row: &Message) -> bool {
-        row.text.starts_with("lots:g1:")
-            && super::Group::parse(row, &hex(self.account_id())).is_some()
+        super::receipts::digest(&row.text).is_some()
+            || row.text.starts_with("lots:g1:")
+                && super::Group::parse(row, &hex(self.account_id())).is_some()
     }
     /// Read and reverify the explicitly saved public cards. Reject malformed local data.
     fn cards(&self) -> Result<BTreeMap<String, String>, MessageError> {

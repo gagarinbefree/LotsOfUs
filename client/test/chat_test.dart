@@ -288,8 +288,75 @@ final class _Quick extends _Inviting implements NetworkSession {
   }
 }
 
+/// Model reviewed receipt actions and a signed response from the other account.
+final class _Receipts extends _MonitoredChat implements ReceiptSession {
+  final confirmed = <String>[];
+  bool requiresNickname = false;
+
+  /// Record a manual [cursor] confirmation after any necessary [nickname] prompt.
+  @override
+  Future<bool> acknowledge(String cursor, {String? nickname}) async {
+    if (requiresNickname && nickname == null) {
+      throw const ArchiveException('INVALID_NICKNAME');
+    }
+    confirmed.add(cursor);
+    return true;
+  }
+
+  /// Return exactly one acknowledged item from [cursors] for this [account].
+  @override
+  Future<List<String>> receipts(String account, List<String> cursors) async => [
+    if (account == id && cursors.contains('21')) '21',
+    if (confirmed.contains('20') && cursors.contains('20')) '20',
+  ];
+}
+
 /// Register widget scenarios for consent, retry, paging and composing.
 void main() {
+  // Use tester to ensure a recovered account never auto-retries a failed receipt.
+  testWidgets('A recovered receipt needs a reviewed nickname', (tester) async {
+    final chat = _Receipts()
+      ..saved = true
+      ..requiresNickname = true;
+    await _start(tester, chat);
+    await _press(tester, 'Robin');
+    await _press(tester, 'entry 20');
+    await _press(tester, 'Confirm receipt');
+    await _press(tester, 'Send confirmation');
+    expect(find.text('Enter your nickname before confirming.'), findsOneWidget);
+    expect(chat.confirmed, isEmpty);
+    await tester.enterText(find.byType(TextField).first, '雪');
+    await tester.pump(const Duration(seconds: 5));
+    expect(chat.confirmed, isEmpty);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+  });
+
+  // Use tester to ensure browsing never sends a receipt and deliberate confirmation does.
+  testWidgets(
+    'Only an explicit action acknowledges an incoming direct message',
+    (tester) async {
+      final chat = _Receipts()
+        ..saved = true
+        ..latest = 21;
+      await _start(tester, chat);
+      await _press(tester, 'Robin');
+      expect(chat.confirmed, isEmpty);
+      expect(find.textContaining('Recipient acknowledged'), findsOneWidget);
+      await _press(tester, 'entry 20');
+      await _press(tester, 'Confirm receipt');
+      await _press(tester, 'Cancel');
+      expect(chat.confirmed, isEmpty);
+      await _press(tester, 'entry 20');
+      await _press(tester, 'Confirm receipt');
+      await _press(tester, 'Send confirmation');
+      expect(chat.confirmed, ['20']);
+      expect(find.textContaining('Confirmation saved'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+    },
+  );
+
   // Use tester to select one endpoint and verify a single, explicit dial.
   testWidgets('One QR invitation can save and connect without saving routes', (
     tester,

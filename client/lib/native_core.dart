@@ -102,6 +102,7 @@ final class _NativeSession
         DraftSession,
         SearchSession,
         ReadingSession,
+        ReceiptSession,
         RouteSession,
         NetworkRefresh,
         StartupSession,
@@ -355,6 +356,16 @@ final class _NativeSession
       limit: limit,
     ),
   )).map(_chat).toList();
+
+  /// Return the acknowledged subset of [cursors] for [account] or an archive error.
+  @override
+  Future<List<String>> receipts(String account, List<String> cursors) =>
+      _archive(_session.receipts(account: account, cursors: cursors));
+
+  /// Submit an explicit confirmation for [cursor] with optional [nickname] and return whether created.
+  @override
+  Future<bool> acknowledge(String cursor, {String? nickname}) =>
+      _archive(_session.acknowledge(cursor: cursor, nickname: nickname));
 
   /// Persist incoming [cursors] from [account] and complete or throw an archive error.
   @override
