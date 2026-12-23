@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'chat.dart';
@@ -32,6 +33,17 @@ class MessengerHome extends StatefulWidget {
 /// Retain the selected destination across layout and keyboard changes.
 class _MessengerHomeState extends State<MessengerHome> {
   int _index = 0;
+  final _navigation = FocusNode();
+
+  /// Release the desktop shortcut target on account exit.
+  @override
+  void dispose() {
+    _navigation.dispose();
+    super.dispose();
+  }
+
+  /// Keep text only for this account, with a separate value for each destination.
+  final _queries = <int, String>{};
 
   /// Keep the chats filter while visiting contacts or settings in this account.
   ChatFilter _filter = ChatFilter.all;
@@ -39,7 +51,7 @@ class _MessengerHomeState extends State<MessengerHome> {
   /// Select [index] and refresh counters when returning to the device.
   void _select(int index) {
     if (index == _index) return;
-    FocusManager.instance.primaryFocus?.unfocus();
+    _navigation.requestFocus();
     setState(() => _index = index);
     if (index == 2) widget.onSettings();
   }
@@ -67,53 +79,76 @@ class _MessengerHomeState extends State<MessengerHome> {
         ? widget.settings
         : ConversationsPage(
             key: ValueKey(_index),
+            previousQuery: _queries[_index],
+            onQuery: (query) {
+              if (query == null) {
+                _queries.remove(_index);
+              } else {
+                _queries[_index] = query;
+              }
+            },
             session: widget.session,
             view: _index == 0 ? PeerView.chats : PeerView.contacts,
             onNewChat: () => _select(1),
             filter: _filter,
             onFilter: (value) => setState(() => _filter = value),
           );
-    return Scaffold(
-      resizeToAvoidBottomInset: false,
-      body: rail
-          ? Row(
-              children: [
-                NavigationRail(
-                  extended: size.width >= 1100,
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.digit1, control: true): () =>
+            _select(0),
+        const SingleActivator(LogicalKeyboardKey.digit2, control: true): () =>
+            _select(1),
+        const SingleActivator(LogicalKeyboardKey.digit3, control: true): () =>
+            _select(2),
+      },
+      child: Focus(
+        focusNode: _navigation,
+        autofocus: true,
+        child: Scaffold(
+          resizeToAvoidBottomInset: false,
+          body: rail
+              ? Row(
+                  children: [
+                    NavigationRail(
+                      extended: size.width >= 1100,
+                      selectedIndex: _index,
+                      onDestinationSelected: _select,
+                      labelType: size.width >= 1100
+                          ? NavigationRailLabelType.none
+                          : NavigationRailLabelType.all,
+                      scrollable: true,
+                      destinations: [
+                        for (final item in items)
+                          NavigationRailDestination(
+                            icon: Icon(item.icon),
+                            selectedIcon: Icon(item.active),
+                            label: Text(item.label),
+                          ),
+                      ],
+                    ),
+                    const VerticalDivider(width: 1),
+                    Expanded(child: page),
+                  ],
+                )
+              : page,
+          bottomNavigationBar:
+              rail || MediaQuery.viewInsetsOf(context).bottom > 0
+              ? null
+              : NavigationBar(
                   selectedIndex: _index,
                   onDestinationSelected: _select,
-                  labelType: size.width >= 1100
-                      ? NavigationRailLabelType.none
-                      : NavigationRailLabelType.all,
-                  scrollable: true,
                   destinations: [
                     for (final item in items)
-                      NavigationRailDestination(
+                      NavigationDestination(
                         icon: Icon(item.icon),
                         selectedIcon: Icon(item.active),
-                        label: Text(item.label),
+                        label: item.label,
                       ),
                   ],
                 ),
-                const VerticalDivider(width: 1),
-                Expanded(child: page),
-              ],
-            )
-          : page,
-      bottomNavigationBar: rail || MediaQuery.viewInsetsOf(context).bottom > 0
-          ? null
-          : NavigationBar(
-              selectedIndex: _index,
-              onDestinationSelected: _select,
-              destinations: [
-                for (final item in items)
-                  NavigationDestination(
-                    icon: Icon(item.icon),
-                    selectedIcon: Icon(item.active),
-                    label: item.label,
-                  ),
-              ],
-            ),
+        ),
+      ),
     );
   }
 }

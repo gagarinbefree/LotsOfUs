@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.66.0. Independent chat and contact navigation
+
+- **Switching between lists.** Chats and Contacts keep separate search text and scroll positions during navigation on phones and larger screens. Use Ctrl+1 for Chats, Ctrl+2 for Contacts and Ctrl+3 for Settings. Close search to clear the current query. Search text stays in memory.
+- Messenger retains local tab state without reopening the archive or adding background queries. Contacts and Chats still use conversations.list through the public API.
+
 ## 0.65.0. Automatic history retrieval after recovery
 
 - **Recover history when saved.** After a successful phrase restore, select Recover history when saved and enter a verified peer address. Review it before saving. The new journal starts retrieval on a healthy archive. The address applies to this session only. Leave it off to remain offline.

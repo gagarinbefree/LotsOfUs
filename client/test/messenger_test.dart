@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lotsofus/client_api.dart';
 import 'package:lotsofus/design_system/theme.dart';
@@ -143,6 +144,67 @@ void main() {
     expect(find.text('Robin'), findsNothing);
     await _tap(tester, find.text('All'));
     expect(find.byType(ListTile), findsNWidgets(2));
+    expect(account.opens, 1);
+  });
+
+  // Use tester to switch tabs without losing the two local search editors.
+  testWidgets('Each tab keeps its own search until explicitly closed', (
+    tester,
+  ) async {
+    final account = _Account();
+    await _open(tester, account, 1120, Brightness.dark, 1);
+    await _tap(tester, find.byTooltip('Search'));
+    await tester.enterText(find.byType(TextField), '雪');
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Contacts'));
+    await _tap(tester, find.byTooltip('Search'));
+    await tester.enterText(find.byType(TextField), 'cccc');
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Chats'));
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller?.text,
+      '雪',
+    );
+    expect(find.text('Robin'), findsNothing);
+    await _tap(tester, find.byTooltip('Close search'));
+    await _tap(tester, find.text('Contacts'));
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller?.text,
+      'cccc',
+    );
+    await _tap(tester, find.text('Chats'));
+    expect(find.byType(TextField), findsNothing);
+    expect(account.opens, 1);
+  });
+
+  // Drive the same navigation model from tester with desktop keyboard shortcuts.
+  testWidgets('Control shortcuts switch between three destinations', (
+    tester,
+  ) async {
+    final account = _Account();
+    await _open(tester, account, 1120, Brightness.light, 1);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    try {
+      for (final key in [
+        LogicalKeyboardKey.digit2,
+        LogicalKeyboardKey.digit3,
+        LogicalKeyboardKey.digit1,
+      ]) {
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+        if (key == LogicalKeyboardKey.digit2) {
+          expect(find.textContaining('cccccccc'), findsOneWidget);
+        }
+        if (key == LogicalKeyboardKey.digit3) {
+          expect(find.text('Saved device'), findsOneWidget);
+        }
+        if (key == LogicalKeyboardKey.digit1) {
+          expect(find.text('雪花'), findsOneWidget);
+        }
+      }
+    } finally {
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    }
     expect(account.opens, 1);
   });
 

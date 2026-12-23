@@ -55,6 +55,7 @@ class ConversationsPage extends StatefulWidget {
   /// Load [view] through [session]. Call [onNewChat] to choose a saved contact.
   /// Use [scanInvitation] to override the native camera on supported hosts.
   /// Use [key] to scope transient search input to the current destination.
+  /// Restore [previousQuery] without opening the keyboard. Report edits through [onQuery].
   /// Apply [filter] and report changes through [onFilter] in the chats view.
   const ConversationsPage({
     required this.session,
@@ -63,8 +64,16 @@ class ConversationsPage extends StatefulWidget {
     this.onFilter,
     this.onNewChat,
     this.scanInvitation,
+    this.previousQuery,
+    this.onQuery,
     super.key,
   });
+
+  /// Null means search was closed in this destination.
+  final String? previousQuery;
+
+  /// Report edits or an explicit close to the owning tab.
+  final ValueChanged<String?>? onQuery;
 
   /// Optional camera adapter for hosts that provide their own scanner.
   final ScanInvitation? scanInvitation;
@@ -95,6 +104,21 @@ class _ConversationsState extends State<ConversationsPage>
   /// Current asynchronous read, replaced after edits and retries.
   late Future<List<ChatPeer>> _peers;
   String? _query;
+  final _editor = TextEditingController();
+
+  /// Store [query] for this tab, clearing it on an explicit search close.
+  void _edit(String? query) {
+    if (query == null) _editor.clear();
+    widget.onQuery?.call(query);
+    setState(() => _query = query);
+  }
+
+  /// Release the temporary search editor when leaving this tab.
+  @override
+  void dispose() {
+    _editor.dispose();
+    super.dispose();
+  }
 
   /// Return whether [peer] belongs to this view and matches the local search.
   /// Match copies of public fields without changing stored names or cards.
@@ -120,6 +144,8 @@ class _ConversationsState extends State<ConversationsPage>
   @override
   void initState() {
     super.initState();
+    _query = widget.previousQuery;
+    _editor.text = _query ?? '';
     _peers = widget.session.conversations();
     watchArchive(widget.session, _updatePeers);
   }
@@ -257,14 +283,15 @@ class _ConversationsState extends State<ConversationsPage>
         automaticallyImplyLeading: widget.session is! PortableSession,
         title: searching
             ? TextField(
-                autofocus: true,
+                controller: _editor,
+                autofocus: widget.previousQuery == null,
                 autocorrect: false,
                 enableSuggestions: false,
                 decoration: InputDecoration(
                   hintText: t.search,
                   border: InputBorder.none,
                 ),
-                onChanged: (value) => setState(() => _query = value),
+                onChanged: _edit,
               )
             : Text(
                 contacts ? t.addressBook : t.conversations,
@@ -275,7 +302,7 @@ class _ConversationsState extends State<ConversationsPage>
           if (widget.view != PeerView.all)
             IconButton(
               tooltip: searching ? t.closeSearch : t.search,
-              onPressed: () => setState(() => _query = searching ? null : ''),
+              onPressed: () => _edit(searching ? null : ''),
               icon: Icon(searching ? Icons.close : Icons.search),
             ),
           if (!searching) ...[
@@ -422,6 +449,7 @@ class _ConversationsState extends State<ConversationsPage>
       );
     }
     return ListView.separated(
+      key: PageStorageKey(widget.view),
       padding: const EdgeInsets.fromLTRB(8, 12, 8, 100),
       itemCount: peers.length,
       separatorBuilder: (_, _) => const Divider(indent: 76, height: 1),
