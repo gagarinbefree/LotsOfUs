@@ -1,6 +1,21 @@
 # LotsOfUs roadmap
 
-LotsOfUs 0.60.0 uses [Client API 1.23.0](docs/API.md). Browser sessions remain temporary.
+LotsOfUs 0.61.0 uses [Client API 1.23.0](docs/API.md). Browser sessions remain temporary.
+
+## Reliable connections and device privacy
+
+| Version | Scope | Acceptance check |
+|---|---|---|
+| 0.61.0, implemented | Automatic connections | Retry temporary startup errors without bypassing consent or restarting a stopped listener. |
+| 0.62.0 | Available peer exchange | Distinguish connected routes from untested saved addresses. Share only reviewed choices. |
+| 0.63.0 | Route selection | Prefer a working approved path on reconnect while keeping all approved alternatives. |
+| 0.64.0 | Offline outbox | Keep pending direct messages across restart without signing a second copy. |
+| 0.65.0 | Recovery | Start history retrieval on a healthy new archive with explicit route consent. |
+| 0.66.0 | Navigation | Improve chat and contact navigation on small and wide displays. |
+| 0.67.0 | Contact verification | Compare account fingerprints and check a scanned card against the expected contact. |
+| 0.68.0 | App lock | Require local authentication on supported devices before opening or resuming Messenger. |
+| 0.69.0 | Diagnostics | Export a reviewed report without account identifiers, addresses, text or keys. |
+| 0.70.0 | Beta qualification | Repeat full checks including Linux Docker and physical device tests. |
 
 ## From alpha to beta
 

@@ -1,6 +1,6 @@
 # LotsOfUs peer exchange v1
 
-The application 0.60.0 profile complements [block 0.2](CLIENTS.md) and [LOT v1](LOT.md). Peers exchange individual signed records unchanged. Keep local offsets, filenames, decryption keys and recovery words off the network.
+The application 0.61.0 profile complements [block 0.2](CLIENTS.md) and [LOT v1](LOT.md). Peers exchange individual signed records unchanged. Keep local offsets, filenames, decryption keys and recovery words off the network.
 
 ## Connection
 
@@ -19,7 +19,7 @@ The default listener uses TCP on 127.0.0.1. Explicitly select a reachable interf
 
 ## Circuit Relay v2
 
-The optional transport extension in application 0.60.0 preserves the v1 wire profile. Use libp2p Circuit Relay v2 (hop and stop), Identify and DCUtR. Start with a direct IPv4 TCP endpoint pinned to the relay PeerId. Reserve a circuit, then advertise the returned address to an intended peer privately. Use exactly one hop. For example, replace R and D with actual relay and destination PeerIds in `/ip4/127.0.0.1/tcp/4101/p2p/R/p2p-circuit/p2p/D`. Require a matching relay address and authenticated destination. Use Noise and Yamux over the circuit. Limit encoded addresses to 256 UTF-8 bytes.
+The optional transport extension in application 0.61.0 preserves the v1 wire profile. Use libp2p Circuit Relay v2 (hop and stop), Identify and DCUtR. Start with a direct IPv4 TCP endpoint pinned to the relay PeerId. Reserve a circuit, then advertise the returned address to an intended peer privately. Use exactly one hop. For example, replace R and D with actual relay and destination PeerIds in `/ip4/127.0.0.1/tcp/4101/p2p/R/p2p-circuit/p2p/D`. Require a matching relay address and authenticated destination. Use Noise and Yamux over the circuit. Limit encoded addresses to 256 UTF-8 bytes.
 
 The relay operator supplies a separately reachable TCP listener. Endpoints share observed address candidates with libp2p Identify and use Direct Connection Upgrade through Relay (DCUtR) to coordinate hole punching. Permit the existing circuit and a new direct connection to coexist during upgrade. A direct path may be unavailable. The underlying listener, explicit peers and message journal remain independent of relay availability. See [ADR 0020](adr/0020-circuits.md).
 

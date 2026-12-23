@@ -58,9 +58,61 @@ class _ArchivePanelState extends State<ArchivePanel> {
   BackgroundSync? _background;
   NetworkChanges? _changes;
 
+  Timer? _retry;
+  int _launchId = 0;
+  bool _failed = false;
+
+  /// Cancel scheduled startup and invalidate outstanding reads before manual actions.
+  void _cancelStartup() {
+    _launchId++;
+    _retry?.cancel();
+    _retry = null;
+    _failed = false;
+  }
+
+  /// Start approved peers for [id]. On a temporary failure retry [attempt] twice.
+  /// Complete after updating the listener status or scheduling a delayed retry.
+  Future<void> _startApproved(int id, int attempt) async {
+    final session = widget.session as BootstrapSession;
+    _retry = null;
+    try {
+      if (attempt > 0) {
+        final status = await widget.session.archiveStatus();
+        if (status.chain != 'verified' && status.chain != 'empty') return;
+        if ((await session.networkStatus()).running) {
+          if (mounted && id == _launchId) _running = true;
+          return;
+        }
+      }
+      final peers = await (session as StartupSession).startupPeers();
+      if (!mounted || id != _launchId || peers.isEmpty) return;
+      final snapshot = await session.bootstrap(
+        listen: null,
+        discover: false,
+        peers: peers,
+      );
+      if (mounted && id == _launchId) _running = snapshot.running;
+    } on Object catch (error) {
+      if (!mounted || id != _launchId) return;
+      if (error is ArchiveException &&
+          error.code == 'NETWORK_UNAVAILABLE' &&
+          attempt < 2) {
+        _retry = Timer(
+          Duration(seconds: 2 << attempt),
+          () => unawaited(_startApproved(id, attempt + 1)),
+        );
+      } else {
+        _failed = true;
+      }
+    } finally {
+      if (mounted && id == _launchId && attempt > 0) setState(() {});
+    }
+  }
+
   /// Cancel the Android service before releasing the owning panel.
   @override
   void dispose() {
+    _cancelStartup();
     _changes?.dispose();
     _background?.dispose();
     super.dispose();
@@ -91,6 +143,7 @@ class _ArchivePanelState extends State<ArchivePanel> {
   /// Only [launch] permits one previously authorized bootstrap on fresh attachment.
   Future<void> _scan({bool launch = false}) async {
     final session = widget.session;
+    _cancelStartup();
     if (!_loading) setState(() => _loading = true);
     ArchiveSnapshot? result;
     var busy = false;
@@ -118,14 +171,7 @@ class _ArchivePanelState extends State<ArchivePanel> {
           session is StartupSession &&
           session is BootstrapSession &&
           (result.chain == 'empty' || result.chain == 'verified')) {
-        final peers = await (session as StartupSession).startupPeers();
-        if (mounted && peers.isNotEmpty) {
-          _running = (await (session as BootstrapSession).bootstrap(
-            listen: null,
-            discover: false,
-            peers: peers,
-          )).running;
-        }
+        await _startApproved(_launchId, 0);
       }
     } on Object catch (error) {
       busy = error is ArchiveException && error.code == 'ARCHIVE_BUSY';
@@ -176,6 +222,7 @@ class _ArchivePanelState extends State<ArchivePanel> {
   /// Start the guided retrieval screen for the current attachment. Complete
   /// after refreshing the local listener and archive without closing either.
   Future<void> _retrieve() async {
+    _cancelStartup();
     final session = widget.session;
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
@@ -192,6 +239,7 @@ class _ArchivePanelState extends State<ArchivePanel> {
 
   /// Open listener settings for [session] and finish after refreshing the archive card.
   Future<void> _network(NetworkSession session) async {
+    _cancelStartup();
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => NetworkPage(session: session, background: _background),
@@ -267,6 +315,12 @@ class _ArchivePanelState extends State<ArchivePanel> {
                   label: Text(text.conversations),
                 ),
               ],
+              if (_retry != null)
+                const Text('Retrying automatic connection...'),
+              if (_failed)
+                const Text(
+                  'Automatic connection failed. Open Peer network to retry.',
+                ),
               if (report != null && widget.session is NetworkSession)
                 OutlinedButton.icon(
                   onPressed: () => _network(widget.session as NetworkSession),

@@ -21,6 +21,8 @@ final class _Session extends Fake
   @override
   Future<List<String>> startupPeers() async => approved;
 
+  int failures = 0;
+  int starts = 0;
   bool online = true;
   int attempt = 0;
 
@@ -32,6 +34,8 @@ final class _Session extends Fake
     required bool discover,
     required List<String> peers,
   }) async {
+    starts++;
+    if (failures-- > 0) throw const ArchiveException('NETWORK_UNAVAILABLE');
     expect(listen, isNull);
     expect(discover, isFalse);
     if (peers.single != 'source') {
@@ -172,6 +176,63 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(session.online, state == 'empty' || state == 'verified');
+    }
+  });
+
+  // Advance tester through transient failures, revoked consent and a manual rescan.
+  testWidgets('Approved startup retries only while consent remains', (
+    tester,
+  ) async {
+    for (final outcome in [
+      'ready',
+      'revoked',
+      'manual',
+      'exhausted',
+      'disposed',
+      'changed',
+      'started',
+    ]) {
+      final session = _Session()
+        ..online = false
+        ..state = 'verified'
+        ..approved = ['source']
+        ..failures = outcome == 'exhausted' ? 3 : 1;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: const [Strings.delegate],
+          home: Scaffold(
+            body: ArchivePanel(
+              key: UniqueKey(),
+              session: session,
+              root: 'test-root',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(session.starts, 1);
+      expect(find.text('Retrying automatic connection...'), findsOneWidget);
+      if (outcome == 'revoked') session.approved = [];
+      if (outcome == 'manual') await tester.tap(find.text('Rescan'));
+      if (outcome == 'disposed') await tester.pumpWidget(const SizedBox());
+      if (outcome == 'changed') session.state = 'gap';
+      if (outcome == 'started') session.online = true;
+      for (final wait in [2, 4, 8]) {
+        await tester.pump(Duration(seconds: wait));
+        await tester.pump();
+      }
+      expect(session.starts, switch (outcome) {
+        'ready' => 2,
+        'exhausted' => 3,
+        _ => 1,
+      });
+      expect(session.online, outcome == 'ready' || outcome == 'started');
+      if (outcome == 'exhausted') {
+        expect(
+          find.text('Automatic connection failed. Open Peer network to retry.'),
+          findsOneWidget,
+        );
+      }
     }
   });
 

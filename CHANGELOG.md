@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.61.0. Resilient automatic connections
+
+- **When a launch starts offline.** If the approved listener cannot start temporarily, Messenger retries after two seconds and again four seconds later. Open Peer network to take manual control. No listener starts by default.
+- On a transient NETWORK_UNAVAILABLE during approved startup, recheck archive health, listener state and network.startupPeers before network.bootstrap. Rescan, manual network control, recovery and logout cancel pending attempts.
+
 ## 0.60.0. Public beta preparation
 
 - **Testing the beta candidate.** Follow the [beta checklist](docs/BETA.md) with disposable accounts. Confirm the package hashes, test recovery into an empty archive and check which data stays local. Avoid sensitive conversations. Physical power consumption and public NAT reachability need separate evaluation.
