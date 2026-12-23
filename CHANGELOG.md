@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.65.0. Automatic history retrieval after recovery
+
+- **Recover history when saved.** After a successful phrase restore, select Recover history when saved and enter a verified peer address. Review it before saving. The new journal starts retrieval on a healthy archive. The address applies to this session only. Leave it off to remain offline.
+- Bind one-time recovery consent to both identifiers from account.restore. After device resume compare both IDs before archive.open and network.bootstrap. Do not copy the recovery source into saved peers or startup consent.
+
 ## 0.64.0. Persistent direct outbox
 
 - **Outbox.** In a direct conversation open Outbox for retained sends without a matching acknowledgement. Check connection requests synchronization on an existing listener. The original signed messages survive restart until local history expires. An absent acknowledgement does not imply failed delivery.

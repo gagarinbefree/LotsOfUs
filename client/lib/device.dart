@@ -8,7 +8,13 @@ import 'l10n/generated/strings.dart';
 import 'session.dart';
 
 /// Supply onboarding with a destination and a callback for verified writes.
-typedef SaveTarget = ({String slot, VoidCallback reload});
+typedef SaveTarget = ({
+  String slot,
+  void Function(RecoverySource? source) reload,
+});
+
+/// Scope a reviewed address to a specific recovered account and fresh journal.
+typedef RecoverySource = ({String account, String journal, String address});
 
 /// Read one protected device before offering enrollment. No secret reaches this screen.
 class DeviceHome extends StatefulWidget {
@@ -44,6 +50,9 @@ class _DeviceHomeState extends State<DeviceHome> {
   /// Current reopened device, if any.
   AccountSession? _session;
 
+  /// One-session consent, discarded on the next credential read.
+  String? _source;
+
   /// Block duplicate operations while the OS store is busy.
   bool _busy = true;
 
@@ -68,7 +77,8 @@ class _DeviceHomeState extends State<DeviceHome> {
   }
 
   /// Read storage and finish with onboarding, an active device or an explicit error.
-  Future<void> _open() async {
+  /// Only use [source] if both identifiers match the reopened device.
+  Future<void> _open([RecoverySource? source]) async {
     setState(() {
       _busy = true;
       _failed = false;
@@ -80,6 +90,13 @@ class _DeviceHomeState extends State<DeviceHome> {
         return;
       }
       setState(() {
+        _source =
+            source != null &&
+                current != null &&
+                current.accountId == source.account &&
+                current.journalId == source.journal
+            ? source.address
+            : null;
         _session = current;
         _busy = false;
       });
@@ -149,6 +166,7 @@ class _DeviceHomeState extends State<DeviceHome> {
       return ArchivePanel(
         session: device,
         root: widget.archiveRoot,
+        recoverySource: _source,
         settings: (panel) => _settings(context, device, panel),
       );
     }
@@ -233,7 +251,16 @@ class _DeviceHomeState extends State<DeviceHome> {
 /// Explicit consent to local key storage after registration or recovery.
 class RememberDevice extends StatefulWidget {
   /// Offer to persist [device] at [target]. Use [key] to identify this action.
-  const RememberDevice({required this.device, required this.target, super.key});
+  /// Offer a session-only history source when [recovered] is true.
+  const RememberDevice({
+    required this.device,
+    required this.target,
+    this.recovered = false,
+    super.key,
+  });
+
+  /// Only phrase recovery may request a history source.
+  final bool recovered;
 
   /// Public handle for the current confirmed account.
   final AccountSession device;
@@ -254,10 +281,47 @@ class _RememberDeviceState extends State<RememberDevice> {
   /// Show a fixed message when the OS rejects the operation.
   bool _failed = false;
 
+  bool _recover = false;
+  String _address = '';
+
   /// Store [device] under [target] and finish by reopening the verified saved identity.
   Future<void> _save(DeviceSession device, SaveTarget target) async {
     if (_busy) return;
     setState(() => _busy = true);
+    RecoverySource? source;
+    if (_recover) {
+      final address = _address.trim();
+      final allow = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          scrollable: true,
+          title: const Text('Start history recovery?'),
+          content: Text(
+            'Verify this peer before connecting. It can observe your address and request encrypted history. This session retries until stopped. The route will not be saved.\n\n$address',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Save and recover'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted) return;
+      if (allow != true) {
+        setState(() => _busy = false);
+        return;
+      }
+      source = (
+        account: device.accountId,
+        journal: device.journalId,
+        address: address,
+      );
+    }
     var saved = false;
     try {
       saved = await device.rememberDevice(target.slot);
@@ -267,7 +331,7 @@ class _RememberDeviceState extends State<RememberDevice> {
     if (!mounted) return;
     if (saved) {
       Navigator.of(context).popUntil((route) => route.isFirst);
-      target.reload();
+      target.reload(source);
     } else {
       setState(() {
         _busy = false;
@@ -287,6 +351,28 @@ class _RememberDeviceState extends State<RememberDevice> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(text.rememberInfo),
+        if (widget.recovered)
+          CheckboxListTile(
+            title: const Text('Recover history when saved'),
+            value: _recover,
+            onChanged: _busy
+                ? null
+                : (value) => setState(() {
+                    _recover = value == true;
+                    _address = '';
+                  }),
+          ),
+        if (_recover)
+          TextField(
+            enabled: !_busy,
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: const InputDecoration(
+              labelText: 'Trusted peer address',
+              hintText: 'Include the peer ID',
+            ),
+            onChanged: (value) => setState(() => _address = value),
+          ),
         const SizedBox(height: 12),
         if (_failed)
           Text(
@@ -294,7 +380,9 @@ class _RememberDeviceState extends State<RememberDevice> {
             style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
         FilledButton.icon(
-          onPressed: _busy ? null : () => _save(device, target),
+          onPressed: _busy || (_recover && _address.trim().isEmpty)
+              ? null
+              : () => _save(device, target),
           icon: const Icon(Icons.lock_outline),
           label: Text(text.remember),
         ),

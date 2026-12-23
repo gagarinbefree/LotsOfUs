@@ -236,6 +236,41 @@ void main() {
     }
   });
 
+  // Use tester to ensure a one-time source overrides legacy pins only for this recovery.
+  testWidgets('Approved recovery starts once on a safe archive', (
+    tester,
+  ) async {
+    for (final state in ['empty', 'gap', 'verified']) {
+      final session = _Session()
+        ..online = false
+        ..state = state
+        ..approved = ['invalid'];
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: const [Strings.delegate],
+          home: Scaffold(
+            body: ArchivePanel(
+              key: UniqueKey(),
+              session: session,
+              root: 'test-root',
+              recoverySource: 'source',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(session.online, state != 'gap');
+      if (state == 'gap') {
+        session.state = 'verified';
+        await tester.tap(find.text('Rescan'));
+        await tester.pumpAndSettle();
+        expect(session.starts, 0);
+      } else {
+        expect(session.starts, 1);
+      }
+    }
+  });
+
   // Use tester to retry a busy archive and exercise the distinct warning states.
   testWidgets('Retry and recheck never expose private paths', (tester) async {
     final session = _Session();

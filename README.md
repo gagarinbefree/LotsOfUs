@@ -1,4 +1,4 @@
-# LotsOfUs 0.64.0
+# LotsOfUs 0.65.0
 
 [![Test and build LotsOfUs](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml)
 
@@ -20,7 +20,7 @@ Use a disposable test account. Open the link online, wait for the first download
 
 ### Native Messenger
 
-Messenger 0.64.0 opens saved accounts in **Chats**. Use **Contacts** for public cards and **Settings** for network and archive controls. **Launch is offline by default. History recovery requires a separate action.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
+Messenger 0.65.0 opens saved accounts in **Chats**. Use **Contacts** for public cards and **Settings** for network and archive controls. **Launch is offline by default. History recovery requires a trusted source and consent.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
 
 **Network statistics.** Open Peer network after starting a listener, or use the recovery screen. Choose Network statistics to inspect waiting peers, retries, traffic and the last completed comparison. Counters reset on stop. One successful comparison cannot establish global completeness or delivery.
 
@@ -100,9 +100,11 @@ Messenger 0.64.0 opens saved accounts in **Chats**. Use **Contacts** for public 
 
 **Outbox.** In a direct conversation open Outbox for retained sends without a matching acknowledgement. Check connection requests synchronization on an existing listener. The original signed messages survive restart until local history expires. An absent acknowledgement does not imply failed delivery.
 
+**Recover history when saved.** After a successful phrase restore, select Recover history when saved and enter a verified peer address. Review it before saving. The new journal starts retrieval on a healthy archive. The address applies to this session only. Leave it off to remain offline.
+
 **Large archives.** On Android and Windows, opening a local archive checks one record at a time. This reduces temporary memory use, especially with large files from older versions. The first scan still verifies every signature. Larger histories take more time and memory to index. Your history setting stays the same.
 
-**Upgrading.** You can reopen saved devices from 0.9.0 through 0.63.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
+**Upgrading.** You can reopen saved devices from 0.9.0 through 0.64.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
 
 ### When a connection stalls
 
@@ -175,7 +177,7 @@ Anyone with those words can use your account and read surviving messages. A PIN 
 2. Enter the words with spaces between them. The field masks them by default. Switching away from the app clears the field. Check the word counter and select **Restore**.
 3. Compare the **Public account ID** with the one from registration. It should match. The **Device journal ID** should be different. Each restoration creates an independent signing key and starts a fresh journal.
 
-A rejected phrase leaves you on the form with an empty field. A different valid phrase opens a different account. The app cannot determine which account you intended. Restoring the identity works offline. Downloading history is a separate step. The phrase restores access to available records but cannot recreate missing data. To retrieve surviving history, save the new device and connect to a peer holding those records.
+A rejected phrase leaves you on the form with an empty field. A different valid phrase opens a different account. The app cannot determine which account you intended. Restoring the identity works offline. Choose an optional trusted source when saving or retrieve history later in Settings. The phrase restores access to available records but cannot recreate missing data. To retrieve surviving history, save the new device and connect to a peer holding those records.
 
 ### Remember or forget a device
 
@@ -197,7 +199,7 @@ Open **Settings** and find **Local archive** under **Saved device**. Messenger u
 
 ### After a crash or a full disk
 
-Messenger 0.64.0 prepares each native archive update in a temporary file before replacing the active part. A failure during preparation leaves the previous part available. A successful write means the message was saved locally. Delivery still requires a network path.
+Messenger 0.65.0 prepares each native archive update in a temporary file before replacing the active part. A failure during preparation leaves the previous part available. A successful write means the message was saved locally. Delivery still requires a network path.
 
 1. Free space outside the archive. Keep the saved device, encrypted files and recovery backup. Avoid reinstalling or choosing **Forget this device** while a send is pending.
 2. Restart Messenger or reopen the archive. A saved device can replay the exact encrypted message it reserved before the interruption. Check the conversation before sending again.
@@ -279,6 +281,8 @@ cd LotsOfUs
 ```
 
 ### Client API 1.23.0
+
+Bind one-time recovery consent to both identifiers from account.restore. After device resume compare both IDs before archive.open and network.bootstrap. Do not copy the recovery source into saved peers or startup consent.
 
 Rebuild each outbox page from messages.list and messages.receipts. network.refresh hints at an existing listener. Never repeat messages.send on a timeout. No duplicate queue file, background grant or disk index is needed.
 

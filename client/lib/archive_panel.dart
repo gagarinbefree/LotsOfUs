@@ -17,14 +17,19 @@ import 'l10n/generated/strings.dart';
 
 /// Show public archive counters separately from the active signing journal.
 class ArchivePanel extends StatefulWidget {
+  /// Start optional [recoverySource] only on a fresh and healthy archive.
   /// Attach [session] at [root] or the app support directory. Use [settings] to
   /// wrap the panel for saved accounts. Identify this archive owner by [key].
   const ArchivePanel({
     required this.session,
     this.root,
     this.settings,
+    this.recoverySource,
     super.key,
   });
+
+  /// Optional [recoverySource] reviewed for this restored journal. Never saved as a startup pin.
+  final String? recoverySource;
 
   /// Wrap the card in a device page without replacing this state on tab changes.
   final Widget Function(Widget panel)? settings;
@@ -84,7 +89,10 @@ class _ArchivePanelState extends State<ArchivePanel> {
           return;
         }
       }
-      final peers = await (session as StartupSession).startupPeers();
+      final source = widget.recoverySource;
+      final peers = source == null
+          ? await (session as StartupSession).startupPeers()
+          : [source];
       if (!mounted || id != _launchId || peers.isEmpty) return;
       final snapshot = await session.bootstrap(
         listen: null,
@@ -168,7 +176,7 @@ class _ArchivePanelState extends State<ArchivePanel> {
       }
       if (mounted &&
           launch &&
-          session is StartupSession &&
+          (session is StartupSession || widget.recoverySource != null) &&
           session is BootstrapSession &&
           (result.chain == 'empty' || result.chain == 'verified')) {
         await _startApproved(_launchId, 0);

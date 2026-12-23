@@ -231,7 +231,11 @@ class _RecoveryState extends State<RecoveryPage> with WidgetsBindingObserver {
                     if (session == null)
                       Text(text.temporary)
                     else
-                      RememberDevice(device: session, target: widget.target),
+                      RememberDevice(
+                        device: session,
+                        target: widget.target,
+                        recovered: true,
+                      ),
                     if (session != null) ...[
                       const SizedBox(height: 12),
                       TextButton(

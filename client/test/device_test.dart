@@ -94,6 +94,27 @@ Future<void> _tap(WidgetTester tester, String label) async {
 
 /// Exercise consent, startup, error handling and disposal with fake storage.
 void main() {
+  // Use tester to review an optional route without persisting it in the credential slot.
+  testWidgets('Recovery networking needs separate consent', (tester) async {
+    final core = _Core();
+    await tester.pumpWidget(MainApp(validator: core, storage: core));
+    await tester.pumpAndSettle();
+    await _tap(tester, 'Restore account');
+    await tester.enterText(find.byType(TextField), 'test ' * 24);
+    await tester.pumpAndSettle();
+    await _tap(tester, 'Restore');
+    await _tap(tester, 'Recover history when saved');
+    await tester.enterText(find.byType(TextField), 'source');
+    await tester.pumpAndSettle();
+    await _tap(tester, 'Remember this device');
+    expect(find.text('Start history recovery?'), findsOneWidget);
+    await _tap(tester, 'Cancel');
+    expect(core.saved, isFalse);
+    await _tap(tester, 'Remember this device');
+    await _tap(tester, 'Save and recover');
+    expect(core.saved, isTrue);
+  });
+
   // Use tester to recover, opt in, restart, cancel forgetting and confirm it later.
   testWidgets('Only explicit consent persists a device', (tester) async {
     final core = _Core();
