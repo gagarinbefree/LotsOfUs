@@ -7,6 +7,7 @@ class _Auth implements LockPort {
   bool enabled = true;
   bool allow = false;
   bool broken = false;
+  VoidCallback? beforeResult;
   int checks = 0;
 
   /// Return the stored choice or fail without exposing a sensitive value.
@@ -27,6 +28,7 @@ class _Auth implements LockPort {
   @override
   Future<bool> authenticate() async {
     checks++;
+    beforeResult?.call();
     return allow;
   }
 }
@@ -87,6 +89,59 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Device contents', skipOffstage: false), findsNothing);
     expect(find.text('Unlock'), findsOneWidget);
+  });
+
+  // Deliver success to tester while the OS dialog still owns focus.
+  testWidgets('PIN result waits for focus before enabling and unlocking', (
+    tester,
+  ) async {
+    final auth = _Auth()
+      ..enabled = false
+      ..allow = true
+      ..beforeResult = () => tester.binding.handleAppLifecycleStateChanged(
+        AppLifecycleState.inactive,
+      );
+    await _open(tester, auth);
+    await tester.tap(find.text('App lock'));
+    await tester.pump();
+    expect(auth.enabled, isFalse);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(auth.enabled, isTrue);
+    await _tap(tester, 'Lock now');
+    await tester.tap(find.text('Unlock'));
+    await tester.pump();
+    expect(find.text('Device contents'), findsNothing);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('Device contents'), findsOneWidget);
+    expect(auth.checks, 2);
+  });
+
+  // Exercise expiry and background cancellation using tester lifecycle events.
+  testWidgets('Late focus or a hidden app invalidates the PIN result', (
+    tester,
+  ) async {
+    final auth = _Auth()
+      ..allow = true
+      ..beforeResult = () => tester.binding.handleAppLifecycleStateChanged(
+        AppLifecycleState.inactive,
+      );
+    await _open(tester, auth);
+    for (final hide in [true, false]) {
+      await tester.tap(find.text('Unlock'));
+      await tester.pump();
+      if (hide) {
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      } else {
+        await tester.pump(const Duration(seconds: 5));
+      }
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text('Device contents', skipOffstage: false), findsNothing);
+      expect(find.text('Unlock'), findsOneWidget);
+    }
+    expect(auth.checks, 2);
   });
 
   // Exercise explicit opt-in and rejected changes with tester.

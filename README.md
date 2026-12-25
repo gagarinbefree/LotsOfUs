@@ -1,4 +1,4 @@
-# LotsOfUs 0.69.0
+# LotsOfUs 0.69.1
 
 [![Test and build LotsOfUs](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml)
 
@@ -20,7 +20,7 @@ Use a disposable test account. Open the link online, wait for the first download
 
 ### Native Messenger
 
-Messenger 0.69.0 opens saved accounts in **Chats**. Use **Contacts** for public cards and **Settings** for network and archive controls. **Launch is offline by default. History recovery requires a trusted source and consent.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
+Messenger 0.69.1 opens saved accounts in **Chats**. Use **Contacts** for public cards and **Settings** for network and archive controls. **Launch is offline by default. History recovery requires a trusted source and consent.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
 
 **Network statistics.** Open Peer network after starting a listener, or use the recovery screen. Choose Network statistics to inspect waiting peers, retries, traffic and the last completed comparison. Counters reset on stop. One successful comparison cannot establish global completeness or delivery.
 
@@ -106,13 +106,13 @@ Messenger 0.69.0 opens saved accounts in **Chats**. Use **Contacts** for public 
 
 **Verify contact.** Tap the shield in a native direct chat to compare the entire account fingerprint. Scan the other person's invitation on Android or paste it on desktop. Use an independent trusted channel. A matching account cannot prove who controls the device.
 
-**App lock.** In Settings enable App lock with your device PIN or biometrics where available. Lock now covers all routes. A cold start or return after hiding or pausing the app requires local verification. Optional background synchronization continues. Keep recovery words offline before enabling.
+**App lock.** In Settings enable App lock with your device PIN or biometrics where available. Wait for the prompt to close and check that **Lock now** appears. If you enabled this option in an earlier version, check the switch again after upgrading. A failed attempt leaves the previous setting unchanged. Lock now covers all routes. A cold start or return after hiding or pausing the app requires local verification. Optional background synchronization continues. Keep recovery words offline before enabling.
 
 **Export diagnostics.** In Network statistics select Export diagnostics. Review the frozen report before copying. It omits addresses, IDs, timestamps, keys and message text. Counts can still reveal activity patterns. The clipboard may be visible to other apps.
 
 **Large archives.** On Android and Windows, opening a local archive checks one record at a time. This reduces temporary memory use, especially with large files from older versions. The first scan still verifies every signature. Larger histories take more time and memory to index. Your history setting stays the same.
 
-**Upgrading.** You can reopen saved devices from 0.9.0 through 0.68.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
+**Upgrading.** You can reopen saved devices from 0.9.0 through 0.69.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
 
 ### When a connection stalls
 
@@ -207,7 +207,7 @@ Open **Settings** and find **Local archive** under **Saved device**. Messenger u
 
 ### After a crash or a full disk
 
-Messenger 0.69.0 prepares each native archive update in a temporary file before replacing the active part. A failure during preparation leaves the previous part available. A successful write means the message was saved locally. Delivery still requires a network path.
+Messenger 0.69.1 prepares each native archive update in a temporary file before replacing the active part. A failure during preparation leaves the previous part available. A successful write means the message was saved locally. Delivery still requires a network path.
 
 1. Free space outside the archive. Keep the saved device, encrypted files and recovery backup. Avoid reinstalling or choosing **Forget this device** while a send is pending.
 2. Restart Messenger or reopen the archive. A saved device can replay the exact encrypted message it reserved before the interruption. Check the conversation before sending again.

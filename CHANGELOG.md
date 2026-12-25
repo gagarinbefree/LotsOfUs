@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.69.1. System verification after a focus change
+
+- Wait for Flutter to regain focus if a successful system challenge completes while the window is inactive. Discard the result if the app hides, pauses, detaches or takes longer than three seconds to resume.
+- Check **App lock** in Settings after upgrading. An earlier failed attempt may have left the switch off. No account, archive, API or protocol migration is needed.
+
 ## 0.69.0. Private network diagnostics
 
 - **Export diagnostics.** In Network statistics select Export diagnostics. Review the frozen report before copying. It omits addresses, IDs, timestamps, keys and message text. Counts can still reveal activity patterns. The clipboard may be visible to other apps.

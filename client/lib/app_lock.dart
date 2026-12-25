@@ -37,6 +37,7 @@ class _AppLockState extends State<AppLock> with WidgetsBindingObserver {
   bool _created = false;
   bool _busy = false;
   bool _failed = false;
+  Completer<bool>? _focusReturn;
 
   /// Observe lifecycle events before the first protected lookup.
   @override
@@ -49,6 +50,7 @@ class _AppLockState extends State<AppLock> with WidgetsBindingObserver {
   /// Stop lifecycle observation before removing the protected tree.
   @override
   void dispose() {
+    _resolveFocus(false);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -73,10 +75,39 @@ class _AppLockState extends State<AppLock> with WidgetsBindingObserver {
   /// Hide the navigator when [state] leaves the foreground. Preserve drafts and active sync.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.inactive) {
+      _resolveFocus(state == AppLifecycleState.resumed);
+    }
     if (state == AppLifecycleState.hidden ||
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
       _lock();
+    }
+  }
+
+  /// Finish a pending system prompt handoff once. Only [resumed] allows access.
+  void _resolveFocus(bool resumed) {
+    final pending = _focusReturn;
+    _focusReturn = null;
+    pending?.complete(resumed);
+  }
+
+  /// Return whether a successful system challenge can be used in the foreground.
+  /// A native dialog may still own focus when its result reaches Flutter.
+  /// Reject background results and expire a pending handoff after three seconds.
+  Future<bool> _waitForFocus() async {
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state != AppLifecycleState.inactive) {
+      return state == AppLifecycleState.resumed;
+    }
+    final pending = _focusReturn = Completer<bool>();
+    try {
+      return await pending.future.timeout(
+        const Duration(seconds: 3),
+        onTimeout: () => false,
+      );
+    } finally {
+      _focusReturn = null;
     }
   }
 
@@ -98,7 +129,9 @@ class _AppLockState extends State<AppLock> with WidgetsBindingObserver {
     try {
       final ok = await widget.port.authenticate();
       if (!mounted) return;
-      if (!ok ||
+      final accepted = ok && await _waitForFocus();
+      if (!mounted) return;
+      if (!accepted ||
           WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
         _failed = true;
         return;
