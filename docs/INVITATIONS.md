@@ -34,4 +34,6 @@ A separate model compares a strict deadline against two sample clocks. At the sa
 
 These observations apply to the existing public format. Repeat them against the chosen profile before release, including a different account that must be refused.
 
+[ADR 0036](adr/0036-invitations.md) selects recipient-bound encryption and deliberately allows reuse by the same account.
+
 The [roadmap](../ROADMAP.md) tracks the alternatives and decision. The [existing invitation format](CLIENTS.md) remains available.

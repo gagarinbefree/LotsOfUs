@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.74.0. Invitation design decision
+
+- **Invitation privacy.** Public invitations still work. The planned private option will require the recipient's verified card and will carry no network addresses. It will remain reusable by devices of that account.
+- [ADR 0036](docs/adr/0036-invitations.md) selects account-bound encryption for private contact exchange. No global single-use promise, expiry, activity budget or change to replication is part of the decision.
+
 ## 0.73.0. Offline invitation behavior
 
 - **Offline invitations.** Two devices restored from the same words can read the same ordinary invitation independently. Scanning on one device never consumes a code on another. Contact lists stay local.

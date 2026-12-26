@@ -1,6 +1,6 @@
 # LotsOfUs roadmap
 
-LotsOfUs 0.73.0 uses [Client API 1.23.0](docs/API.md). Browser sessions remain temporary.
+LotsOfUs 0.74.0 uses [Client API 1.23.0](docs/API.md). Browser sessions remain temporary.
 
 ## Limited invitations (0.71.0 to 0.80.0)
 
@@ -13,7 +13,7 @@ Registration and recovery remain free. A contact invitation must never silently 
 | 0.71.0, implemented | Define the problem | Distinguish unwanted contact invitations, copied codes and archive flooding. State which cases the proposal addresses. |
 | 0.72.0, implemented | Compare limits | Evaluate recipient binding, expiry and local reuse detection. Identify who verifies each limit and which information it exposes. |
 | 0.73.0, implemented | Offline behavior | Test the same invitation on disconnected devices, after recovery and with mismatched clocks. Document where a global single-use guarantee is impossible. |
-| 0.74.0 | Design review | Record the selected semantics, failure modes and compatibility in an ADR. Defer implementation if the promised limits cannot be enforced. |
+| 0.74.0, implemented | Design review | Record the selected semantics, failure modes and compatibility in an ADR. Defer implementation if the promised limits cannot be enforced. |
 | 0.75.0 | Independent clients | Specify the proposed format and compatibility rules. Add accepted and rejected examples and bidirectional tests in a second language. |
 | 0.76.0 | Core and public API | Test creation, preview and acceptance through the public API. A failed or cancelled preview must leave contacts and network settings unchanged. |
 | 0.77.0 | Messenger | Show the scope of each invitation before sharing or accepting it. Check QR and pasted text against the same rules. |
@@ -21,7 +21,7 @@ Registration and recovery remain free. A contact invitation must never silently 
 | 0.79.0 | Adverse conditions | Exercise copied invitations and network partitions in Linux Docker. Verify that archive replication and catch-up still work. |
 | 0.80.0 | Release review | Repeat interoperability, privacy and upgrade checks. Document verified guarantees and outstanding risks before enabling the feature. |
 
-Stages from 0.75.0 depend on the design review. Follow the [quality gates](QUALITY.md) at each stage. No software or protocol change takes effect through this plan.
+[ADR 0036](docs/adr/0036-invitations.md) records the design review for the remaining stages. Follow the [quality gates](QUALITY.md) at each stage. No software or protocol change takes effect through this plan.
 
 ### Future spam protection work
 
