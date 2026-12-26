@@ -5,6 +5,8 @@
 mod envelope;
 /// Account recovery and device authorization.
 mod identity;
+/// Private, reusable recipient-bound contact invitations.
+mod invitation;
 /// Shared storage contracts and disk adapters.
 mod storage;
 /// Paginated archive replication independent of the network transport.

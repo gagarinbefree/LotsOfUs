@@ -9,6 +9,28 @@ const bytes = Buffer.from('Привет!');
 const alice = await account(0);
 const bob = await account(255);
 
+// Exercise both private invitation codecs with disposable accounts and public reference bytes.
+test('Invitation v2 exchanges authenticated cards in both directions',async () => {
+  const {sealInvitation,openInvitation} = await import('./reference.mjs');
+  const {readFile} = await import('node:fs/promises');
+  const vectors = JSON.parse(await readFile(new URL('./invitation-v2.json',import.meta.url),'utf8'));
+  const sample = await sealInvitation(bob,alice);
+  for (const text of [sample,vectors.accepted]) {
+    const read = await openInvitation(alice,text);
+    assert.ok(read.subarray(33,65).equals(bob.id));
+    await assert.rejects(openInvitation(bob,text));
+    const proc=spawnSync('cargo',['run','--quiet','--locked','-p','lotsofus-core','--example','invitation'],
+      {input:Buffer.from(text.slice(7),'hex'),cwd:new URL('../',import.meta.url)});
+    assert.ifError(proc.error);
+    assert.equal(proc.status,0);
+    const returned = await openInvitation(bob,'lots:2:'+proc.stdout.toString('hex'));
+    assert.ok(returned.subarray(33,65).equals(alice.id));
+  }
+  for(const entry of vectors.rejected) {
+    await assert.rejects(openInvitation(alice,entry.text));
+  }
+});
+
 // Check bidirectional exchange with the Rust adapter.
 test('Rust consumes a JS record, JS reads Rust history newest first', async () => {
   const reply = await send(bob, alice, bytes);

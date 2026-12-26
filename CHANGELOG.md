@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.75.0. Recipient-bound invitation profile
+
+- **Invitation formats.** Messenger still shares ordinary public invitations. A separate private code format is available for interoperability testing. Never paste recovery words into any invitation field.
+- Implement the [v2 contact profile](docs/INVITATIONS.md#private-invitation-v2) using the published examples. Rust and JavaScript exchange fresh invitations in both directions. The Messenger API and existing v1 clients are unchanged.
+
 ## 0.74.0. Invitation design decision
 
 - **Invitation privacy.** Public invitations still work. The planned private option will require the recipient's verified card and will carry no network addresses. It will remain reusable by devices of that account.

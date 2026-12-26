@@ -50,6 +50,35 @@ async function wrap(owner,role,key,aad) {
   return concat(sender.enc,await sender.seal(key,aad));
 }
 
+const inviteInfo = Buffer.from('LotsOfUs/invitation/v2');
+const inviteProof = Buffer.from('LotsOfUs/invitation-sign/v2');
+
+/** Return a fresh private invitation from synthetic account from to account to. */
+export async function sealInvitation(from,to) {
+  const device = generateKeyPairSync('ed25519').privateKey;
+  const journal = raw(device);
+  const keys = concat([1],from.id,from.publicKey);
+  const card = concat(journal,keys,sign(null,concat(info('device'),keys,journal),from.root));
+  const signature = sign(null,concat(inviteProof,to.id,card),device);
+  const ctx = await suite.createSenderContext({recipientPublicKey:to.archive.publicKey,info:inviteInfo});
+  return 'lots:2:' + concat(ctx.enc,await ctx.seal(concat(card,signature),to.id)).toString('hex');
+}
+
+/** Return the authenticated issuer card in text for owner or reject without revealing data. */
+export async function openInvitation(owner,text) {
+  check(text.length===553 && /^lots:2:[a-f0-9]{546}$/.test(text));
+  const packet = hex(text.slice(7));
+  const ctx = await suite.createRecipientContext({
+    recipientKey:owner.archive.privateKey,info:inviteInfo,enc:packet.subarray(0,32)
+  });
+  const body = Buffer.from(await ctx.open(packet.subarray(32),owner.id));
+  check(body.length===225 && body[32]===1);
+  const card=body.subarray(0,161), journal=card.subarray(0,32);
+  checkSignature(card.subarray(33,65),concat(info('device'),card.subarray(32,97),journal),card.subarray(97));
+  checkSignature(journal,concat(inviteProof,owner.id,card),body.subarray(161));
+  return card;
+}
+
 /** Resolve to a signed record containing `text` bytes sent by `from` to `to`. */
 export async function send(from,to,text) {
   check(text.length <= 65535-317);

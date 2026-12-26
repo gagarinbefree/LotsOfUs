@@ -200,4 +200,6 @@ For a local reading conformance check, import two incoming messages, mark only t
 
 For [drafts and local search](API.md#drafts-and-retained-search), round-trip a Unicode draft, reopen the same device, then clear it with an empty string. Searching for `SAMPLE` should return a retained message containing `sample` without changing the unread count. These operations have no wire representation.
 
-Version incompatible changes under [ADR 0003](adr/0003-independent-clients.md). Application 0.74.0, Client API 1.23.0, block 0x02, binding 0x01 and segment 0x01 evolve separately. Use test data only. Possession of the phrase gives access to available history.
+For recipient-bound codes, implement [private invitation v2](INVITATIONS.md#private-invitation-v2). It has a distinct prefix and does not change public invitations, block 0.2, LOT v1 or P2P v1.
+
+Version incompatible changes under [ADR 0003](adr/0003-independent-clients.md). Application 0.75.0, Client API 1.23.0, block 0x02, binding 0x01 and segment 0x01 evolve separately. Use test data only. Possession of the phrase gives access to available history.

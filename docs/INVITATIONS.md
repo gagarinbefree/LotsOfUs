@@ -36,4 +36,23 @@ These observations apply to the existing public format. Repeat them against the 
 
 [ADR 0036](adr/0036-invitations.md) selects recipient-bound encryption and deliberately allows reuse by the same account.
 
+## Private invitation v2
+
+The canonical text is the literal ASCII prefix `lots:2:` followed by 546 lowercase hexadecimal digits. Total length is 553 ASCII bytes. Reject other lengths, whitespace, additional fields, uppercase hexadecimal, suffixes and unknown versions. Do not retry failed v2 input as an ordinary invitation. QR and text carry the identical string. No route, clock, nickname or message is included.
+
+Use the [identity profile](CLIENTS.md) and its byte order. Concatenation is literal with no length bytes, terminators or separators. Labels below are ASCII bytes excluding quotes. The recipient ID is the raw 32-byte account signing public key. Verify the intended recipient's 161-byte contact card and compare the ID independently before using its X25519 public key.
+
+1. Let C be the issuer's verified contact card. Its first 32 bytes are the Ed25519 journal key. The remaining 129 bytes are the account-signed device binding.
+2. With the issuer's journal key sign `LotsOfUs/invitation-sign/v2` followed by the recipient ID and C, using ordinary Ed25519. The plaintext is C followed by the 64-byte signature. Signing an invitation never advances a journal.
+3. Use HPKE base mode per RFC 9180, DHKEM(X25519, HKDF-SHA256) 0x0020, HKDF-SHA256 0x0001, ChaCha20Poly1305 0x0003. Set info to `LotsOfUs/invitation/v2` and associated data to the recipient ID. Use a fresh sender context for each invitation, sealing once at sequence zero.
+4. Encode the 32-byte encapsulated key followed by the 241-byte ciphertext including tag. Do not include an explicit nonce. Fresh outputs normally differ.
+
+The recipient derives the existing archive private key from its account, opens with its own account ID as associated data, requires exactly 225 plaintext bytes, validates the card and verifies the signature against the embedded journal key, the same label, its ID and C. Return no card on any failure. A successful preview authenticates a device and its card, not the human sender. Save only after separate consent.
+
+### Reference cases
+
+[Public synthetic vectors](../interop/invitation-v2.json) use Bob (32 entropy bytes of 0xff) as issuer and Alice (32 zero bytes) as recipient. Decode `accepted` with Alice and compare the complete `card` and issuer ID. Alice must reject every `rejected` entry. A new journal restored from Alice's words must still open the accepted example. These examples contain no live credentials.
+
+From the repository root run `cargo test --locked -p lotsofus-core --test invitation` and `node --test --test-name-pattern "Invitation v2" interop/rust.test.mjs`. The latter submits binary envelopes to a test adapter, checks issuer identity and opens a fresh reply in JavaScript. No Flutter or RPC binding is required to implement this profile. Interoperability is not an independent security audit.
+
 The [roadmap](../ROADMAP.md) tracks the alternatives and decision. The [existing invitation format](CLIENTS.md) remains available.
