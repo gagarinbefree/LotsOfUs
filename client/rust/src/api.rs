@@ -282,6 +282,14 @@ pub struct InvitationView {
     pub peers: Vec<String>,
 }
 
+/// Issued invitation text and verified recipient for local review.
+pub struct PrivateInvitationView {
+    /// Fresh QR and clipboard payload.
+    pub text: String,
+    /// Authenticated recipient account.
+    pub account_id: String,
+}
+
 /// Expose participant operations on the same opaque client session.
 impl Enrollment {
     /// Return this contact's invitation for optional `peers` or a fixed validation error.
@@ -301,6 +309,35 @@ impl Enrollment {
                 peers: p.peers,
             })
             .map_err(network_error)
+    }
+
+    /// Return a private code for `card` and the verified recipient ID or a fixed error.
+    pub fn create_private_invitation(&self, card: String) -> Result<PrivateInvitationView, String> {
+        self.session
+            .create_private_invitation(&card)
+            .map(|p| PrivateInvitationView {
+                text: p.text,
+                account_id: p.account_id,
+            })
+            .map_err(chat_error)
+    }
+
+    /// Return the issuer ID in `text` without saving or return a fixed error.
+    pub fn preview_private_invitation(&self, text: String) -> Result<String, String> {
+        self.session
+            .preview_private_invitation(&text)
+            .map_err(chat_error)
+    }
+
+    /// Recheck `text` against `expected_id` and return the saved account ID or a fixed error.
+    pub fn accept_private_invitation(
+        &mut self,
+        text: String,
+        expected_id: String,
+    ) -> Result<String, String> {
+        self.session
+            .accept_private_invitation(&text, &expected_id)
+            .map_err(chat_error)
     }
 
     /// Return the public contact card for deliberate sharing.

@@ -48,6 +48,13 @@ Future<Enrollment?> resumeDevice({required String slot}) =>
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Enrollment>>
 abstract class Enrollment implements RustOpaqueInterface {
+  /// Recheck `text` against `expected_id` and return the saved account ID or a fixed error.
+  /// Expose participant operations on the same opaque client session.
+  Future<String> acceptPrivateInvitation({
+    required String text,
+    required String expectedId,
+  });
+
   /// Return the public identifier shared by all devices for this account.
   /// Expose public identifiers and restrict backup access to the review step.
   Uint8List accountId();
@@ -97,6 +104,10 @@ abstract class Enrollment implements RustOpaqueInterface {
   /// Return this contact's invitation for optional `peers` or a fixed validation error.
   /// Expose participant operations on the same opaque client session.
   Future<String> createInvitation({required List<String> peers});
+
+  /// Return a private code for `card` and the verified recipient ID or a fixed error.
+  /// Expose participant operations on the same opaque client session.
+  Future<PrivateInvitationView> createPrivateInvitation({required String card});
 
   /// Queue the pinned `address`. Return success on scheduling or a fixed failure.
   /// Network operations use only the public session API.
@@ -178,6 +189,10 @@ abstract class Enrollment implements RustOpaqueInterface {
   /// Check `text` offline and return a public preview or a fixed validation error.
   /// Expose participant operations on the same opaque client session.
   Future<InvitationView> previewInvitation({required String text});
+
+  /// Return the issuer ID in `text` without saving or return a fixed error.
+  /// Expose participant operations on the same opaque client session.
+  Future<String> previewPrivateInvitation({required String text});
 
   /// Read signed bytes from `journal` at decimal `number`, returning None for absent
   /// records or a fixed error for invalid parameters and storage failures.
@@ -758,4 +773,26 @@ class PeerView {
           connected == other.connected &&
           pinned == other.pinned &&
           routes == other.routes;
+}
+
+/// Issued invitation text and verified recipient for local review.
+class PrivateInvitationView {
+  /// Fresh QR and clipboard payload.
+  final String text;
+
+  /// Authenticated recipient account.
+  final String accountId;
+
+  const PrivateInvitationView({required this.text, required this.accountId});
+
+  @override
+  int get hashCode => text.hashCode ^ accountId.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PrivateInvitationView &&
+          runtimeType == other.runtimeType &&
+          text == other.text &&
+          accountId == other.accountId;
 }

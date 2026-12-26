@@ -13,6 +13,72 @@ pub struct Invitation {
     pub peers: Vec<String>,
 }
 
+/// A fresh private code and the authenticated recipient to review before sharing.
+pub struct PrivateInvitation {
+    /// Canonical address-free text for a QR code or clipboard.
+    pub text: String,
+    /// Full hexadecimal account ID taken from the verified recipient card.
+    pub account_id: String,
+}
+
+/// Issue and accept private cards without granting route consent.
+impl Session {
+    /// Return a fresh invitation encrypted to the account in `card`.
+    /// Reject invalid cards or unavailable randomness without changing the session.
+    pub fn create_private_invitation(
+        &self,
+        card: &str,
+    ) -> Result<PrivateInvitation, super::MessageError> {
+        let target = super::messages::contact(card)?;
+        let packet = self
+            .device
+            .seal_invitation(&target)
+            .map_err(|error| match error {
+                lotsofus_core::Error::Randomness => super::MessageError::Unavailable,
+                _ => super::MessageError::Card,
+            })?;
+        Ok(PrivateInvitation {
+            text: format!("lots:2:{}", super::hex(packet)),
+            account_id: super::hex(target.id()),
+        })
+    }
+
+    /// Authenticate canonical `text` and return the issuer card for this account only.
+    /// Map all malformed, unauthorized or altered inputs to the same fixed error.
+    fn private_card(&self, text: &str) -> Result<String, super::MessageError> {
+        let invalid = super::MessageError::Card;
+        if text.len() != 553 || text.bytes().any(|b| b.is_ascii_uppercase()) {
+            return Err(invalid);
+        }
+        let body = text.strip_prefix("lots:2:").ok_or(invalid)?;
+        let packet = super::messages::decode::<273>(body).map_err(|_| invalid)?;
+        self.device
+            .open_invitation(&packet)
+            .map(super::hex)
+            .map_err(|_| invalid)
+    }
+
+    /// Return the verified issuer ID from `text` or a fixed card error.
+    /// No contact, archive, journal or network state is changed.
+    pub fn preview_private_invitation(&self, text: &str) -> Result<String, super::MessageError> {
+        super::verify_card(&self.private_card(text)?)
+    }
+
+    /// Verify `text` again, require the exact reviewed `expected_id` and save locally.
+    /// Return the ID or a card, closed archive or storage error. Never dial.
+    pub fn accept_private_invitation(
+        &mut self,
+        text: &str,
+        expected_id: &str,
+    ) -> Result<String, super::MessageError> {
+        let card = self.private_card(text)?;
+        if super::verify_card(&card)? != expected_id {
+            return Err(super::MessageError::Card);
+        }
+        self.add_contact(&card)
+    }
+}
+
 /// Check the number and canonical form of suggested `peers`. Return an address error on failure.
 fn validate_routes(peers: &[String]) -> Result<(), E> {
     if peers.len() > 3 || peers.iter().any(|p| p.len() > 256) {

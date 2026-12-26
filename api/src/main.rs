@@ -57,6 +57,9 @@ const METHODS: &[&str] = &[
     "messages.verifiedNickname",
     "account.getContactCard",
     "contacts.verifyCard",
+    "contacts.createPrivateInvitation",
+    "contacts.previewPrivateInvitation",
+    "contacts.acceptPrivateInvitation",
     "messages.send",
     "messages.markRead",
     "messages.receipts",
@@ -340,6 +343,20 @@ fn messaging(
             .map_err(message_failure)?;
             Ok(Value::Array(rows.into_iter().map(message).collect()))
         }
+        "contacts.createPrivateInvitation" => device
+            .create_private_invitation(&argument(params,"card")?)
+            .map(|code|json!({"text":code.text,"accountId":code.account_id}))
+            .map_err(message_failure),
+        "contacts.previewPrivateInvitation" => device
+            .preview_private_invitation(&argument(params,"text")?)
+            .map(|id|json!({"accountId":id}))
+            .map_err(message_failure),
+        "contacts.acceptPrivateInvitation" => {
+            let expected=optional(&mut params,"expectedId")?.ok_or(PARAMS)?;
+            device.accept_private_invitation(&argument(params,"text")?,&expected)
+                .map(|id|json!({"accountId":id}))
+                .map_err(message_failure)
+        }
         _ if !params.as_object().is_some_and(|p| p.is_empty()) => Err(PARAMS),
         "groups.activity"=>Ok(Value::Array(device.group_activity().map_err(message_failure)?.into_iter().map(|row|
           json!({"name":row.group.name,"members":row.group.members,"localId":row.local_id,"unread":row.unread})).collect())),
@@ -374,6 +391,9 @@ fn dispatch(session: &mut Option<Session>, method: &str, params: Value) -> Resul
     match method {
         "account.getContactCard"
         | "contacts.verifyCard"
+        | "contacts.createPrivateInvitation"
+        | "contacts.previewPrivateInvitation"
+        | "contacts.acceptPrivateInvitation"
         | "messages.send"
         | "messages.receipts"
         | "messages.acknowledge"

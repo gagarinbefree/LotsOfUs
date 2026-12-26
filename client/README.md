@@ -1,4 +1,4 @@
-# LotsOfUs client 0.75.0
+# LotsOfUs client 0.76.0
 
 ## Large archives
 
@@ -12,7 +12,7 @@ If a write is uncertain, make space outside the archive and reopen the saved dev
 
 Native conversations show local persistence on outgoing bubbles and sample listener activity separately while visible. A comparison can involve any peer. It never proves recipient delivery.
 
-This Flutter app is the reference client of [LotsOfUs Client API 1.23.0](../README.md#client-api-1230). The engine, API and app share one repository. The native bridge depends only on the public API crate and flutter_rust_bridge. The optional JSON process is for other clients and is never needed by Flutter.
+This Flutter app is the reference client of [LotsOfUs Client API 1.24.0](../README.md#client-api-1240). The engine, API and app share one repository. The native bridge depends only on the public API crate and flutter_rust_bridge. The optional JSON process is for other clients and is never needed by Flutter.
 
 ```text
 Widgets -> AccountCore / ClientApi -> native_core.dart -> client/rust -> lotsofus-api -> lotsofus-core
@@ -74,7 +74,7 @@ npm --prefix interop ci --ignore-scripts
 (cd client && flutter pub get --enforce-lockfile && flutter gen-l10n)
 node --test interop/web-assets.test.mjs
 (cd client && flutter test --platform chrome test/portable_test.dart)
-bash tools/web/build.sh 0.75.0 1.23.0
+bash tools/web/build.sh 0.76.0 1.24.0
 ```
 
 The [build script](../tools/web/build.sh) runs `flutter build web --release` for `/LotsOfUs/` with local web resources, adds the public WebAssembly bindings and checks the output in Chrome. Use a fresh build directory for each release. Serve `client/build/pages` at that path on HTTPS or localhost. See [ADR 0023](../docs/adr/0023-browser.md). Android release builds remain unsigned until the isolated signing job runs.

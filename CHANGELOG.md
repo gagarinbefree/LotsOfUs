@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.76.0. Private invitations in the native API
+
+- **Private codes for native clients.** The new API can address an invitation to one account. Verify the intended person's full ID before sharing. All devices with that account's recovery keys can use the same code. Messenger support follows separately.
+- [Client API 1.24](docs/API.md#private-contact-exchange-since-1240) adds native creation, read-only preview and explicit acceptance. v1 methods keep their behavior. The browser does not implement these operations.
+
 ## 0.75.0. Recipient-bound invitation profile
 
 - **Invitation formats.** Messenger still shares ordinary public invitations. A separate private code format is available for interoperability testing. Never paste recovery words into any invitation field.

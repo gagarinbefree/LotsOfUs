@@ -218,6 +218,53 @@ test('Invitation offline deadline and replay checks cannot enforce global single
   assert.equal(new Set([...phone,...laptop]).size,1);
 });
 
+// Verify native v2 consent, canonical input and errors through isolated processes in t.
+test('Private invitation API requires matching account and explicit acceptance',async t=>{
+  const issuer=await connect(t), reader=await connect(t), other=await connect(t);
+  const names=['contacts.createPrivateInvitation','contacts.previewPrivateInvitation','contacts.acceptPrivateInvitation'];
+  const methods=(await reader.call('core.getCapabilities')).methods;
+  assert.ok(names.every(name=>methods.includes(name)));
+  const [create,preview,accept]=names;
+  assert.equal(await reader.call(preview,{text:'invalid'}),'NO_SESSION');
+  const sender=await issuer.call('account.register',{nickname:'Origin'});
+  const recipient=await reader.call('account.register',{nickname:'Reader'});
+  await other.call('account.register',{nickname:'Unrelated'});
+  const {card}=await reader.call('account.getContactCard');
+  const made=await issuer.call(create,{card});
+  assert.ok(made.text?.length===553 && made.accountId===recipient.accountId);
+  const {text}=made;
+  assert.equal(await issuer.call(create,{card:'00'}),'INVALID_CARD');
+  assert.equal(await issuer.call(create,{card,peers:[]}),'INVALID_PARAMS');
+  assert.equal(await other.call(preview,{text}),'INVALID_CARD');
+  assert.equal(await other.call(accept,{text,expectedId:sender.accountId}),'INVALID_CARD');
+  assert.equal(await reader.call('contacts.previewInvitation',{text}),'INVALID_ADDRESS');
+  assert.equal(await reader.call(accept,{text,expectedId:sender.accountId}),'ARCHIVE_CLOSED');
+  await reader.call('account.confirmRecoveryPhrase');
+  const root=await mkdtemp(join(tmpdir(),'lots-private-'));
+  try {
+    await reader.call('archive.open',{root});
+    for(const bad of [text+' ',text.toUpperCase(),text.slice(0,-1),text+'|route','lots:1:'+card]){
+      assert.equal(await reader.call(preview,{text:bad}),'INVALID_CARD');
+    }
+    const result=await reader.call(preview,{text});
+    assert.ok(result.accountId===sender.accountId && Object.keys(result).length===1);
+    assert.equal(await reader.call(accept,{text}),'INVALID_PARAMS');
+    assert.equal(await reader.call(accept,{text,expectedId:recipient.accountId}),'INVALID_CARD');
+    assert.deepEqual(await reader.call('conversations.list'),[]);
+    for(let i=0;i<2;i++){
+      const saved=await reader.call(accept,{text,expectedId:result.accountId});
+      assert.ok(saved.accountId===sender.accountId);
+    }
+    assert.equal((await reader.call('conversations.list')).length,1);
+    assert.deepEqual(await reader.call('network.savedPeers'),[]);
+    assert.deepEqual(await reader.call('network.startupPeers'),[]);
+    assert.equal((await reader.call('network.status')).running,false);
+  } finally {
+    await reader.call('account.logout');
+    await rm(root,{recursive:true,force:true});
+  }
+});
+
 // Show with disposable sessions t that an ordinary copy remains public and preview is read-only.
 test('Invitation copies do not grant contact or network consent', async t => {
   const {call} = await connect(t);
@@ -284,7 +331,7 @@ test('Client API v1 rejects malformed input and authenticates a published record
   assert.equal((await raw('{')).error.code, -32700);
   assert.equal((await raw('x'.repeat(140000))).error.code, -32600);
   assert.equal((await raw('{"jsonrpc":"1.0","id":0,"method":"account.logout"}')).error.code, -32600);
-  assert.equal((await call('core.getVersion')).apiVersion, '1.23.0');
+  assert.equal((await call('core.getVersion')).apiVersion, '1.24.0');
   assert.ok((await call('core.getCapabilities')).methods.includes('account.restore'));
   assert.equal(await call('invalid.method'), 'METHOD_NOT_FOUND');
   assert.equal(await call('account.register', { name: 'wrong field' }), 'INVALID_PARAMS');

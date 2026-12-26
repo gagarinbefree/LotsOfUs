@@ -174,7 +174,7 @@ The name and entire roster identify the conversation. Send a separately encrypte
 
 ### Direct text
 
-For the optional [Client API 1.23.0](API.md#local-messaging) text profile, use one raw UTF-8 message per block. The local composer accepts 1 to 1024 bytes with at least one non-whitespace character. The binary wire limit has not changed. The [independent exchange test](../interop/client-api.test.mjs) imports JavaScript records into the API and reads a new API record with the JavaScript codec. Local address books, recovery reservations and pagination cursors never enter a signed block.
+For the optional [Client API 1.24.0](API.md#local-messaging) text profile, use one raw UTF-8 message per block. The local composer accepts 1 to 1024 bytes with at least one non-whitespace character. The binary wire limit has not changed. The [independent exchange test](../interop/client-api.test.mjs) imports JavaScript records into the API and reads a new API record with the JavaScript codec. Local address books, recovery reservations and pagination cursors never enter a signed block.
 
 The [JavaScript reference](../interop/reference.mjs) uses two public identities, creates the first block and reads individual records. Positive and corruption tests do not constitute an audit or certification.
 
@@ -202,4 +202,4 @@ For [drafts and local search](API.md#drafts-and-retained-search), round-trip a U
 
 For recipient-bound codes, implement [private invitation v2](INVITATIONS.md#private-invitation-v2). It has a distinct prefix and does not change public invitations, block 0.2, LOT v1 or P2P v1.
 
-Version incompatible changes under [ADR 0003](adr/0003-independent-clients.md). Application 0.75.0, Client API 1.23.0, block 0x02, binding 0x01 and segment 0x01 evolve separately. Use test data only. Possession of the phrase gives access to available history.
+Version incompatible changes under [ADR 0003](adr/0003-independent-clients.md). Application 0.76.0, Client API 1.24.0, block 0x02, binding 0x01 and segment 0x01 evolve separately. Use test data only. Possession of the phrase gives access to available history.

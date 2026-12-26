@@ -1,10 +1,35 @@
 //! Offline contract tests use only the public client API.
 use lotsofus_api::v1::{self, ApiError, Session};
 
+/// Verify that only the intended account can preview and a closed archive prevents saving.
+/// Return a fixed test error for setup or verification failures.
+#[test]
+fn private_invitation_contract() -> Result<(), &'static str> {
+    let issuer = Session::register("Origin").map_err(|_| "issuer")?;
+    let mut reader = Session::register("Recipient").map_err(|_| "reader")?;
+    let code = issuer
+        .create_private_invitation(&reader.contact_card())
+        .map_err(|_| "issue")?;
+    assert!(code.account_id == v1::hex(reader.account_id()));
+    let id = reader
+        .preview_private_invitation(&code.text)
+        .map_err(|_| "preview")?;
+    assert!(id == v1::hex(issuer.account_id()));
+    assert!(matches!(
+        issuer.preview_private_invitation(&code.text),
+        Err(v1::MessageError::Card)
+    ));
+    assert!(matches!(
+        reader.accept_private_invitation(&code.text, &id),
+        Err(v1::MessageError::Closed)
+    ));
+    Ok(())
+}
+
 /// Check Unicode validation and error codes without inspecting internal engine types.
 #[test]
 fn rejects_bad_inputs() {
-    assert_eq!(v1::VERSION, "1.23.0");
+    assert_eq!(v1::VERSION, "1.24.0");
     assert_eq!(v1::preview(" 雨 ").name, "雨");
     assert!(!v1::preview(" ").too_long);
     assert!(v1::preview(&"😀".repeat(64)).too_long);

@@ -1,6 +1,6 @@
-# LotsOfUs Client API 1.23.0
+# LotsOfUs Client API 1.24.0
 
-LotsOfUs 0.75.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
+LotsOfUs 0.76.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
 
 ## Choose an adapter
 
@@ -253,6 +253,9 @@ Client API 1.12 adds two offline operations to a native session. Both require an
 
 | Method | Parameters | Result | Rust method |
 |---|---|---|---|
+| `contacts.createPrivateInvitation` | Recipient `card` | Object with `text` and recipient `accountId` | `create_private_invitation` |
+| `contacts.previewPrivateInvitation` | Exact private `text` | Object with issuer `accountId` | `preview_private_invitation` |
+| `contacts.acceptPrivateInvitation` | Same `text` and reviewed `expectedId` | Object with saved `accountId` | `accept_private_invitation` |
 | `contacts.createInvitation` | `peers` array of zero to three direct addresses | Object with `text` | `create_invitation` |
 | `contacts.previewInvitation` | `text` containing the exact invitation | Object with `accountId`, `card` and `peers` | `preview_invitation` |
 
@@ -301,6 +304,16 @@ with TemporaryDirectory() as root, Client(Path("target/debug/lotsofus-api")) as 
 
 For manual exchange between two archives transfer only the signed bytes from `archive.readBlock` into `archive.importBlock`. The [Node.js tests](../interop/client-api.test.mjs) cover both directions with another codec. [ADR 0015](adr/0015-local-messaging.md) describes the recovery boundary, public address book and private credential upgrade.
 
+### Private contact exchange since 1.24.0
+
+Check `core.getCapabilities` for all three native methods. A device session is required. Browser sessions do not expose this profile. Previous versions keep public v1 only. Do not retry a rejected [private invitation](INVITATIONS.md#private-invitation-v2) as a public card.
+
+1. Supply a verified contact card (322 hex digits) for the intended recipient. Show the returned full recipient ID before releasing the text. Repeated creation produces different strings. There are no addresses or automatic connections.
+2. Preview the exact 553-byte text on the recipient device. Compare the returned lowercase 64-digit issuer ID separately. Preview is offline and stateless. Cancel by discarding the result and text. No address book, journal or preference changes.
+3. Only on user confirmation, pass the same text and the full lowercase issuer ID as `expectedId` to acceptance. Core authenticates the code again and saves through the same local address book as `contacts.verifyCard`. Repetition occupies one entry per account. A fresh device may use the same code. A contact card is public once saved.
+
+Missing sessions return `NO_SESSION`. Wrong parameter shapes or extra fields return `INVALID_PARAMS`. A malformed card, unauthorized recipient, altered code or unexpected issuer returns `INVALID_CARD` without identifying the failing check. Acceptance requires an attached archive (`ARCHIVE_CLOSED`). Storage failures and unavailable entropy use `ARCHIVE_UNAVAILABLE`. Never log requests, code text, identities or previews. Keep local acceptance separate from transport trust and permission to send.
+
 ## Trusted peer preferences
 
 Native API 1.10 adds a local list. Check capabilities before use. An attached archive is required. The account ID and archive directory isolate each list. No list is replicated, restored from words or included in browser data.
@@ -331,7 +344,7 @@ Separate calls may observe different instants. Rust and the typed Messenger brid
 
 ### Messenger diagnostic export
 
-Messenger 0.69.0 can copy one reviewed listener snapshot as JSON. This is a local presentation format. It adds no method, message or upload to Client API 1.23.0. Other clients can construct the same report from `network.statistics` and `sync.status`.
+Messenger 0.69.0 can copy one reviewed listener snapshot as JSON. This is a local presentation format. It adds no method, message or upload to Client API 1.24.0. Other clients can construct the same report from `network.statistics` and `sync.status`.
 
 | Field | Value |
 |---|---|
@@ -357,7 +370,7 @@ Native API 1.14 adds `network.connectRoutes` (Dart `RouteSession`). Pass only `p
 
 Each `network.peers` item now also includes `routes`, the distinct active transport labels in lexical order. The labels are `quic`, `relay` and `tcp`. A disconnected peer has an empty list. A direct upgrade may briefly show both paths. A direct connection to a relay service is distinct from a circuit to the final peer. Clients should tolerate missing or unfamiliar labels.
 
-Application 0.75.0 also searches approved alternatives promptly after the last active connection closes or a handshake returns the wrong identity. The same retry counter includes these bounded attempts. No new user permission is implied.
+Application 0.76.0 also searches approved alternatives promptly after the last active connection closes or a handshake returns the wrong identity. The same retry counter includes these bounded attempts. No new user permission is implied.
 
 For a two-route test, use one live transport ID P in `/ip4/127.0.0.1/tcp/4101/p2p/P` and `/ip4/127.0.0.1/tcp/4102/p2p/P`. Expect one peer in `network.peers`. Alternate path availability and expect both to carry verified history. An unrelated node on either address must receive no history. The [independent process tests](../interop/client-api.test.mjs) allocate temporary ports.
 
