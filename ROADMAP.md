@@ -2,6 +2,36 @@
 
 LotsOfUs 0.69.1 uses [Client API 1.23.0](docs/API.md). Browser sessions remain temporary.
 
+## Limited invitations (0.71.0 to 0.80.0)
+
+Planned after beta qualification in 0.70.0. Explore limits on the use of an invitation without assigning or transferring an activity budget. The scope of a limit and the way to enforce it are open design questions. The examples below are proposals. Existing contact cards and `lots:1` invitations keep their current meaning.
+
+Registration and recovery remain free. A contact invitation must never silently authorize a connection, grant permission to send messages or determine which valid journals a node replicates. Limiting invitations alone cannot bound the volume of signed messages in a fully replicated network.
+
+| Version | Proposed scope | Acceptance check |
+|---|---|---|
+| 0.71.0 | Define the problem | Distinguish unwanted contact invitations, copied codes and archive flooding. State which cases the proposal addresses. |
+| 0.72.0 | Compare limits | Evaluate recipient binding, expiry and local reuse detection. Identify who verifies each limit and which information it exposes. |
+| 0.73.0 | Offline behavior | Test the same invitation on disconnected devices, after recovery and with mismatched clocks. Document where a global single-use guarantee is impossible. |
+| 0.74.0 | Design review | Record the selected semantics, failure modes and compatibility in an ADR. Defer implementation if the promised limits cannot be enforced. |
+| 0.75.0 | Independent clients | Specify the proposed format and compatibility rules. Add accepted and rejected examples and bidirectional tests in a second language. |
+| 0.76.0 | Core and public API | Test creation, preview and acceptance through the public API. A failed or cancelled preview must leave contacts and network settings unchanged. |
+| 0.77.0 | Messenger | Show the scope of each invitation before sharing or accepting it. Check QR and pasted text against the same rules. |
+| 0.78.0 | Recovery and compatibility | Verify behavior across restart, device replacement and older clients. Keep existing contacts, history and ordinary invitations usable. |
+| 0.79.0 | Adverse conditions | Exercise copied invitations and network partitions in Linux Docker. Verify that archive replication and catch-up still work. |
+| 0.80.0 | Release review | Repeat interoperability, privacy and upgrade checks. Document verified guarantees and outstanding risks before enabling the feature. |
+
+Stages from 0.75.0 depend on the design review. Follow the [quality gates](QUALITY.md) at each stage. No software or protocol change takes effect through this plan.
+
+### Future spam protection work
+
+These ideas have no assigned release. Revisit them separately before implementation.
+
+- **Activity budgets.** Defer allocation, accounting and transfer through invitations. Open questions include initial distribution without a central issuer and conflicting transfers from devices that were offline.
+- **Recipient controls.** Consider signed permission to correspond, message requests, notification preferences and local account blocking.
+- **Resource protection.** Evaluate per-account activity limits, traffic and disk limits, local peer scoring, fair scheduling and priority for the user's own conversations. Distinguish authors from relays and historical synchronization from new traffic.
+- **Alternative network designs.** Keep independent communities and a network-wide data cap as research topics. Both would require revisiting existing replication assumptions. Proof of work remains outside the current design.
+
 ## Reliable connections and device privacy
 
 | Version | Scope | Acceptance check |
