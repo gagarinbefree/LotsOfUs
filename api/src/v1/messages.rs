@@ -201,8 +201,25 @@ impl Session {
     /// Verify `card`, atomically store this public contact after consent and return its ID.
     /// No message, private key or journal offset is written to the address book.
     pub fn add_contact(&mut self, card: &str) -> Result<String, MessageError> {
+        self.store_contact(card, None)
+    }
+
+    /// Verify and store a public `card`, returning its account ID or a card or archive error.
+    /// For an invitation, enforce the reviewed `expected_id` and preserve any existing card.
+    /// An explicit ordinary card save can still update the contact.
+    pub(super) fn store_contact(
+        &mut self,
+        card: &str,
+        expected_id: Option<&str>,
+    ) -> Result<String, MessageError> {
         let id = verify_card(card)?;
+        if expected_id.is_some_and(|expected| expected != id) {
+            return Err(MessageError::Card);
+        }
         let mut cards = self.cards()?;
+        if expected_id.is_some() && cards.contains_key(&id) {
+            return Ok(id);
+        }
         cards.insert(id.clone(), card.to_ascii_lowercase());
         if cards.len() > 4096 {
             return Err(MessageError::Unavailable);

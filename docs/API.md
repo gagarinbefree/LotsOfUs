@@ -1,6 +1,6 @@
 # LotsOfUs Client API 1.24.0
 
-LotsOfUs 0.77.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
+LotsOfUs 0.78.0 supports accounts, protected devices, signed blocks, LOT archives, public contacts, encrypted text, local retention controls and optional reconnects. The API works offline until the caller starts a listener. See [Independent clients](CLIENTS.md) to implement the protocol in another language.
 
 ## Choose an adapter
 
@@ -310,7 +310,7 @@ Check `core.getCapabilities` for all three native methods. A device session is r
 
 1. Supply a verified contact card (322 hex digits) for the intended recipient. Show the returned full recipient ID before releasing the text. Repeated creation produces different strings. There are no addresses or automatic connections.
 2. Preview the exact 553-byte text on the recipient device. Compare the returned lowercase 64-digit issuer ID separately. Preview is offline and stateless. Cancel by discarding the result and text. No address book, journal or preference changes.
-3. Only on user confirmation, pass the same text and the full lowercase issuer ID as `expectedId` to acceptance. Core authenticates the code again and saves through the same local address book as `contacts.verifyCard`. Repetition occupies one entry per account. A fresh device may use the same code. A contact card is public once saved.
+3. Only on user confirmation, pass the same text and the full lowercase issuer ID as `expectedId` to acceptance. Core authenticates the code again and saves through the same local address book as `contacts.verifyCard`. Repetition occupies one entry per account. Since 0.78.0 a previously saved verified card for that account is preserved even if another device issued the invitation. A fresh device may use the same code. A contact card is public once saved.
 
 Missing sessions return `NO_SESSION`. Wrong parameter shapes or extra fields return `INVALID_PARAMS`. A malformed card, unauthorized recipient, altered code or unexpected issuer returns `INVALID_CARD` without identifying the failing check. Acceptance requires an attached archive (`ARCHIVE_CLOSED`). Storage failures and unavailable entropy use `ARCHIVE_UNAVAILABLE`. Never log requests, code text, identities or previews. Keep local acceptance separate from transport trust and permission to send.
 
@@ -370,7 +370,7 @@ Native API 1.14 adds `network.connectRoutes` (Dart `RouteSession`). Pass only `p
 
 Each `network.peers` item now also includes `routes`, the distinct active transport labels in lexical order. The labels are `quic`, `relay` and `tcp`. A disconnected peer has an empty list. A direct upgrade may briefly show both paths. A direct connection to a relay service is distinct from a circuit to the final peer. Clients should tolerate missing or unfamiliar labels.
 
-Application 0.77.0 also searches approved alternatives promptly after the last active connection closes or a handshake returns the wrong identity. The same retry counter includes these bounded attempts. No new user permission is implied.
+Application 0.78.0 also searches approved alternatives promptly after the last active connection closes or a handshake returns the wrong identity. The same retry counter includes these bounded attempts. No new user permission is implied.
 
 For a two-route test, use one live transport ID P in `/ip4/127.0.0.1/tcp/4101/p2p/P` and `/ip4/127.0.0.1/tcp/4102/p2p/P`. Expect one peer in `network.peers`. Alternate path availability and expect both to carry verified history. An unrelated node on either address must receive no history. The [independent process tests](../interop/client-api.test.mjs) allocate temporary ports.
 

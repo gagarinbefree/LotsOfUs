@@ -55,4 +55,10 @@ The recipient derives the existing archive private key from its account, opens w
 
 From the repository root run `cargo test --locked -p lotsofus-core --test invitation` and `node --test --test-name-pattern "Invitation v2" interop/rust.test.mjs`. The latter submits binary envelopes to a test adapter, checks issuer identity and opens a fresh reply in JavaScript. No Flutter or RPC binding is required to implement this profile. Interoperability is not an independent security audit.
 
+## Recovery and upgrades
+
+Account keys restored from the same words open the same private code, even when the new device has a fresh journal. Recovery alone does not populate local contacts. Recheck the sender and save explicitly. On an existing installation, acceptance for a known account preserves its original verified card. The operation never rewrites LOT history or increments the message sequence.
+
+Use `node --test --test-name-pattern "Private invitation recovery" interop/client-api.test.mjs` with the stdio API. This scenario checks retained cards and encrypted bytes after archive reopen, fresh recovery, local reacceptance and ordinary v1 compatibility. Old software must reject unknown codes. Exchange ordinary cards separately only with explicit consent.
+
 The [roadmap](../ROADMAP.md) tracks the alternatives and decision. The [existing invitation format](CLIENTS.md) remains available.

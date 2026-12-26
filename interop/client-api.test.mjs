@@ -218,6 +218,47 @@ test('Invitation offline deadline and replay checks cannot enforce global single
   assert.equal(new Set([...phone,...laptop]).size,1);
 });
 
+// Restore both sides in isolated processes owned by t. Only a public contact and test LOT persist.
+test('Private invitation recovery retains the previous card and journal',async t=>{
+  const root=await mkdtemp(join(tmpdir(),'lots-renew-'));
+  t.after(()=>rm(root,{recursive:true,force:true}));
+  const old=await connect(t), reader=await connect(t), issuer=await connect(t), fresh=await connect(t);
+  const from=await old.call('account.register',{nickname:'Origin'});
+  const to=await reader.call('account.register',{nickname:'Target'});
+  const backup=await reader.call('account.getRecoveryPhrase');
+  const previous=await old.call('account.getContactCard');
+  const destination=await reader.call('account.getContactCard');
+  await reader.call('account.confirmRecoveryPhrase');
+  const path=join(root,'before');
+  await reader.call('archive.open',{root:path});
+  await reader.call('contacts.verifyCard',{card:previous.card,save:'true'});
+  const row=await reader.call('messages.send',{card:previous.card,text:'Fixture'});
+  const key={journalId:to.journalId,number:row.number};
+  const before=await reader.call('archive.readBlock',key);
+  assert.ok(before.block && row.number==='1');
+  const replacement=await issuer.call('account.restore',await old.call('account.getRecoveryPhrase'));
+  assert.ok(replacement.accountId===from.accountId && replacement.journalId!==from.journalId);
+  const {text}=await issuer.call('contacts.createPrivateInvitation',destination);
+  const action={text,expectedId:from.accountId};
+  assert.ok((await reader.call('contacts.acceptPrivateInvitation',action)).accountId===from.accountId);
+  await reader.call('archive.close');
+  await reader.call('archive.open',{root:path});
+  const contacts=await reader.call('conversations.list');
+  assert.ok(contacts.length===1 && contacts[0].card===previous.card,'Existing verified card must be preserved');
+  assert.ok((await reader.call('archive.readBlock',key)).block===before.block);
+  const restored=await fresh.call('account.restore',backup);
+  assert.ok(restored.accountId===to.accountId && restored.journalId!==to.journalId);
+  await fresh.call('archive.open',{root:join(root,'new')});
+  assert.ok((await fresh.call('contacts.previewPrivateInvitation',{text})).accountId===from.accountId);
+  assert.deepEqual(await fresh.call('conversations.list'),[]);
+  assert.ok((await fresh.call('contacts.acceptPrivateInvitation',action)).accountId===from.accountId);
+  assert.equal(await fresh.call('archive.importBlock',before),'stored');
+  assert.ok((await fresh.call('messages.read',key)).text==='Fixture');
+  const ordinary=await issuer.call('contacts.createInvitation',{peers:[]});
+  assert.ok((await fresh.call('contacts.previewInvitation',ordinary)).accountId===from.accountId);
+  for(const client of [reader,fresh])await client.call('account.logout');
+});
+
 // Verify native v2 consent, canonical input and errors through isolated processes in t.
 test('Private invitation API requires matching account and explicit acceptance',async t=>{
   const issuer=await connect(t), reader=await connect(t), other=await connect(t);

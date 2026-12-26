@@ -1,4 +1,4 @@
-# LotsOfUs 0.77.0
+# LotsOfUs 0.78.0
 
 [![Test and build LotsOfUs](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml)
 
@@ -20,7 +20,7 @@ Use a disposable test account. Open the link online, wait for the first download
 
 ### Native Messenger
 
-Messenger 0.77.0 opens saved accounts in **Chats**. Use **Contacts** for public cards and **Settings** for network and archive controls. **Launch is offline by default. History recovery requires a trusted source and consent.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
+Messenger 0.78.0 opens saved accounts in **Chats**. Use **Contacts** for public cards and **Settings** for network and archive controls. **Launch is offline by default. History recovery requires a trusted source and consent.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
 
 **Network statistics.** Open Peer network after starting a listener, or use the recovery screen. Choose Network statistics to inspect waiting peers, retries, traffic and the last completed comparison. Counters reset on stop. One successful comparison cannot establish global completeness or delivery.
 
@@ -34,7 +34,7 @@ Messenger 0.77.0 opens saved accounts in **Chats**. Use **Contacts** for public 
 
 **Catching up after an outage.** Two people can keep writing while disconnected. After reconnecting, leave the network running while older messages arrive. A third archive can help forward encrypted records even if neither person was online at the same time. It can still see public metadata.
 
-**Private invitation preview.** In My card choose Create invitation, switch on Private invitation, paste the recipient's public card and check their full ID before sharing by QR or clipboard. In Add contact, scan or paste the code and compare the issuer ID before Save contact. No addresses are included. Public invitations remain available.
+**Private invitation preview.** In My card select Create invitation, enable Private invitation and verify the recipient's card before sharing. After restoring, open the same code in Add contact. A second acceptance keeps the original saved card and chat history. Always check the full sender ID. Older clients can still use ordinary invitations.
 
 **Native invitations.** Open My card and choose Create invitation. Share a public card alone or include up to three network addresses. In Add contact, paste the invitation, verify the account ID and save the card. Check addresses separately before copying them into Startup peers.
 
@@ -114,7 +114,7 @@ Messenger 0.77.0 opens saved accounts in **Chats**. Use **Contacts** for public 
 
 **Large archives.** On Android and Windows, opening a local archive checks one record at a time. This reduces temporary memory use, especially with large files from older versions. The first scan still verifies every signature. Larger histories take more time and memory to index. Your history setting stays the same.
 
-**Upgrading.** You can reopen saved devices from 0.9.0 through 0.76.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
+**Upgrading.** You can reopen saved devices from 0.9.0 through 0.77.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
 
 ### When a connection stalls
 
@@ -209,7 +209,7 @@ Open **Settings** and find **Local archive** under **Saved device**. Messenger u
 
 ### After a crash or a full disk
 
-Messenger 0.77.0 prepares each native archive update in a temporary file before replacing the active part. A failure during preparation leaves the previous part available. A successful write means the message was saved locally. Delivery still requires a network path.
+Messenger 0.78.0 prepares each native archive update in a temporary file before replacing the active part. A failure during preparation leaves the previous part available. A successful write means the message was saved locally. Delivery still requires a network path.
 
 1. Free space outside the archive. Keep the saved device, encrypted files and recovery backup. Avoid reinstalling or choosing **Forget this device** while a send is pending.
 2. Restart Messenger or reopen the archive. A saved device can replay the exact encrypted message it reserved before the interruption. Check the conversation before sending again.
@@ -292,7 +292,7 @@ cd LotsOfUs
 
 ### Client API 1.24.0
 
-Messenger uses only the native [Client API private invitation methods](docs/API.md#private-contact-exchange-since-1240). Its camera and paste flows share the same review. Unsupported clients must not fall back to public sharing. The PWA still supports ordinary cards only.
+[Recovery tests](docs/INVITATIONS.md#recovery-and-upgrades) reopen the archive, restore both participants into new journals and check old LOT bytes. Private acceptance keeps an existing verified card for that account.
 
 The lotsofus-network-v1 JSON report uses only aggregate values from network.statistics and sync.status. Unsupported error categories and malformed counters become null. No telemetry service or upload is involved.
 

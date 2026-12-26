@@ -72,10 +72,7 @@ impl Session {
         expected_id: &str,
     ) -> Result<String, super::MessageError> {
         let card = self.private_card(text)?;
-        if super::verify_card(&card)? != expected_id {
-            return Err(super::MessageError::Card);
-        }
-        self.add_contact(&card)
+        self.store_contact(&card, Some(expected_id))
     }
 }
 

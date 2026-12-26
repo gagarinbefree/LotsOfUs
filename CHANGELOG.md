@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.78.0. Recovery and existing invitation contacts
+
+- **Private invitation preview.** In My card select Create invitation, enable Private invitation and verify the recipient's card before sharing. After restoring, open the same code in Add contact. A second acceptance keeps the original saved card and chat history. Always check the full sender ID. Older clients can still use ordinary invitations.
+- [Recovery tests](docs/INVITATIONS.md#recovery-and-upgrades) reopen the archive, restore both participants into new journals and check old LOT bytes. Private acceptance keeps an existing verified card for that account.
+
 ## 0.77.0. Private invitation preview in Messenger
 
 - **Private invitation preview.** In My card choose Create invitation, switch on Private invitation, paste the recipient's public card and check their full ID before sharing by QR or clipboard. In Add contact, scan or paste the code and compare the issuer ID before Save contact. No addresses are included. Public invitations remain available.
