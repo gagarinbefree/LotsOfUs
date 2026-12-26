@@ -7,7 +7,7 @@ The current public invitation is a contact card with optional route suggestions.
 | Situation | Desired behavior | Limit of protection |
 |---|---|---|
 | An unsolicited code arrives | Preview locally, inspect the account and decline without saving or dialing. | This does not stop someone from sending codes or messages. |
-| A code is copied before use | Explore an invitation readable only with the intended account's credentials. | An authorized reader can still redistribute the contact card. |
+| A code is copied before use | Use v2 to restrict opening to the intended account. | An authorized reader can still redistribute the contact card. |
 | Someone substitutes an identity | Display the verified sender ID for comparison over a trusted channel. | An attacker can create a genuine invitation from a different account. |
 | An author floods an archive | Keep verification, replication and retention independent of contact choices. | A valid signed record needs no invitation. Limiting code use cannot cap traffic or storage. |
 
@@ -32,7 +32,7 @@ Run `node --test --test-name-pattern "Invitation offline" interop/client-api.tes
 
 A separate model compares a strict deadline against two sample clocks. At the same instant, clocks a minute apart can report different eligibility. It models the rejected expiry proposal, not an expiry field in v1. Neither wall clocks nor local history can tell which disconnected device opened a code first. Reconciliation can identify duplicate actions later, but it cannot take back a card already displayed.
 
-These observations apply to the existing public format. Repeat them against the chosen profile before release, including a different account that must be refused.
+These observations apply to the existing public format. The [release review](#release-review) also covers disconnected readers and rejection of an unrelated account under v2.
 
 [ADR 0036](adr/0036-invitations.md) selects recipient-bound encryption and deliberately allows reuse by the same account.
 
@@ -60,5 +60,22 @@ From the repository root run `cargo test --locked -p lotsofus-core --test invita
 Account keys restored from the same words open the same private code, even when the new device has a fresh journal. Recovery alone does not populate local contacts. Recheck the sender and save explicitly. On an existing installation, acceptance for a known account preserves its original verified card. The operation never rewrites LOT history or increments the message sequence.
 
 Use `node --test --test-name-pattern "Private invitation recovery" interop/client-api.test.mjs` with the stdio API. This scenario checks retained cards and encrypted bytes after archive reopen, fresh recovery, local reacceptance and ordinary v1 compatibility. Old software must reject unknown codes. Exchange ordinary cards separately only with explicit consent.
+
+## Release review
+
+The native Messenger supports both public and private codes. The browser does not support private invitations. No archive migration, new journal record, online lookup or shared usage counter is required.
+
+| Check | Evidence and scope |
+|---|---|
+| Interoperability | Rust and JavaScript open each other's envelopes. Negative fixtures cover invalid packets. The independent process client checks strict parameters, capability discovery and failed acceptance. |
+| Consent | Flutter widget tests cover camera candidate filtering, paste, recipient review, QR labelling, cancellation and explicit saving. The typed bridge test uses a real Core session. Camera hardware and screen readers still need device checks. |
+| Recovery | The process test reopens the original archive, preserves an existing verified card and reads the old message after restoration. Older clients can use ordinary cards. Never downgrade a code automatically. |
+| Partition | Linux Docker checks two copies in disconnected groups, refuses a different account and verifies that the envelopes do not enter either inventory. Normal catch-up and load checks still apply. |
+
+On an Android 15 x86_64 emulator the signed 0.69.1 build rejected the accepted v2 fixture and reopened its saved account. After an in-place upgrade to signed 0.77.0, the same account could preview, cancel and accept the invitation offline. One contact remained after a cold restart and its chat opened. This covers a disposable emulator only.
+
+For a signed upgrade, install an earlier build on a disposable device. Save a synthetic account. Update in place, confirm that it reopens, then preview and cancel the matching test code. Save it on a second attempt, restart and verify one contact. Repeat with the wrong account. Do not copy any real credentials into fixtures or reports.
+
+A compromised recovery phrase also compromises invitations to that account. The application cannot erase screenshots, clipboard history or a disclosed card. The tests do not establish protection against archive flooding or replace an independent security review.
 
 The [roadmap](../ROADMAP.md) tracks the alternatives and decision. The [existing invitation format](CLIENTS.md) remains available.

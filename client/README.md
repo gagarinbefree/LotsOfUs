@@ -1,4 +1,4 @@
-# LotsOfUs client 0.79.0
+# LotsOfUs client 0.80.0
 
 ## Large archives
 
@@ -74,7 +74,7 @@ npm --prefix interop ci --ignore-scripts
 (cd client && flutter pub get --enforce-lockfile && flutter gen-l10n)
 node --test interop/web-assets.test.mjs
 (cd client && flutter test --platform chrome test/portable_test.dart)
-bash tools/web/build.sh 0.79.0 1.24.0
+bash tools/web/build.sh 0.80.0 1.24.0
 ```
 
 The [build script](../tools/web/build.sh) runs `flutter build web --release` for `/LotsOfUs/` with local web resources, adds the public WebAssembly bindings and checks the output in Chrome. Use a fresh build directory for each release. Serve `client/build/pages` at that path on HTTPS or localhost. See [ADR 0023](../docs/adr/0023-browser.md). Android release builds remain unsigned until the isolated signing job runs.
@@ -146,6 +146,10 @@ On two clients connected to an isolated test network, confirm Use nearby Wi-Fi i
 Start with a pinned disposable peer, turn Wi-Fi off, compose offline and reconnect. Verify catch-up without starting a second listener. Stop networking and repeat the transition. The listener must stay stopped.
 
 ### QR invitation smoke test
+
+For a private exchange use My card, Create invitation and Private invitation. Supply the intended account's contact card. Check the recipient ID before continuing. Verify that cancelling leaves the clipboard unchanged. Scan or paste in Add contact. A private invitation has no suggested routes. Compare the sender ID, cancel and repeat before saving. On an unrelated account expect a fixed invalid invitation notice. See the [private profile](../docs/INVITATIONS.md#private-invitation-v2).
+
+For a public exchange, leave Private invitation off.
 
 Show a disposable card as a QR code. On Android first deny camera permission, choose Paste instead and confirm that the original field is intact. Allow the camera only for the next scan. Compare the preview with the pasted invitation and confirm that no saved route or connection appears. On a second scan explicitly select Connect once, then Save and connect. Verify one request, unchanged saved peers and a retained contact on failure. Test an unrelated code and dismiss without saving. Use public synthetic cards only.
 

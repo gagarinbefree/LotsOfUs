@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.80.0. Private invitations in native Messenger
+
+- **Private invitations.** Ask the recipient for their public contact card. In My card, choose Create invitation, turn on Private invitation and paste their card. Compare the full account ID over a trusted channel before sharing by QR or clipboard. In Add contact, scan or paste the code, check the sender's full ID and choose Save contact. The code has no network addresses or expiry. Every device restored to the recipient account can reuse it. The recipient can pass on your public card. This feature does not limit incoming messages.
+- Native [Client API 1.24](docs/API.md#private-contact-exchange-since-1240) supports `lots:2:`. Use the [profile and test vectors](docs/INVITATIONS.md#private-invitation-v2) for independent implementations. Reject unsupported codes without falling back to `lots:1:`. Ordinary cards, the browser, LOT and replication keep their previous behavior.
+
 ## 0.79.0. Private invitations during partitions
 
 - **Private invitation preview.** A code can be checked offline in Add contact. Copies work for the same account on either side of an outage. Sharing from My card does not publish an invitation to the replicated archive. A message still needs a working route to synchronize.

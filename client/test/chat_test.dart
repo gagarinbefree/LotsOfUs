@@ -919,6 +919,69 @@ void main() {
     expect(chat.saved, isTrue);
   });
 
+  // Use tester to reject an unauthenticated scan without exposing the reason or a save action.
+  testWidgets('Private invitation rejects a different recipient', (
+    tester,
+  ) async {
+    final chat = _Inviting();
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [Strings.delegate],
+        home: ConversationsPage(
+          session: chat,
+          scanInvitation: (_) async => 'lots:2:other',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _press(tester, 'Add contact');
+    await _press(tester, 'Scan QR code');
+    expect(find.text('Invalid invitation.'), findsOneWidget);
+    expect(find.text('Save contact'), findsNothing);
+    expect(chat.privateSaves, 0);
+    expect(chat.saved, isFalse);
+  });
+
+  // Exercise private copy cancellation, accessible QR labelling and confirmation with tester.
+  testWidgets('Private invitation shares only after review', (tester) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final copies = <Object?>[];
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (
+      request,
+    ) async {
+      if (request.method == 'Clipboard.setData') copies.add(request.arguments);
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    await _start(tester, _Inviting());
+    await tester.tap(find.byTooltip('My card'));
+    await tester.pumpAndSettle();
+    await _press(tester, 'Create invitation');
+    await _press(tester, 'Private invitation');
+    await tester.enterText(find.byType(TextField), 'sample');
+    await _press(tester, 'Copy invitation');
+    expect(copies, isEmpty);
+    await tester.tap(find.text('Cancel').hitTestable());
+    await tester.pumpAndSettle();
+    expect(copies, isEmpty);
+    await _press(tester, 'Show QR code');
+    await _press(tester, 'Continue');
+    expect(find.text('Private contact invitation'), findsOneWidget);
+    expect(
+      tester.widget<QrImageView>(find.byType(QrImageView)).semanticsLabel,
+      'Private contact invitation',
+    );
+    expect(find.text('Public contact invitation'), findsNothing);
+    await _press(tester, 'Close');
+    await _press(tester, 'Copy invitation');
+    await _press(tester, 'Continue');
+    expect(copies, [
+      {'text': 'lots:2:private'},
+    ]);
+  });
+
   // A camera cancellation preserves pasted input. A successful scan takes the same consent path.
   testWidgets('QR preview is offline and requires confirmation', (
     tester,

@@ -16,6 +16,7 @@ Follow the [installation and upgrade checklist](ALPHA.md#before-testing). Check 
 | Reachability | Review the public listener and approved relays. Interrupt the first relay, verify a circuit at a second endpoint and exchange messages after a direct upgrade. Record public NAT results separately. |
 | Directory | Start three disposable API sessions with a shared approved seed. After a direct connection forms, stop the seed and verify continued transfer. Confirm stop discards learned addresses. |
 | Groups | Check the complete roster. Open a received page, edit and restore its draft and check that alerts carry no group, sender or message text. |
+| Private invitations | Use the [review checklist](INVITATIONS.md#release-review). Check the issuer and recipient IDs in full. Reject a copied code on an unrelated account. Verify cancellation before copy or save. |
 | Receipts | Cancel first. Confirm explicitly, verify the authenticated response and repeat. Another sender or an unrelated digest must not change the original status. |
 | Recovery | Close the original account and restore into a fresh archive. Replicated messages, confirmations and groups can return. Device-only drafts, saved addresses and read state must stay local. |
 | Idle use | Record service checks with the virtual clock. Exercise memory pressure while reading older pages and again after returning to the newest. Record power measurements separately on real phones. |

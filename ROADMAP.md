@@ -1,14 +1,14 @@
 # LotsOfUs roadmap
 
-LotsOfUs 0.79.0 uses [Client API 1.24.0](docs/API.md). Browser sessions remain temporary.
+LotsOfUs 0.80.0 uses [Client API 1.24.0](docs/API.md). Browser sessions remain temporary.
 
 ## Limited invitations (0.71.0 to 0.80.0)
 
-This cycle proceeds independently of the pending physical checks for 0.70.0. Explore limits on the use of an invitation without assigning or transferring an activity budget. The scope of a limit and the way to enforce it are open design questions. The examples below are proposals. Existing contact cards and `lots:1` invitations keep their current meaning.
+This cycle proceeds independently of the pending physical checks for 0.70.0. Native clients now support a [private invitation](docs/INVITATIONS.md#private-invitation-v2) readable by one recipient account, including restored devices. The limit applies to who can open the code. It does not impose a usage count, expiry or activity budget. Existing contact cards and `lots:1` invitations keep their current meaning.
 
 Registration and recovery remain free. A contact invitation must never silently authorize a connection, grant permission to send messages or determine which valid journals a node replicates. Limiting invitations alone cannot bound the volume of signed messages in a fully replicated network.
 
-| Version | Proposed scope | Acceptance check |
+| Version | Scope | Acceptance check |
 |---|---|---|
 | 0.71.0, implemented | Define the problem | Distinguish unwanted contact invitations, copied codes and archive flooding. State which cases the proposal addresses. |
 | 0.72.0, implemented | Compare limits | Evaluate recipient binding, expiry and local reuse detection. Identify who verifies each limit and which information it exposes. |
@@ -19,9 +19,9 @@ Registration and recovery remain free. A contact invitation must never silently 
 | 0.77.0, implemented | Messenger | Show the scope of each invitation before sharing or accepting it. Check QR and pasted text against the same rules. |
 | 0.78.0, implemented | Recovery and compatibility | Verify behavior across restart, device replacement and older clients. Keep existing contacts, history and ordinary invitations usable. |
 | 0.79.0, implemented | Adverse conditions | Exercise copied invitations and network partitions in Linux Docker. Verify that archive replication and catch-up still work. |
-| 0.80.0 | Release review | Repeat interoperability, privacy and upgrade checks. Document verified guarantees and outstanding risks before enabling the feature. |
+| 0.80.0, implemented | Release review | Repeat interoperability, privacy and upgrade checks. Document verified guarantees and outstanding risks before enabling the feature. |
 
-[ADR 0036](docs/adr/0036-invitations.md) records the design review for the remaining stages. Follow the [quality gates](QUALITY.md) at each stage. No software or protocol change takes effect through this plan.
+[ADR 0036](docs/adr/0036-invitations.md) records the decision. See the [release review](docs/INVITATIONS.md#release-review) and [quality gates](QUALITY.md).
 
 ### Future spam protection work
 

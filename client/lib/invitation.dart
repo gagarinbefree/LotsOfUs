@@ -238,11 +238,12 @@ class _InvitationComposerState extends State<InvitationComposer> {
       }
       if (qr) {
         final t = Strings.of(context);
+        final label = _private ? 'Private contact invitation' : t.qrLabel;
         await showDialog<void>(
           context: context,
           builder: (ctx) => AlertDialog(
             scrollable: true,
-            title: Text(t.qrLabel),
+            title: Text(label),
             content: SizedBox(
               width: 360,
               height: 360,
@@ -253,7 +254,7 @@ class _InvitationComposerState extends State<InvitationComposer> {
                   backgroundColor: Colors.white,
                   gapless: true,
                   padding: const EdgeInsets.all(24),
-                  semanticsLabel: t.qrLabel,
+                  semanticsLabel: label,
                 ),
               ),
             ),
@@ -310,7 +311,7 @@ class _InvitationComposerState extends State<InvitationComposer> {
             ),
           if (_private) ...[
             const Text(
-              'Preview feature. Only the recipient account can open this code. Reusable, with no expiry or network addresses. The recipient can share your public card.',
+              'Only the recipient account can open this code. Reusable, with no expiry or network addresses. The recipient can share your public card.',
             ),
             const SizedBox(height: 16),
             TextField(

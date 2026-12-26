@@ -178,7 +178,7 @@ For the optional [Client API 1.24.0](API.md#local-messaging) text profile, use o
 
 The [JavaScript reference](../interop/reference.mjs) uses two public identities, creates the first block and reads individual records. Positive and corruption tests do not constitute an audit or certification.
 
-Full `npm test` in interop requires Cargo. It passes a JavaScript record to Rust and checks two Rust records in reverse order. Four length bytes before the first [test adapter](../core/examples/interop.rs) reply only delimit stdout. The [LOT adapter](../core/examples/lot_exchange.rs) imports a JavaScript segment, opens the archive, verifies and reads a message, appends a reply and returns it to JavaScript. The ten tests include network exchange.
+Full `npm test` in interop requires Cargo. It passes a JavaScript record to Rust and checks two Rust records in reverse order. Four length bytes before the first [test adapter](../core/examples/interop.rs) reply only delimit stdout. The [LOT adapter](../core/examples/lot_exchange.rs) imports a JavaScript segment, opens the archive, verifies and reads a message, appends a reply and returns it to JavaScript. The suite includes network exchange and private invitations.
 
 ## Invitation v1
 
@@ -202,4 +202,4 @@ For [drafts and local search](API.md#drafts-and-retained-search), round-trip a U
 
 For recipient-bound codes, implement [private invitation v2](INVITATIONS.md#private-invitation-v2). It has a distinct prefix and does not change public invitations, block 0.2, LOT v1 or P2P v1.
 
-Version incompatible changes under [ADR 0003](adr/0003-independent-clients.md). Application 0.79.0, Client API 1.24.0, block 0x02, binding 0x01 and segment 0x01 evolve separately. Use test data only. Possession of the phrase gives access to available history.
+Version incompatible changes under [ADR 0003](adr/0003-independent-clients.md). Application 0.80.0, Client API 1.24.0, block 0x02, binding 0x01 and segment 0x01 evolve separately. Use test data only. Possession of the phrase gives access to available history.

@@ -623,6 +623,9 @@ class _AddCardState extends State<_AddCard> {
       if (mounted) {
         setState(() {
           _error = switch (error) {
+            ArchiveException(code: 'INVALID_CARD')
+                when _card.text.trim().startsWith('lots:2:') =>
+              t.invalidInvite,
             ArchiveException(code: 'INVALID_CARD') => t.invalidCard,
             ArchiveException(code: 'INVALID_ADDRESS') => t.invalidInvite,
             _ => t.archiveUnavailable,
