@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.72.0. Comparing invitation limits
+
+- **Sharing invitations.** A copied public code can be reused. Checking the clock or remembering a scan on one phone cannot prevent a second phone from opening the same code. Verify the account before saving it.
+- The [comparison of invitation limits](docs/INVITATIONS.md#comparison) covers who can enforce each restriction, which data it exposes and the effect of replacing a device. Native invitation v1 remains unchanged.
+
 ## 0.71.0. Invitation risks and consent
 
 - **Sharing invitations.** Anyone with an ordinary invitation can inspect and copy the card and addresses. Share only routes you intend to disclose. A preview neither adds a contact nor starts networking.

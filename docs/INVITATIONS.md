@@ -13,4 +13,17 @@ The current public invitation is a contact card with optional route suggestions.
 
 Registration, recovery and reading replicated history require no invitation. No activity budget is allocated, tracked or transferred. Contact acceptance must not grant permission to send, expose local route settings or mark a message delivered. No invitation data belongs in diagnostics.
 
+## Comparison
+
+Suppose Robin sends a code to Casey and someone forwards a screenshot to another person. The question is whether that person can recover Robin's card. A second question is whether Casey can open the same invitation on a new device.
+
+| Candidate | Who checks it | Effect on a copy | Information and operational cost |
+|---|---|---|---|
+| Name the intended account in plain text | The importing client compares IDs | A different client can read the card or ignore the check. | The screenshot identifies the parties. No prior key exchange beyond the ID is needed. |
+| Encrypt to a verified recipient card | Core on the receiving device opens the invitation and verifies its sender | An unrelated account cannot open the captured code under the assumed key protection. Another device with the same account keys can. | The issuer needs the other person's public card in advance. The outer code can omit both IDs. Possession of recovery words gives the same access. |
+| Signed expiry | The receiving device compares its clock with a signed deadline | A cooperating reader can reject a stale code. Offline clocks may disagree and a modified reader can ignore the time. | Introduces a deadline and a trusted time assumption. Expiry cannot erase an earlier copy. |
+| Local reuse detection | One installation records accepted identifiers | Suppresses repeat prompts locally. Disconnected devices and fresh restores have separate state. | Requires a local record of use and a retention rule. A list of used codes can reveal relationships. |
+
+A plain card remains useful for first contact. The encrypted option fits an introduction in the opposite direction after one person has already shared a card. It cannot revoke that original disclosure. Do not silently downgrade an invitation to a public code when the recipient is unknown.
+
 The [roadmap](../ROADMAP.md) tracks the alternatives and decision. The [existing invitation format](CLIENTS.md) remains available.

@@ -1,6 +1,6 @@
 # LotsOfUs roadmap
 
-LotsOfUs 0.71.0 uses [Client API 1.23.0](docs/API.md). Browser sessions remain temporary.
+LotsOfUs 0.72.0 uses [Client API 1.23.0](docs/API.md). Browser sessions remain temporary.
 
 ## Limited invitations (0.71.0 to 0.80.0)
 
@@ -11,7 +11,7 @@ Registration and recovery remain free. A contact invitation must never silently 
 | Version | Proposed scope | Acceptance check |
 |---|---|---|
 | 0.71.0, implemented | Define the problem | Distinguish unwanted contact invitations, copied codes and archive flooding. State which cases the proposal addresses. |
-| 0.72.0 | Compare limits | Evaluate recipient binding, expiry and local reuse detection. Identify who verifies each limit and which information it exposes. |
+| 0.72.0, implemented | Compare limits | Evaluate recipient binding, expiry and local reuse detection. Identify who verifies each limit and which information it exposes. |
 | 0.73.0 | Offline behavior | Test the same invitation on disconnected devices, after recovery and with mismatched clocks. Document where a global single-use guarantee is impossible. |
 | 0.74.0 | Design review | Record the selected semantics, failure modes and compatibility in an ADR. Defer implementation if the promised limits cannot be enforced. |
 | 0.75.0 | Independent clients | Specify the proposed format and compatibility rules. Add accepted and rejected examples and bidirectional tests in a second language. |
