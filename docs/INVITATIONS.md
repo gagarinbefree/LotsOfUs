@@ -26,4 +26,12 @@ Suppose Robin sends a code to Casey and someone forwards a screenshot to another
 
 A plain card remains useful for first contact. The encrypted option fits an introduction in the opposite direction after one person has already shared a card. It cannot revoke that original disclosure. Do not silently downgrade an invitation to a public code when the recipient is unknown.
 
+## Offline checks
+
+Run `node --test --test-name-pattern "Invitation offline" interop/client-api.test.mjs` after building the stdio API. One scenario uses three independent accounts or device sessions and no network listener. Two installations share a disposable account identity, receive the same ordinary code and preview it independently. A later restore gets a new journal. A local list of accepted codes does not follow the recovery words.
+
+A separate model compares a strict deadline against two sample clocks. At the same instant, clocks a minute apart can report different eligibility. It models the rejected expiry proposal, not an expiry field in v1. Neither wall clocks nor local history can tell which disconnected device opened a code first. Reconciliation can identify duplicate actions later, but it cannot take back a card already displayed.
+
+These observations apply to the existing public format. Repeat them against the chosen profile before release, including a different account that must be refused.
+
 The [roadmap](../ROADMAP.md) tracks the alternatives and decision. The [existing invitation format](CLIENTS.md) remains available.

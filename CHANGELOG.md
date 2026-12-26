@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.73.0. Offline invitation behavior
+
+- **Offline invitations.** Two devices restored from the same words can read the same ordinary invitation independently. Scanning on one device never consumes a code on another. Contact lists stay local.
+- The [offline checks](docs/INVITATIONS.md#offline-checks) use independent processes and a clock model. No real clock is changed. Offline acceptance cannot prove that a copy has never been used elsewhere.
+
 ## 0.72.0. Comparing invitation limits
 
 - **Sharing invitations.** A copied public code can be reused. Checking the clock or remembering a scan on one phone cannot prevent a second phone from opening the same code. Verify the account before saving it.

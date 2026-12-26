@@ -181,6 +181,43 @@ test('Load profile selects a specific API artifact', () => {
   assert.throws(() => apiBinary('other'), RangeError);
 });
 
+// Use isolated processes in t to verify offline preview after recovery without logging credentials.
+test('Invitation offline copies are independent across restored devices', async t => {
+  const issuer = await connect(t);
+  await issuer.call('account.register',{nickname:'Origin'});
+  const {text} = await issuer.call('contacts.createInvitation',{peers:[]});
+  const first = await connect(t);
+  const original = await first.call('account.register',{nickname:'Reader'});
+  const {words} = await first.call('account.getRecoveryPhrase');
+  await first.call('account.confirmRecoveryPhrase');
+  const journals = new Set([original.journalId]);
+  for (const reader of [first,await connect(t),await connect(t)]) {
+    if (reader !== first) {
+      const restored = await reader.call('account.restore',{words});
+      assert.ok(restored.accountId === original.accountId && !journals.has(restored.journalId));
+      journals.add(restored.journalId);
+    }
+    const result = await reader.call('contacts.previewInvitation',{text});
+    assert.ok(typeof result.card === 'string' && 'lots:1:' + result.card === text);
+    assert.deepEqual(result.peers,[]);
+  }
+  assert.equal(journals.size,3);
+});
+
+// Model a proposed policy with synthetic times. Never alter the operating system clock.
+test('Invitation offline deadline and replay checks cannot enforce global single use', () => {
+  const deadline = 1000;
+  const outcomes = [970,1030].map(now => now < deadline);
+  assert.deepEqual(outcomes,[true,false]);
+  const phone = new Set(), laptop = new Set();
+  for (const device of [phone,laptop]) {
+    assert.equal(device.has('sample'),false);
+    device.add('sample');
+    assert.equal(device.has('sample'),true);
+  }
+  assert.equal(new Set([...phone,...laptop]).size,1);
+});
+
 // Show with disposable sessions t that an ordinary copy remains public and preview is read-only.
 test('Invitation copies do not grant contact or network consent', async t => {
   const {call} = await connect(t);
