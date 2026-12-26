@@ -45,8 +45,13 @@ class _VerificationState extends State<Verification> {
     try {
       final input = scan == null ? _text.trim() : await scan(context);
       if (input == null || !mounted) return;
-      final card = await widget.session.previewInvitation(input);
-      _result = card.accountId == widget.expected
+      final session = widget.session;
+      final id =
+          input.startsWith('lots:2:') && session is PrivateInvitationSession
+          ? await (session as PrivateInvitationSession)
+                .previewPrivateInvitation(scan == null ? _text : input)
+          : (await session.previewInvitation(input)).accountId;
+      _result = id == widget.expected
           ? 'Account matches'
           : 'Different account. Do not trust this code.';
     } on Object {

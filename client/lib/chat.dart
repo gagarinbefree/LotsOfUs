@@ -580,18 +580,31 @@ class _AddCardState extends State<_AddCard> {
     });
     try {
       final raw = _card.text.trim();
+      final private = raw.startsWith('lots:2:');
       final session = widget.session;
-      if (_id == null &&
+      if (!private &&
+          _id == null &&
           session is InvitationSession &&
           raw.startsWith('lots:')) {
         _preview = await (session as InvitationSession).previewInvitation(raw);
       }
-      final id = _id == null && _preview != null
-          ? _preview!.accountId
-          : await widget.session.verifyCard(
-              _preview?.card ?? raw,
-              save: _id != null,
-            );
+      final String id;
+      if (private) {
+        if (session is! PrivateInvitationSession) {
+          throw const ArchiveException('INVALID_ADDRESS');
+        }
+        final reader = session as PrivateInvitationSession;
+        id = _id == null
+            ? await reader.previewPrivateInvitation(_card.text)
+            : await reader.acceptPrivateInvitation(_card.text, _id!);
+      } else {
+        id = _id == null && _preview != null
+            ? _preview!.accountId
+            : await widget.session.verifyCard(
+                _preview?.card ?? raw,
+                save: _id != null,
+              );
+      }
       if (!mounted) return;
       if (_id != null) {
         final route = _route;
@@ -631,6 +644,16 @@ class _AddCardState extends State<_AddCard> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (_id case final String id) ...[
+            if (_card.text.startsWith('lots:2:')) ...[
+              Text(
+                'Private invitation',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const Text(
+                'For this account, including restored devices. Saving adds a local contact only. No addresses are shared.',
+              ),
+            ] else if (_preview != null)
+              const Text('Public invitation'),
             Text(
               widget.session is PortableSession ? t.webCheckPeer : t.checkPeer,
             ),

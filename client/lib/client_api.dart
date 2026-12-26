@@ -135,6 +135,21 @@ abstract interface class ReadingSession {
   Future<void> markRead(String account, List<String> cursors);
 }
 
+/// Private code and verified recipient for a separate sharing decision.
+typedef PrivateCode = ({String text, String accountId});
+
+/// Optional native capability for recipient-bound contact codes.
+abstract interface class PrivateInvitationSession {
+  /// Return a fresh private invitation for [card] or throw on invalid input.
+  Future<PrivateCode> createPrivateInvitation(String card);
+
+  /// Return the verified issuer in [text] without saving or throw on rejection.
+  Future<String> previewPrivateInvitation(String text);
+
+  /// Save the verified [text] for [expectedId] only and return the saved account ID.
+  Future<String> acceptPrivateInvitation(String text, String expectedId);
+}
+
 /// Native invitation operations with no storage or connection side effects.
 abstract interface class InvitationSession {
   /// Return the local contact invitation for optional [peers] or throw on invalid addresses.

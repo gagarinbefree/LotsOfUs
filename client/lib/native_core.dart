@@ -97,6 +97,7 @@ final class _NativeSession
         GroupSession,
         GroupActivitySession,
         InvitationSession,
+        PrivateInvitationSession,
         HistorySession,
         NetworkMonitor,
         DraftSession,
@@ -415,6 +416,25 @@ final class _NativeSession
   /// Return the public binding of the active device for intentional sharing.
   @override
   Future<String> contactCard() => _archive(_session.contactCard());
+
+  /// Return a fresh code for recipient [card] through the native API or a fixed failure.
+  @override
+  Future<PrivateCode> createPrivateInvitation(String card) async {
+    final issued = await _archive(_session.createPrivateInvitation(card: card));
+    return (text: issued.text, accountId: issued.accountId);
+  }
+
+  /// Return the sender ID after opening [text] for this device's account.
+  @override
+  Future<String> previewPrivateInvitation(String text) =>
+      _archive(_session.previewPrivateInvitation(text: text));
+
+  /// Submit reviewed [text] and [expectedId] to Core and return the saved account ID.
+  @override
+  Future<String> acceptPrivateInvitation(String text, String expectedId) =>
+      _archive(
+        _session.acceptPrivateInvitation(text: text, expectedId: expectedId),
+      );
 
   /// Encode [peers] with the local contact and return the invitation or a fixed error.
   @override

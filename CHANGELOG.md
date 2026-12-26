@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.77.0. Private invitation preview in Messenger
+
+- **Private invitation preview.** In My card choose Create invitation, switch on Private invitation, paste the recipient's public card and check their full ID before sharing by QR or clipboard. In Add contact, scan or paste the code and compare the issuer ID before Save contact. No addresses are included. Public invitations remain available.
+- Messenger uses only the native [Client API private invitation methods](docs/API.md#private-contact-exchange-since-1240). Its camera and paste flows share the same review. Unsupported clients must not fall back to public sharing. The PWA still supports ordinary cards only.
+
 ## 0.76.0. Private invitations in the native API
 
 - **Private codes for native clients.** The new API can address an invitation to one account. Verify the intended person's full ID before sharing. All devices with that account's recovery keys can use the same code. Messenger support follows separately.

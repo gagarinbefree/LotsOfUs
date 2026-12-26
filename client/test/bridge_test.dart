@@ -67,6 +67,32 @@ void main() {
     expect((await chat.groupMessages(row)).single.text, 'sample');
   });
 
+  // Check a private invitation against an actual native session with an isolated archive.
+  test('Typed private invitation requires recipient consent', () async {
+    final dir = await Directory.systemTemp.createTemp('lots-private-');
+    addTearDown(() => dir.delete(recursive: true));
+    final a = await core.register('A');
+    final b = await core.register('B');
+    if (a == null || b == null) throw StateError('registration');
+    addTearDown(a.dispose);
+    addTearDown(b.dispose);
+    a.confirm();
+    b.confirm();
+    final issuer = a as PrivateInvitationSession;
+    final reader = b as PrivateInvitationSession;
+    final recipient = await (b as MessagingSession).contactCard();
+    final code = await issuer.createPrivateInvitation(recipient);
+    await expectLater(
+      issuer.previewPrivateInvitation(code.text),
+      throwsA(isA<ArchiveException>()),
+    );
+    final id = await reader.previewPrivateInvitation(code.text);
+    await (b as ArchiveSession).openArchive(dir.path);
+    expect(await (b as MessagingSession).conversations(), isEmpty);
+    expect(await reader.acceptPrivateInvitation(code.text, id), id);
+    expect(await (b as MessagingSession).conversations(), hasLength(1));
+  });
+
   // Exercise all chat calls on a real library using a disposable signed conversation.
   test('Typed contact and chat round trip', () async {
     final dir = await Directory.systemTemp.createTemp('lots-text-');

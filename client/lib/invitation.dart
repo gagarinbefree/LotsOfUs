@@ -22,7 +22,7 @@ String? invitationCandidate(BarcodeCapture capture) {
   if (code.format != BarcodeFormat.qrCode ||
       value == null ||
       value.length > 1100 ||
-      !value.startsWith('lots:1:')) {
+      (!value.startsWith('lots:1:') && !value.startsWith('lots:2:'))) {
     return null;
   }
   return value;
@@ -101,6 +101,12 @@ class _InvitationComposerState extends State<InvitationComposer> {
   /// Explicitly shared routes, cleared on dismissal.
   final _routes = TextEditingController();
 
+  /// Hold the intended recipient card until dismissal only.
+  final _recipient = TextEditingController();
+
+  /// Select account binding without sharing any public routes.
+  bool _private = false;
+
   /// Block repeated actions while encoding.
   bool _busy = false;
 
@@ -110,6 +116,7 @@ class _InvitationComposerState extends State<InvitationComposer> {
   /// Release the route editor when this dialog closes.
   @override
   void dispose() {
+    _recipient.dispose();
     _routes.dispose();
     super.dispose();
   }
@@ -171,7 +178,46 @@ class _InvitationComposerState extends State<InvitationComposer> {
     }
   }
 
-  /// Validate routes and display the public invitation when [qr] is true or copy it otherwise.
+  /// Return a private code after full recipient review or null on cancellation.
+  /// No clipboard write or display occurs before explicit confirmation.
+  Future<String?> _reviewPrivate() async {
+    final session = widget.session as PrivateInvitationSession;
+    final code = await session.createPrivateInvitation(_recipient.text.trim());
+    if (!mounted) return null;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Check recipient'),
+        scrollable: true,
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Compare this full account ID with the recipient. All their devices can open this invitation, including after recovery.',
+            ),
+            const SizedBox(height: 12),
+            SelectableText(
+              code.accountId,
+              style: const TextStyle(fontFamily: 'monospace'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Continue'),
+          ),
+        ],
+      ),
+    );
+    return ok == true ? code.text : null;
+  }
+
+  /// Validate the invitation, then display it when [qr] is true or copy it otherwise.
   /// Finish on dismissal or after reporting a fixed validation error.
   Future<void> _share({required bool qr}) async {
     if (_busy) return;
@@ -182,8 +228,14 @@ class _InvitationComposerState extends State<InvitationComposer> {
           .map((line) => line.trim())
           .where((line) => line.isNotEmpty)
           .toList();
-      final text = await widget.session.createInvitation(routes);
+      final text = _private
+          ? await _reviewPrivate()
+          : await widget.session.createInvitation(routes);
       if (!mounted) return;
+      if (text == null) {
+        setState(() => _busy = false);
+        return;
+      }
       if (qr) {
         final t = Strings.of(context);
         await showDialog<void>(
@@ -244,26 +296,59 @@ class _InvitationComposerState extends State<InvitationComposer> {
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(t.inviteNotice),
-          if (widget.session case final NetworkSession network)
-            TextButton(
-              onPressed: _busy ? null : () => _choose(network),
-              child: Text(t.pickListener),
+          if (widget.session is PrivateInvitationSession)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Private invitation'),
+              value: _private,
+              onChanged: _busy
+                  ? null
+                  : (value) => setState(() {
+                      _private = value;
+                      _invalid = false;
+                    }),
             ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _routes,
-            enabled: !_busy,
-            autocorrect: false,
-            enableSuggestions: false,
-            minLines: 2,
-            maxLines: 4,
-            decoration: InputDecoration(
-              labelText: t.inviteRoutes,
-              border: const OutlineInputBorder(),
-              errorText: _invalid ? t.invalidInvite : null,
+          if (_private) ...[
+            const Text(
+              'Preview feature. Only the recipient account can open this code. Reusable, with no expiry or network addresses. The recipient can share your public card.',
             ),
-          ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _recipient,
+              enabled: !_busy,
+              autocorrect: false,
+              enableSuggestions: false,
+              maxLines: 3,
+              decoration: InputDecoration(
+                labelText: 'Recipient contact card',
+                border: const OutlineInputBorder(),
+                errorText: _invalid
+                    ? 'Check the recipient card and try again.'
+                    : null,
+              ),
+            ),
+          ] else ...[
+            Text(t.inviteNotice),
+            if (widget.session case final NetworkSession network)
+              TextButton(
+                onPressed: _busy ? null : () => _choose(network),
+                child: Text(t.pickListener),
+              ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _routes,
+              enabled: !_busy,
+              autocorrect: false,
+              enableSuggestions: false,
+              minLines: 2,
+              maxLines: 4,
+              decoration: InputDecoration(
+                labelText: t.inviteRoutes,
+                border: const OutlineInputBorder(),
+                errorText: _invalid ? t.invalidInvite : null,
+              ),
+            ),
+          ],
         ],
       ),
       actions: [

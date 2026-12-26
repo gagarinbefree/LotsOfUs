@@ -207,7 +207,35 @@ final class _WatchingChat extends _Chat implements ArchiveSession {
 
 /// Provide an offline invitation with one untrusted route for widget checks.
 final class _Inviting extends _Chat
-    implements InvitationSession, TrustedPeerSession {
+    implements InvitationSession, TrustedPeerSession, PrivateInvitationSession {
+  /// Count explicit saves through the recipient-bound API.
+  int privateSaves = 0;
+
+  /// Return a synthetic code for the intended test [card] only.
+  @override
+  Future<PrivateCode> createPrivateInvitation(String card) async {
+    if (card != 'sample') throw const ArchiveException('INVALID_CARD');
+    return (text: 'lots:2:private', accountId: id);
+  }
+
+  /// Validate test [text] and return the full issuer ID without persisting it.
+  @override
+  Future<String> previewPrivateInvitation(String text) async {
+    if (text != 'lots:2:private') throw const ArchiveException('INVALID_CARD');
+    return id;
+  }
+
+  /// Compare [text] with [expectedId] and record the saved ID after confirmation.
+  @override
+  Future<String> acceptPrivateInvitation(String text, String expectedId) async {
+    if (await previewPrivateInvitation(text) != expectedId) {
+      throw const ArchiveException('INVALID_CARD');
+    }
+    privateSaves++;
+    saved = true;
+    return expectedId;
+  }
+
   /// Only explicitly reviewed endpoints enter this test book.
   List<String> book = ['first address', 'second address'];
 
@@ -802,6 +830,31 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
   });
+  // Check that the Android QR filter forwards a single v2 code but never unknown versions.
+  test('Private invitation QR filter', () {
+    const code = Barcode(
+      format: BarcodeFormat.qrCode,
+      rawValue: 'lots:2:sample',
+    );
+    expect(
+      invitationCandidate(const BarcodeCapture(barcodes: [code])),
+      code.rawValue,
+    );
+    expect(
+      invitationCandidate(const BarcodeCapture(barcodes: [code, code])),
+      isNull,
+    );
+    expect(
+      invitationCandidate(
+        const BarcodeCapture(
+          barcodes: [
+            Barcode(format: BarcodeFormat.qrCode, rawValue: 'lots:3:sample'),
+          ],
+        ),
+      ),
+      isNull,
+    );
+  });
   // Reject ambiguous frames, empty input, unrelated links and oversized data.
   test('Only a single invitation QR can reach the preview', () {
     const valid = Barcode(
@@ -823,6 +876,49 @@ void main() {
       expect(invitationCandidate(BarcodeCapture(barcodes: codes)), isNull);
     }
   });
+  // Use tester to check recipient review before sharing and the same consent flow on paste and scan.
+  testWidgets('Private invitation review and explicit acceptance', (
+    tester,
+  ) async {
+    final chat = _Inviting();
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [Strings.delegate],
+        home: ConversationsPage(
+          session: chat,
+          scanInvitation: (_) async => 'lots:2:private',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('My card'));
+    await tester.pumpAndSettle();
+    await _press(tester, 'Create invitation');
+    await _press(tester, 'Private invitation');
+    await tester.enterText(find.byType(TextField), 'sample');
+    await _press(tester, 'Show QR code');
+    expect(find.text('Check recipient'), findsOneWidget);
+    expect(find.byType(QrImageView), findsNothing);
+    await _press(tester, 'Continue');
+    expect(find.byType(QrImageView), findsOneWidget);
+    await _press(tester, 'Close');
+    await _press(tester, 'Cancel');
+    await _press(tester, 'Add contact');
+    await tester.enterText(find.byType(TextField), 'lots:2:private');
+    await _press(tester, 'Verify');
+    expect(find.text('Private invitation'), findsOneWidget);
+    expect(find.text('test address'), findsNothing);
+    await _press(tester, 'Cancel');
+    expect(chat.privateSaves, 0);
+    await _press(tester, 'Add contact');
+    await _press(tester, 'Scan QR code');
+    expect(find.text('Private invitation'), findsOneWidget);
+    expect(chat.saved, isFalse);
+    await _press(tester, 'Save contact');
+    expect(chat.privateSaves, 1);
+    expect(chat.saved, isTrue);
+  });
+
   // A camera cancellation preserves pasted input. A successful scan takes the same consent path.
   testWidgets('QR preview is offline and requires confirmation', (
     tester,
