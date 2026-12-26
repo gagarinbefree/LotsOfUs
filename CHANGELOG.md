@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.71.0. Invitation risks and consent
+
+- **Sharing invitations.** Anyone with an ordinary invitation can inspect and copy the card and addresses. Share only routes you intend to disclose. A preview neither adds a contact nor starts networking.
+- Read the [invitation threat model](docs/INVITATIONS.md). Contact approval and archive replication are separate. No invitation change can enforce a global storage limit.
+
 ## 0.69.1. System verification after a focus change
 
 - Wait for Flutter to regain focus if a successful system challenge completes while the window is inactive. Discard the result if the app hides, pauses, detaches or takes longer than three seconds to resume.

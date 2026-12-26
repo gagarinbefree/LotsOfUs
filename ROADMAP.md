@@ -1,16 +1,16 @@
 # LotsOfUs roadmap
 
-LotsOfUs 0.69.1 uses [Client API 1.23.0](docs/API.md). Browser sessions remain temporary.
+LotsOfUs 0.71.0 uses [Client API 1.23.0](docs/API.md). Browser sessions remain temporary.
 
 ## Limited invitations (0.71.0 to 0.80.0)
 
-Planned after beta qualification in 0.70.0. Explore limits on the use of an invitation without assigning or transferring an activity budget. The scope of a limit and the way to enforce it are open design questions. The examples below are proposals. Existing contact cards and `lots:1` invitations keep their current meaning.
+This cycle proceeds independently of the pending physical checks for 0.70.0. Explore limits on the use of an invitation without assigning or transferring an activity budget. The scope of a limit and the way to enforce it are open design questions. The examples below are proposals. Existing contact cards and `lots:1` invitations keep their current meaning.
 
 Registration and recovery remain free. A contact invitation must never silently authorize a connection, grant permission to send messages or determine which valid journals a node replicates. Limiting invitations alone cannot bound the volume of signed messages in a fully replicated network.
 
 | Version | Proposed scope | Acceptance check |
 |---|---|---|
-| 0.71.0 | Define the problem | Distinguish unwanted contact invitations, copied codes and archive flooding. State which cases the proposal addresses. |
+| 0.71.0, implemented | Define the problem | Distinguish unwanted contact invitations, copied codes and archive flooding. State which cases the proposal addresses. |
 | 0.72.0 | Compare limits | Evaluate recipient binding, expiry and local reuse detection. Identify who verifies each limit and which information it exposes. |
 | 0.73.0 | Offline behavior | Test the same invitation on disconnected devices, after recovery and with mismatched clocks. Document where a global single-use guarantee is impossible. |
 | 0.74.0 | Design review | Record the selected semantics, failure modes and compatibility in an ADR. Defer implementation if the promised limits cannot be enforced. |

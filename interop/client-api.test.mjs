@@ -181,6 +181,31 @@ test('Load profile selects a specific API artifact', () => {
   assert.throws(() => apiBinary('other'), RangeError);
 });
 
+// Show with disposable sessions t that an ordinary copy remains public and preview is read-only.
+test('Invitation copies do not grant contact or network consent', async t => {
+  const {call} = await connect(t);
+  await call('account.register', {nickname:'Issuer'});
+  const {text} = await call('contacts.createInvitation', {peers:[]});
+  const {card} = await call('account.getContactCard');
+  for (const nickname of ['Intended','Other']) {
+    const reader = await connect(t);
+    await reader.call('account.register', {nickname});
+    await reader.call('account.confirmRecoveryPhrase');
+    const root = await mkdtemp(join(tmpdir(),'lots-copy-'));
+    try {
+      await reader.call('archive.open',{root});
+      const result = await reader.call('contacts.previewInvitation',{text});
+      assert.ok(result.card === card);
+      assert.deepEqual(await reader.call('conversations.list'),[]);
+      assert.deepEqual(await reader.call('network.savedPeers'),[]);
+      assert.equal((await reader.call('network.status')).running,false);
+    } finally {
+      await reader.call('account.logout');
+      await rm(root,{recursive:true,force:true});
+    }
+  }
+});
+
 // Build an invitation from the independent codec and parse the Core representation in JavaScript.
 test('Invitation v1 separates verified cards from route consent', async t => {
   const {call} = await connect(t);
