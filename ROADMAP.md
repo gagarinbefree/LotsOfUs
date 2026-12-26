@@ -1,6 +1,6 @@
 # LotsOfUs roadmap
 
-LotsOfUs 0.78.0 uses [Client API 1.24.0](docs/API.md). Browser sessions remain temporary.
+LotsOfUs 0.79.0 uses [Client API 1.24.0](docs/API.md). Browser sessions remain temporary.
 
 ## Limited invitations (0.71.0 to 0.80.0)
 
@@ -18,7 +18,7 @@ Registration and recovery remain free. A contact invitation must never silently 
 | 0.76.0, implemented | Core and public API | Test creation, preview and acceptance through the public API. A failed or cancelled preview must leave contacts and network settings unchanged. |
 | 0.77.0, implemented | Messenger | Show the scope of each invitation before sharing or accepting it. Check QR and pasted text against the same rules. |
 | 0.78.0, implemented | Recovery and compatibility | Verify behavior across restart, device replacement and older clients. Keep existing contacts, history and ordinary invitations usable. |
-| 0.79.0 | Adverse conditions | Exercise copied invitations and network partitions in Linux Docker. Verify that archive replication and catch-up still work. |
+| 0.79.0, implemented | Adverse conditions | Exercise copied invitations and network partitions in Linux Docker. Verify that archive replication and catch-up still work. |
 | 0.80.0 | Release review | Repeat interoperability, privacy and upgrade checks. Document verified guarantees and outstanding risks before enabling the feature. |
 
 [ADR 0036](docs/adr/0036-invitations.md) records the design review for the remaining stages. Follow the [quality gates](QUALITY.md) at each stage. No software or protocol change takes effect through this plan.

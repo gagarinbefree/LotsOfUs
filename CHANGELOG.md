@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.79.0. Private invitations during partitions
+
+- **Private invitation preview.** A code can be checked offline in Add contact. Copies work for the same account on either side of an outage. Sharing from My card does not publish an invitation to the replicated archive. A message still needs a working route to synchronize.
+- The [Linux Docker checks](simulator/README.md) exercise copied private invitations during a partition. Two devices of the same account can open the same envelope. A third account cannot. Neither archive accepts the envelope as a message.
+
 ## 0.78.0. Recovery and existing invitation contacts
 
 - **Private invitation preview.** In My card select Create invitation, enable Private invitation and verify the recipient's card before sharing. After restoring, open the same code in Add contact. A second acceptance keeps the original saved card and chat history. Always check the full sender ID. Older clients can still use ordinary invitations.

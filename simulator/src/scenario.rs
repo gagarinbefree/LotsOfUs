@@ -112,6 +112,34 @@ fn burst(
     Ok(())
 }
 
+/// Check an out-of-band code on both sides of a partition using disposable accounts.
+/// Require identical inventories on the selected `peers` before and after submission at `now`.
+/// Return a fixed failure on disclosure, archive mutation or unexpected rejection.
+fn check_invitation(peers: &mut [Replica], now: u64) -> Result<(), Failure> {
+    use lotsofus_core::Device;
+    let (issuer, _) = Device::register("Issuer")?;
+    let (target, words) = Device::register("Reader")?;
+    let replacement = Device::recover(words.expose())?;
+    let (other, _) = Device::register("Other")?;
+    let code = issuer.seal_invitation(&target.contact())?;
+    if other.open_invitation(&code).is_ok() {
+        return Err("unrelated reader".into());
+    }
+    let middle = peers.len() / 2;
+    for (index, reader) in [(0, target), (middle, replacement)] {
+        let peer = &mut peers[index];
+        let before = peer.answer(&[0])?;
+        if reader.open_invitation(&code)? != issuer.contact_card()
+            || peer.accept(&code, now).is_ok()
+            || peer.answer(&[0])? != before
+        {
+            return Err("invitation isolation".into());
+        }
+    }
+    println!("invitation=checked copies=2 unrelated=refused inventory=unchanged");
+    Ok(())
+}
+
 /// Exercise UTC expiry, partial connectivity, cross-partition recovery and bounded failure.
 /// Run scenario `cfg` and resolve to whether all replicas converged, or return an invariant or I/O error.
 pub(super) async fn run(cfg: Config) -> Result<bool, Failure> {
@@ -144,6 +172,7 @@ pub(super) async fn run(cfg: Config) -> Result<bool, Failure> {
     net.drain(&mut peers, &blocks).await?;
     net.until(7000).await?;
     net.round(&mut peers, &blocks).await?;
+    check_invitation(&mut peers, net.utc())?;
     let isolated = compare(&peers, &blocks)?;
     println!(
         "phase=partition missing={} unexpected={} leaks={}",

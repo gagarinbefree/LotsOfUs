@@ -2,6 +2,8 @@
 
 The simulator checks whether peers can recover their expected messages after two communities reconnect. Each virtual node runs the [Rust replication engine](../core/src/sync.rs) against its own temporary LOT archive. Signed test records come from a fixed public corpus. No user account or private keys are required.
 
+Before restoring the bridge, the simulation copies a private invitation out of band to two disposable readers from the same account on opposite sides. An unrelated reader must fail. Both archive inventories must remain unchanged after rejecting the envelope as a LOT block. Look for `invitation=checked copies=2 unrelated=refused inventory=unchanged`. The usual recovery and permanent isolation checks still apply.
+
 ## Run on your own Linux host
 
 From the repository root, use Bash, awk and Docker Engine with Buildx and the local `default` Docker context. No host Rust, Node.js or Flutter installation is required.

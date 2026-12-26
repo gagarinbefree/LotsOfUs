@@ -28,6 +28,7 @@ fn same_seed_replays_the_same_events() -> std::io::Result<()> {
         "nodes=10 seed=42 loss=20",
         "event=offline",
         "event=midnight",
+        "invitation=checked copies=2 unrelated=refused inventory=unchanged",
         "event=heal",
         "event=lost",
         "event=duplicate",
