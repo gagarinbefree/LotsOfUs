@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.82.0. Message requests in native Messenger
+
+- **Message requests.** In native Chats, open Requests to review unfamiliar senders by their full account ID. Requests do not trigger Android alerts. Verify a contact card separately to move the sender into Chats. The browser keeps its existing list.
+- Native Messenger now uses the [inbox snapshot](docs/API.md#native-inbox) for Chats, Contacts and background checks. Unknown senders stay out of ordinary chat counters. An inbox read error never enables an unfiltered fallback.
+
 ## 0.81.0. Native inbox architecture
 
 - **Incoming conversations.** The new native inbox API separates unknown senders from saved contacts. This release keeps Messenger's existing chat list. Opening an inbox summary sends no receipt and does not change read progress.

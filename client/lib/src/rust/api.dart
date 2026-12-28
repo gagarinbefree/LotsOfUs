@@ -12,7 +12,7 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `archive_error`, `archive_view`, `chat_error`, `chat_item`, `history_error`, `history_view`, `network_error`, `network_view`
+// These functions are ignored because they are not marked as `pub`: `archive_error`, `archive_view`, `chat_error`, `chat_item`, `history_error`, `history_view`, `inbox_peer`, `network_error`, `network_view`
 
 /// Return the version of the shared client contract for compatibility checks.
 String apiVersion() => RustLib.instance.api.crateApiApiVersion();
@@ -150,6 +150,10 @@ abstract class Enrollment implements RustOpaqueInterface {
   /// Store authenticated `block` and return stored, duplicate or a fixed failure.
   /// Expose public identifiers and restrict backup access to the review step.
   Future<String> importBlock({required List<int> block});
+
+  /// Return a consistent native inbox snapshot or the public archive failure.
+  /// Expose participant operations on the same opaque client session.
+  Future<InboxView> inbox();
 
   /// Return the public signing key of this device's independent journal.
   /// Expose public identifiers and restrict backup access to the review step.
@@ -655,6 +659,64 @@ class HistoryView {
           days == other.days &&
           removed == other.removed &&
           preserved == other.preserved;
+}
+
+/// A single device preference in the public inbox view.
+class InboxRuleView {
+  /// Stable purpose from the public API.
+  final String kind;
+
+  /// Full identifier or supported privacy setting.
+  final String target;
+
+  const InboxRuleView({required this.kind, required this.target});
+
+  @override
+  int get hashCode => kind.hashCode ^ target.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is InboxRuleView &&
+          runtimeType == other.runtimeType &&
+          kind == other.kind &&
+          target == other.target;
+}
+
+/// A transport snapshot with no plaintext message bodies.
+class InboxView {
+  /// Contacts and ordinary threads.
+  final List<ChatPeer> chats;
+
+  /// Unreviewed authors.
+  final List<ChatPeer> requests;
+
+  /// Supported preference operations.
+  final List<String> actions;
+
+  /// Device-local decisions.
+  final List<InboxRuleView> rules;
+
+  const InboxView({
+    required this.chats,
+    required this.requests,
+    required this.actions,
+    required this.rules,
+  });
+
+  @override
+  int get hashCode =>
+      chats.hashCode ^ requests.hashCode ^ actions.hashCode ^ rules.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is InboxView &&
+          runtimeType == other.runtimeType &&
+          chats == other.chats &&
+          requests == other.requests &&
+          actions == other.actions &&
+          rules == other.rules;
 }
 
 /// Verified public contact plus untrusted endpoints for an explicit preview.

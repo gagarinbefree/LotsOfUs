@@ -9,6 +9,7 @@ import 'composer.dart';
 import 'message_search.dart';
 import 'live_archive.dart';
 import 'invitation.dart';
+import 'inbox.dart';
 import 'verification.dart';
 import 'groups.dart';
 import 'network_activity.dart';
@@ -103,7 +104,7 @@ class ConversationsPage extends StatefulWidget {
 class _ConversationsState extends State<ConversationsPage>
     with LiveArchive<ConversationsPage> {
   /// Current asynchronous read, replaced after edits and retries.
-  late Future<List<ChatPeer>> _peers;
+  late Future<InboxSnapshot> _peers;
   String? _query;
   final _editor = TextEditingController();
 
@@ -147,7 +148,7 @@ class _ConversationsState extends State<ConversationsPage>
     super.initState();
     _query = widget.previousQuery;
     _editor.text = _query ?? '';
-    _peers = widget.session.conversations();
+    _peers = loadInbox(widget.session);
     watchArchive(widget.session, _updatePeers);
   }
 
@@ -155,7 +156,7 @@ class _ConversationsState extends State<ConversationsPage>
   /// Return false when the next timer tick should try again.
   Future<bool> _updatePeers() async {
     final previous = _peers;
-    final rows = await widget.session.conversations();
+    final rows = await loadInbox(widget.session);
     if (!archiveVisible || previous != _peers) return false;
     setState(() {
       _peers = Future.value(rows);
@@ -165,7 +166,7 @@ class _ConversationsState extends State<ConversationsPage>
 
   /// Request a fresh list after a successful change or manual retry.
   void _reload() => setState(() {
-    _peers = widget.session.conversations();
+    _peers = loadInbox(widget.session);
   });
 
   /// Import one selected segment from [session] and refresh only on success.
@@ -357,18 +358,18 @@ class _ConversationsState extends State<ConversationsPage>
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 740),
-            child: FutureBuilder<List<ChatPeer>>(
+            child: FutureBuilder<InboxSnapshot>(
               future: _peers,
               builder: (context, snapshot) {
                 if (snapshot.hasError) return Center(child: _Retry(_reload));
-                final peers = snapshot.data
-                    ?.where(_matches)
+                final peers = snapshot.data?.chats
+                    .where(_matches)
                     .toList(growable: false);
                 if (peers == null) {
                   return const Center(child: CircularProgressIndicator());
                 }
                 if (chats && widget.onFilter != null) {
-                  final unread = snapshot.requireData
+                  final unread = snapshot.requireData.chats
                       .where((p) => p.timestamp != null && (p.unread ?? 0) > 0)
                       .length;
                   return Column(
@@ -381,6 +382,25 @@ class _ConversationsState extends State<ConversationsPage>
                           child: Row(
                             spacing: 8,
                             children: [
+                              if (widget.session case final InboxSession inbox)
+                                ActionChip(
+                                  avatar: const Icon(
+                                    Icons.mark_email_unread_outlined,
+                                  ),
+                                  label: Text(
+                                    'Requests (${snapshot.requireData.requests.length})',
+                                  ),
+                                  onPressed: () async {
+                                    await Navigator.push<void>(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) =>
+                                            RequestsPage(session: inbox),
+                                      ),
+                                    );
+                                    if (mounted) _reload();
+                                  },
+                                ),
                               for (final value in ChatFilter.values)
                                 ChoiceChip(
                                   label: Text(switch (value) {

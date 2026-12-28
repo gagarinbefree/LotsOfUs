@@ -87,6 +87,35 @@ typedef ChatMessage = ({
   String cursor,
 });
 
+/// A stable local rule with its account, group or mode target.
+typedef InboxRule = ({String kind, String target});
+
+/// Summary of the device inbox and available local controls.
+typedef InboxSnapshot = ({
+  List<ChatPeer> chats,
+  List<ChatPeer> requests,
+  List<String> actions,
+  List<InboxRule> rules,
+});
+
+/// Read-only access to the native inbox.
+abstract interface class InboxSession {
+  /// Return the current view without receipts or throw an archive failure.
+  Future<InboxSnapshot> inbox();
+}
+
+/// Return the classified view of [session]. Legacy and portable sessions only
+/// expose a conversation list. Never fall back after a native read error.
+Future<InboxSnapshot> loadInbox(MessagingSession session) async {
+  if (session case final InboxSession inbox) return inbox.inbox();
+  return (
+    chats: await session.conversations(),
+    requests: <ChatPeer>[],
+    actions: <String>[],
+    rules: <InboxRule>[],
+  );
+}
+
 /// Public account, optional local card and latest readable activity.
 typedef ChatPeer = ({
   String accountId,

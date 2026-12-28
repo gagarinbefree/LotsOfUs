@@ -100,6 +100,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   HistoryView dco_decode_history_view(dynamic raw);
 
   @protected
+  InboxRuleView dco_decode_inbox_rule_view(dynamic raw);
+
+  @protected
+  InboxView dco_decode_inbox_view(dynamic raw);
+
+  @protected
   InvitationView dco_decode_invitation_view(dynamic raw);
 
   @protected
@@ -116,6 +122,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<GroupView> dco_decode_list_group_view(dynamic raw);
+
+  @protected
+  List<InboxRuleView> dco_decode_list_inbox_rule_view(dynamic raw);
 
   @protected
   List<Uint8List> dco_decode_list_list_prim_u_8_strict(dynamic raw);
@@ -245,6 +254,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   HistoryView sse_decode_history_view(SseDeserializer deserializer);
 
   @protected
+  InboxRuleView sse_decode_inbox_rule_view(SseDeserializer deserializer);
+
+  @protected
+  InboxView sse_decode_inbox_view(SseDeserializer deserializer);
+
+  @protected
   InvitationView sse_decode_invitation_view(SseDeserializer deserializer);
 
   @protected
@@ -263,6 +278,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<GroupView> sse_decode_list_group_view(SseDeserializer deserializer);
+
+  @protected
+  List<InboxRuleView> sse_decode_list_inbox_rule_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<Uint8List> sse_decode_list_list_prim_u_8_strict(
@@ -412,6 +432,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_history_view(HistoryView self, SseSerializer serializer);
 
   @protected
+  void sse_encode_inbox_rule_view(InboxRuleView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_inbox_view(InboxView self, SseSerializer serializer);
+
+  @protected
   void sse_encode_invitation_view(
     InvitationView self,
     SseSerializer serializer,
@@ -435,6 +461,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_group_view(
     List<GroupView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_inbox_rule_view(
+    List<InboxRuleView> self,
     SseSerializer serializer,
   );
 

@@ -51,7 +51,7 @@ final class BackgroundSync extends ChangeNotifier with WidgetsBindingObserver {
     final next = <String, String>{};
     final counts = <String, int>{};
     var changed = false;
-    for (final peer in await messages.conversations()) {
+    for (final peer in (await loadInbox(messages)).chats) {
       if (epoch != _epoch) return false;
       if (peer.timestamp == null) continue;
       if (peer.unread case final int unread) {
@@ -116,7 +116,7 @@ final class BackgroundSync extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _readBaseline(int epoch) async {
     final snapshot = _unread;
     try {
-      final rows = await messages.conversations();
+      final rows = (await loadInbox(messages)).chats;
       final rooms = messages is GroupActivitySession
           ? await (messages as GroupActivitySession).groupActivity()
           : const <GroupActivity>[];

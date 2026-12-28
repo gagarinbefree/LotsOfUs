@@ -96,6 +96,7 @@ final class _NativeSession
         ArchiveSession,
         GroupSession,
         GroupActivitySession,
+        InboxSession,
         InvitationSession,
         PrivateInvitationSession,
         HistorySession,
@@ -529,18 +530,33 @@ final class _NativeSession
         ),
       );
 
+  /// Convert a public [peer] summary without applying additional filtering.
+  ChatPeer _peer(api.ChatPeer peer) => (
+    accountId: peer.accountId,
+    card: peer.card,
+    nickname: peer.nickname,
+    timestamp: peer.timestamp,
+    unread: peer.unread,
+  );
+
   /// Return peer summaries mapped to the Dart client interface.
   @override
-  Future<List<ChatPeer>> conversations() async => [
-    for (final peer in await _archive(_session.conversations()))
-      (
-        accountId: peer.accountId,
-        card: peer.card,
-        nickname: peer.nickname,
-        timestamp: peer.timestamp,
-        unread: peer.unread,
-      ),
-  ];
+  Future<List<ChatPeer>> conversations() async =>
+      (await _archive(_session.conversations())).map(_peer).toList();
+
+  /// Return the native inbox and its device rules or a fixed archive failure.
+  @override
+  Future<InboxSnapshot> inbox() async {
+    final result = await _archive(_session.inbox());
+    return (
+      chats: result.chats.map(_peer).toList(),
+      requests: result.requests.map(_peer).toList(),
+      actions: result.actions,
+      rules: [
+        for (final rule in result.rules) (kind: rule.kind, target: rule.target),
+      ],
+    );
+  }
 
   /// Save the live device under [slot] and return the native success flag.
   @override

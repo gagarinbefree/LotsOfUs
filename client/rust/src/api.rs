@@ -505,23 +505,62 @@ impl Enrollment {
             .map_err(chat_error)
     }
 
+    /// Return a consistent native inbox snapshot or the public archive failure.
+    pub fn inbox(&self) -> Result<InboxView, String> {
+        let view = self.session.inbox().map_err(chat_error)?;
+        Ok(InboxView {
+            chats: view.chats.into_iter().map(inbox_peer).collect(),
+            requests: view.requests.into_iter().map(inbox_peer).collect(),
+            actions: view.actions,
+            rules: view
+                .rules
+                .into_iter()
+                .map(|r| InboxRuleView {
+                    kind: r.kind,
+                    target: r.target,
+                })
+                .collect(),
+        })
+    }
+
     /// Return local contacts and conversations or a fixed archive error.
     pub fn conversations(&self) -> Result<Vec<ChatPeer>, String> {
         self.session
             .conversations()
-            .map(|rows| {
-                rows.into_iter()
-                    .map(|peer| ChatPeer {
-                        account_id: peer.account_id,
-                        card: peer.card,
-                        nickname: peer.nickname,
-                        timestamp: peer.timestamp,
-                        unread: peer.unread,
-                    })
-                    .collect()
-            })
+            .map(|rows| rows.into_iter().map(inbox_peer).collect())
             .map_err(chat_error)
     }
+}
+
+/// Convert a single verified `peer` into its transport summary without changing visibility.
+fn inbox_peer(peer: v1::Conversation) -> ChatPeer {
+    ChatPeer {
+        account_id: peer.account_id,
+        card: peer.card,
+        nickname: peer.nickname,
+        timestamp: peer.timestamp,
+        unread: peer.unread,
+    }
+}
+
+/// A single device preference in the public inbox view.
+pub struct InboxRuleView {
+    /// Stable purpose from the public API.
+    pub kind: String,
+    /// Full identifier or supported privacy setting.
+    pub target: String,
+}
+
+/// A transport snapshot with no plaintext message bodies.
+pub struct InboxView {
+    /// Contacts and ordinary threads.
+    pub chats: Vec<ChatPeer>,
+    /// Unreviewed authors.
+    pub requests: Vec<ChatPeer>,
+    /// Supported preference operations.
+    pub actions: Vec<String>,
+    /// Device-local decisions.
+    pub rules: Vec<InboxRuleView>,
 }
 
 /// Private counters and a draft key for one verified roster.

@@ -1,6 +1,6 @@
 # LotsOfUs roadmap
 
-LotsOfUs 0.81.0 uses [Client API 1.25.0](docs/API.md). Browser sessions remain temporary.
+LotsOfUs 0.82.0 uses [Client API 1.25.0](docs/API.md). Browser sessions remain temporary.
 
 ## Recipient controls
 
@@ -9,7 +9,7 @@ LotsOfUs 0.81.0 uses [Client API 1.25.0](docs/API.md). Browser sessions remain t
 | Version | Scope | Acceptance check |
 |---|---|---|
 | 0.81.0, implemented | Inbox architecture | Classify verified incoming history without mutation. |
-| 0.82.0 | Requests | Show requests outside ordinary chats. |
+| 0.82.0, implemented | Requests | Show requests outside ordinary chats. |
 | 0.83.0 | Local decisions | Accept or decline without automatic card or route trust. |
 | 0.84.0 | Blocking | Suppress a sender using the authenticated account ID. |
 | 0.85.0 | Block list | Review and undo local decisions. |

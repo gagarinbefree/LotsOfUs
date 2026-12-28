@@ -5,6 +5,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lotsofus/background.dart';
 import 'package:lotsofus/client_api.dart';
 
+/// Offer only requests through the inbox while the historical API still contains a row.
+final class _Requests extends _Inbox implements InboxSession {
+  /// Return raw rows in the silent request list for this test session.
+  @override
+  Future<InboxSnapshot> inbox() async => (
+    chats: <ChatPeer>[],
+    requests: await conversations(),
+    actions: <String>[],
+    rules: <InboxRule>[],
+  );
+}
+
 /// Exercise background polling with the same archive and message ports as the app.
 final class _Inbox extends Fake
     implements
@@ -98,6 +110,32 @@ final class _Inbox extends Fake
 
 /// Exercise permission changes, cancellation and synthetic application lifecycle.
 void main() {
+  // Use tester to prove requests do not cause generic Android alerts or body reads.
+  testWidgets('Inbox requests stay silent', (tester) async {
+    const channel = MethodChannel('org.lotsofus/sync');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(channel, (request) async {
+      calls.add(request.method);
+      return true;
+    });
+    final inbox = _Requests()..unread = 0;
+    final sync = BackgroundSync(inbox, inbox, inbox);
+    addTearDown(() {
+      sync.dispose();
+      messenger.setMockMethodCallHandler(channel, null);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    });
+    expect(await sync.start(), isTrue);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    inbox.number++;
+    inbox.unread = 2;
+    await tester.pump(const Duration(seconds: 5));
+    expect(calls, isNot(contains('alert')));
+    expect(inbox.reads, 0);
+  });
+
   // Use tester to deliver two incoming records behind a local tip and verify a single generic alert.
   testWidgets('Unread growth behind a local tip alerts without reading bodies', (
     tester,

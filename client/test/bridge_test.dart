@@ -91,6 +91,10 @@ void main() {
     expect(await (b as MessagingSession).conversations(), isEmpty);
     expect(await reader.acceptPrivateInvitation(code.text, id), id);
     expect(await (b as MessagingSession).conversations(), hasLength(1));
+    final inbox = await (b as InboxSession).inbox();
+    expect(inbox.chats.single.accountId, id);
+    expect(inbox.requests, isEmpty);
+    expect(inbox.rules, isEmpty);
   });
 
   // Exercise all chat calls on a real library using a disposable signed conversation.

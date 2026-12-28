@@ -1,4 +1,4 @@
-# LotsOfUs 0.81.0
+# LotsOfUs 0.82.0
 
 [![Test and build LotsOfUs](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gagarinbefree/LotsOfUs/actions/workflows/ci.yml)
 
@@ -20,7 +20,7 @@ Use a disposable test account. Open the link online, wait for the first download
 
 ### Native Messenger
 
-Messenger 0.81.0 opens saved accounts in **Chats**. Use **Contacts** for public cards and **Settings** for network and archive controls. **Launch is offline by default. History recovery requires a trusted source and consent.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
+Messenger 0.82.0 opens saved accounts in **Chats**. Use **Contacts** for public cards and **Settings** for network and archive controls. **Launch is offline by default. History recovery requires a trusted source and consent.** You can read and write while offline. Use disposable accounts and synthetic messages for testing.
 
 **Network statistics.** Open Peer network after starting a listener, or use the recovery screen. Choose Network statistics to inspect waiting peers, retries, traffic and the last completed comparison. Counters reset on stop. One successful comparison cannot establish global completeness or delivery.
 
@@ -34,7 +34,7 @@ Messenger 0.81.0 opens saved accounts in **Chats**. Use **Contacts** for public 
 
 **Catching up after an outage.** Two people can keep writing while disconnected. After reconnecting, leave the network running while older messages arrive. A third archive can help forward encrypted records even if neither person was online at the same time. It can still see public metadata.
 
-**Incoming conversations.** The new native inbox API separates unknown senders from saved contacts. This release keeps Messenger's existing chat list. Opening an inbox summary sends no receipt and does not change read progress.
+**Message requests.** In native Chats, open Requests to review unfamiliar senders by their full account ID. Requests do not trigger Android alerts. Verify a contact card separately to move the sender into Chats. The browser keeps its existing list.
 
 **Private invitations.** Ask the recipient for their public contact card. In My card, choose Create invitation, turn on Private invitation and paste their card. Compare the full account ID over a trusted channel before sharing by QR or clipboard. In Add contact, scan or paste the code, check the sender's full ID and choose Save contact. The code has no network addresses or expiry. Every device restored to the recipient account can reuse it. The recipient can pass on your public card. This feature does not limit incoming messages.
 
@@ -116,7 +116,7 @@ Messenger 0.81.0 opens saved accounts in **Chats**. Use **Contacts** for public 
 
 **Large archives.** On Android and Windows, opening a local archive checks one record at a time. This reduces temporary memory use, especially with large files from older versions. The first scan still verifies every signature. Larger histories take more time and memory to index. Your history setting stays the same.
 
-**Upgrading.** You can reopen saved devices from 0.9.0 through 0.80.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
+**Upgrading.** You can reopen saved devices from 0.9.0 through 0.81.0 and keep your LOT files, contacts and history settings. No conversion is needed. A previously saved finite history setting takes effect when Messenger attaches the archive. Back up any files you need before upgrading. Finish pending writes before changing builds. Builds before 0.11.0 cannot resume unfinished sends. Devices from 0.8.0 require the 24 words.
 
 ### When a connection stalls
 
@@ -211,7 +211,7 @@ Open **Settings** and find **Local archive** under **Saved device**. Messenger u
 
 ### After a crash or a full disk
 
-Messenger 0.81.0 prepares each native archive update in a temporary file before replacing the active part. A failure during preparation leaves the previous part available. A successful write means the message was saved locally. Delivery still requires a network path.
+Messenger 0.82.0 prepares each native archive update in a temporary file before replacing the active part. A failure during preparation leaves the previous part available. A successful write means the message was saved locally. Delivery still requires a network path.
 
 1. Free space outside the archive. Keep the saved device, encrypted files and recovery backup. Avoid reinstalling or choosing **Forget this device** while a send is pending.
 2. Restart Messenger or reopen the archive. A saved device can replay the exact encrypted message it reserved before the interruption. Check the conversation before sending again.
@@ -294,7 +294,7 @@ cd LotsOfUs
 
 ### Client API 1.25.0
 
-[Native inbox](docs/API.md#native-inbox) adds `inbox.read` to Client API 1.25. Older callers keep `conversations.list` and the same raw history.
+Native Messenger now uses the [inbox snapshot](docs/API.md#native-inbox) for Chats, Contacts and background checks. Unknown senders stay out of ordinary chat counters. An inbox read error never enables an unfiltered fallback.
 
 Native [Client API 1.24](docs/API.md#private-contact-exchange-since-1240) supports `lots:2:`. Use the [profile and test vectors](docs/INVITATIONS.md#private-invitation-v2) for independent implementations. Reject unsupported codes without falling back to `lots:1:`. Ordinary cards, the browser, LOT and replication keep their previous behavior.
 
@@ -304,7 +304,7 @@ The host uses local_auth on Android and Windows. This UI lock stores a nonsecret
 
 Display the existing 32-byte account ID as eight groups of eight hexadecimal digits. Compare the full authenticated contacts.previewInvitation result with the expected conversation ID. Ignore routes and avoid changing contact or network settings.
 
-Messenger retains local tab state without reopening the archive or adding background queries. Contacts and Chats still use conversations.list through the public API.
+Messenger retains local tab state without reopening the archive or adding background queries. Native Contacts and Chats use the same classified inbox through the public API.
 
 Bind one-time recovery consent to both identifiers from account.restore. After device resume compare both IDs before archive.open and network.bootstrap. Do not copy the recovery source into saved peers or startup consent.
 
