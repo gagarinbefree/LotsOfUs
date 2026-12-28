@@ -29,7 +29,7 @@ fn private_invitation_contract() -> Result<(), &'static str> {
 /// Check Unicode validation and error codes without inspecting internal engine types.
 #[test]
 fn rejects_bad_inputs() {
-    assert_eq!(v1::VERSION, "1.24.0");
+    assert_eq!(v1::VERSION, "1.25.0");
     assert_eq!(v1::preview(" 雨 ").name, "雨");
     assert!(!v1::preview(" ").too_long);
     assert!(v1::preview(&"😀".repeat(64)).too_long);

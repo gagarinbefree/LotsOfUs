@@ -1,5 +1,10 @@
 # LotsOfUs changelog
 
+## 0.81.0. Native inbox architecture
+
+- **Incoming conversations.** The new native inbox API separates unknown senders from saved contacts. This release keeps Messenger's existing chat list. Opening an inbox summary sends no receipt and does not change read progress.
+- [Native inbox](docs/API.md#native-inbox) adds `inbox.read` to Client API 1.25. Older callers keep `conversations.list` and the same raw history.
+
 ## 0.80.0. Private invitations in native Messenger
 
 - **Private invitations.** Ask the recipient for their public contact card. In My card, choose Create invitation, turn on Private invitation and paste their card. Compare the full account ID over a trusted channel before sharing by QR or clipboard. In Add contact, scan or paste the code, check the sender's full ID and choose Save contact. The code has no network addresses or expiry. Every device restored to the recipient account can reuse it. The recipient can pass on your public card. This feature does not limit incoming messages.

@@ -7,6 +7,11 @@ mod archive;
 mod history;
 #[cfg(not(target_arch = "wasm32"))]
 pub use history::{HistoryError, HistoryReport};
+/// Derived inbox lists and recipient controls.
+#[cfg(not(target_arch = "wasm32"))]
+mod inbox;
+#[cfg(not(target_arch = "wasm32"))]
+pub use inbox::{Inbox, InboxRule};
 /// Device-local encrypted composer drafts.
 #[cfg(not(target_arch = "wasm32"))]
 mod drafts;

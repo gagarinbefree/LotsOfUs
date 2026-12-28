@@ -70,6 +70,7 @@ const METHODS: &[&str] = &[
     "messages.read",
     "messages.list",
     "conversations.list",
+    "inbox.read",
     "groups.list",
     "groups.activity",
     "groups.messages",
@@ -358,6 +359,15 @@ fn messaging(
                 .map_err(message_failure)
         }
         _ if !params.as_object().is_some_and(|p| p.is_empty()) => Err(PARAMS),
+        "inbox.read" => {
+            let inbox = device.inbox().map_err(message_failure)?;
+            Ok(json!({
+                "chats":inbox.chats.into_iter().map(peer).collect::<Vec<_>>(),
+                "requests":inbox.requests.into_iter().map(peer).collect::<Vec<_>>(),
+                "rules":inbox.rules.into_iter().map(|r|json!({"kind":r.kind,"target":r.target})).collect::<Vec<_>>(),
+                "actions":inbox.actions
+            }))
+        }
         "groups.activity"=>Ok(Value::Array(device.group_activity().map_err(message_failure)?.into_iter().map(|row|
           json!({"name":row.group.name,"members":row.group.members,"localId":row.local_id,"unread":row.unread})).collect())),
 
@@ -407,6 +417,7 @@ fn dispatch(session: &mut Option<Session>, method: &str, params: Value) -> Resul
         | "groups.activity"
         | "groups.messages"
         | "groups.send"
+        | "inbox.read"
         | "conversations.list" => messaging(session, method, params),
         "account.previewNickname" => {
             let draft = v1::preview(&argument(params, "nickname")?);

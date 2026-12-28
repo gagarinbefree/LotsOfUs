@@ -1,6 +1,23 @@
 # LotsOfUs roadmap
 
-LotsOfUs 0.80.0 uses [Client API 1.24.0](docs/API.md). Browser sessions remain temporary.
+LotsOfUs 0.81.0 uses [Client API 1.25.0](docs/API.md). Browser sessions remain temporary.
+
+## Recipient controls
+
+[ADR 0037](docs/adr/0037-inbox.md) keeps filtering local. Each stage requires the [quality gates](QUALITY.md). No valid journal is excluded from replication. Activity budgets remain deferred.
+
+| Version | Scope | Acceptance check |
+|---|---|---|
+| 0.81.0, implemented | Inbox architecture | Classify verified incoming history without mutation. |
+| 0.82.0 | Requests | Show requests outside ordinary chats. |
+| 0.83.0 | Local decisions | Accept or decline without automatic card or route trust. |
+| 0.84.0 | Blocking | Suppress a sender using the authenticated account ID. |
+| 0.85.0 | Block list | Review and undo local decisions. |
+| 0.86.0 | Privacy | Choose the policy for new senders. |
+| 0.87.0 | Mute | Silence individual chats and groups independently. |
+| 0.88.0 | Alert bursts | Coalesce repeated background notifications. |
+| 0.89.0 | Recovery | Verify restart, restoration and legacy behavior. |
+| 0.90.0 | Qualification | Repeat load and network tests with Linux Docker. |
 
 ## Limited invitations (0.71.0 to 0.80.0)
 
@@ -28,7 +45,7 @@ Registration and recovery remain free. A contact invitation must never silently 
 These ideas have no assigned release. Revisit them separately before implementation.
 
 - **Activity budgets.** Defer allocation, accounting and transfer through invitations. Open questions include initial distribution without a central issuer and conflicting transfers from devices that were offline.
-- **Recipient controls.** Consider signed permission to correspond, message requests, notification preferences and local account blocking.
+- **Signed permissions.** Evaluate permission to correspond separately from device-local recipient controls.
 - **Resource protection.** Evaluate per-account activity limits, traffic and disk limits, local peer scoring, fair scheduling and priority for the user's own conversations. Distinguish authors from relays and historical synchronization from new traffic.
 - **Alternative network designs.** Keep independent communities and a network-wide data cap as research topics. Both would require revisiting existing replication assumptions. Proof of work remains outside the current design.
 

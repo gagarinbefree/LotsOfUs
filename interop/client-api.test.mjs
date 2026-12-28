@@ -218,6 +218,50 @@ test('Invitation offline deadline and replay checks cannot enforce global single
   assert.equal(new Set([...phone,...laptop]).size,1);
 });
 
+/** Create two isolated API clients in t and return the inbox reader and unsaved author.
+ * Import only a synthetic message and release both archives at test completion. */
+async function inboxPair(t) {
+  const root=await mkdtemp(join(tmpdir(),'lots-inbox-'));
+  const writer=await connect(t), reader=await connect(t);
+  t.after(()=>rm(root,{recursive:true,force:true}));
+  for(const [client,nickname] of [[writer,'Origin'],[reader,'Reader']]){
+    client.profile=await client.call('account.register',{nickname});
+    client.contact=await client.call('account.getContactCard');
+    await client.call('account.confirmRecoveryPhrase');
+    client.root=join(root,nickname);
+    await client.call('archive.open',{root:client.root});
+  }
+  /** Append one test message and return its original encrypted record after import. */
+  async function deliver(){
+    const row=await writer.call('messages.send',{...reader.contact,text:'Synthetic'});
+    const block=await writer.call('archive.readBlock',{journalId:writer.profile.journalId,number:row.number});
+    assert.equal(await reader.call('archive.importBlock',block),'stored');
+    return block;
+  }
+  await deliver();
+  return {writer,reader,deliver};
+}
+
+// Use the independent client in t to verify offline classification without touching LOT.
+test('Inbox separates an unknown sender from a contact without mutating history',async t=>{
+  const {writer,reader}=await inboxPair(t);
+  const call=reader.call;
+  assert.ok((await call('core.getCapabilities')).methods.includes('inbox.read'));
+  assert.equal(await call('inbox.read',{extra:true}),'INVALID_PARAMS');
+  const before=await call('archive.status');
+  const result=await call('inbox.read');
+  assert.ok(result.chats.length===0 && result.requests.length===1);
+  assert.ok(result.requests[0].accountId===writer.profile.accountId && result.requests[0].unread===1);
+  assert.equal((await writer.call('inbox.read')).chats.length,1);
+  assert.equal((await call('conversations.list')).length,1);
+  assert.deepEqual(await call('archive.status'),before);
+  await call('contacts.verifyCard',{...writer.contact,save:'true'});
+  const saved=await call('inbox.read');
+  assert.ok(saved.requests.length===0 && saved.chats.length===1 && saved.chats[0].unread===1);
+  await call('archive.close');
+  assert.equal(await call('inbox.read'),'ARCHIVE_CLOSED');
+});
+
 // Restore both sides in isolated processes owned by t. Only a public contact and test LOT persist.
 test('Private invitation recovery retains the previous card and journal',async t=>{
   const root=await mkdtemp(join(tmpdir(),'lots-renew-'));
@@ -372,7 +416,7 @@ test('Client API v1 rejects malformed input and authenticates a published record
   assert.equal((await raw('{')).error.code, -32700);
   assert.equal((await raw('x'.repeat(140000))).error.code, -32600);
   assert.equal((await raw('{"jsonrpc":"1.0","id":0,"method":"account.logout"}')).error.code, -32600);
-  assert.equal((await call('core.getVersion')).apiVersion, '1.24.0');
+  assert.equal((await call('core.getVersion')).apiVersion, '1.25.0');
   assert.ok((await call('core.getCapabilities')).methods.includes('account.restore'));
   assert.equal(await call('invalid.method'), 'METHOD_NOT_FOUND');
   assert.equal(await call('account.register', { name: 'wrong field' }), 'INVALID_PARAMS');
